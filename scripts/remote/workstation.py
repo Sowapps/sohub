@@ -25,7 +25,8 @@ MCP = 'sohub-mcp.forge.sowapps.com'
 INTAKE = '/api/v1/workstation/request'
 VERSION = '2026-07-28'
 ROOT = Path.home() / '.local/state/sohub/claude'
-API = ('deliveries.poll.v1', 'deliveries.dispatch.v1', 'deliveries.ack.v1', 'sessions.activity.v1')
+READS = ('deliveries.poll.v1', 'deliveries.original.v1')
+API = READS + ('deliveries.dispatch.v1', 'deliveries.ack.v1', 'sessions.activity.v1')
 CHANNEL = ['paired-author', 'images']
 
 
@@ -87,7 +88,7 @@ def prepare(root=ROOT):
     return {k: hashlib.sha256(v.encode()).hexdigest() for k, v in keys(root).items()}
 
 
-def attachment(reply):
+def attachment(reply, headers):
     """Validate metadata independently of the untrusted upload name. Never use it as a path."""
     check(reply.status == 200 and reply.getheader('Content-Type', '').lower() == 'application/octet-stream')
     media = reply.getheader('X-SoHub-Media')
@@ -98,10 +99,22 @@ def attachment(reply):
           and name not in ('.', '..') and all(c not in '/\\' and unicodedata.category(c)[0] != 'C'
           and unicodedata.category(c) not in ('Zl','Zp') for c in name))
     digest = reply.getheader('X-SoHub-Digest')
-    body = reply.read(8388609)
-    check(0 < len(body) <= 8388608 and hashlib.sha256(body).hexdigest() == digest)
-    check(reply.getheader('Content-Length') in (None, str(len(body))))
-    return dict(name=name, media=media, digest=digest), body
+    check(isinstance(digest, str) and re.fullmatch('[a-f0-9]{64}', digest))
+    if 'X-SoHub-Answer' in headers:
+        check(reply.getheader('X-SoHub-Answer') == headers['X-SoHub-Answer'])
+    offset = int(headers.get('X-SoHub-Offset', '0'))
+    total = reply.getheader('X-SoHub-Size')
+    if offset or total is not None or reply.getheader('X-SoHub-Offset') is not None:
+        check(isinstance(total, str) and re.fullmatch('[1-9][0-9]{0,6}', total)
+              and reply.getheader('X-SoHub-Offset') == str(offset))
+    try:
+        body = reply.read(8388609)
+    except http.client.IncompleteRead as short:
+        body = short.partial
+    size = int(total) if total is not None else len(body)
+    check(0 < len(body) <= size-offset and size <= 8388608
+          and reply.getheader('Content-Length') in (None, str(size-offset)))
+    return dict(name=name, media=media, digest=digest, size=size), body
 
 
 class Unauthenticated(PermissionError):
@@ -128,8 +141,16 @@ class Gateway:
         check(re.fullmatch(r'Basic [a-zA-Z0-9+/]+=*', outer) and b':' in base64.b64decode(outer[6:], validate=True))
         fields = {'Accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': outer}
         if name == 'attachment':
-            check(body is None and headers is None and path.startswith('/api/v1/form-files/'))
+            check(body is None and path.startswith('/api/v1/form-files/'))
             identifier(path.removeprefix('/api/v1/form-files/'))
+            headers = headers or {}
+            check(set(headers)-{'X-SoHub-Answer'} in (set(), {'X-SoHub-Offset','X-SoHub-Digest'}))
+            if 'X-SoHub-Answer' in headers:
+                identifier(headers['X-SoHub-Answer'])
+            if 'X-SoHub-Offset' in headers:
+                check(re.fullmatch('[1-9][0-9]{0,6}', headers['X-SoHub-Offset'])
+                      and re.fullmatch('[a-f0-9]{64}', headers['X-SoHub-Digest']))
+            fields.update(headers)
             fields['Accept'] = 'application/octet-stream'
             fields['X-SoHub-Authorization'] = 'Bearer '+self.credentials['session']
         elif name == 'intake':
@@ -153,7 +174,7 @@ class Gateway:
             if reply.status >= 500:
                 raise OSError()
             if name == 'attachment':
-                return attachment(reply)
+                return attachment(reply, headers)
             if picture:
                 check(reply.status == 200 and reply.getheader('Content-Type', '').lower() == 'application/octet-stream')
                 data = reply.read(8388609)
@@ -179,9 +200,11 @@ class Gateway:
     def refresh(self):
         return self.request('lease', '/api/v1/workstation/lease', b'', {'X-SoHub-Channel': ', '.join(CHANNEL)})
 
-    def photo(self, image, attempt):
+    def photo(self, image, attempt, original=None):
         path = '/api/v1/images/' + identifier(image)
         headers = {'X-SoHub-Attempt': identifier(attempt)}
+        if original is not None:
+            headers['X-SoHub-Original'] = identifier(original)
         metadata = self.request('host', path, None, headers)
         ticket = metadata['ticket']
         check(re.fullmatch(r'[0-9]{10}\.[a-f0-9]{64}', ticket) and int(ticket[:10]) > time.time())
@@ -196,7 +219,7 @@ class Gateway:
     def call(self, operation, params):
         if operation in API:
             path = '/api/v1/'+operation
-            if operation == API[0]:
+            if operation in READS:
                 return self.request('host', path+('?' + urlencode(params) if params else ''), None)
             return self.request('host', path, json.dumps(params).encode())
         check(operation in ('agents.list.v1', 'agents.send.v1', 'agents.resolve.v1', 'messages.send.v1')
@@ -333,25 +356,45 @@ class Workstation:
             pictures[message, image] = (media, body, time.time()+600)
         self.pictures.update(pictures)
 
-    def photo(self, message, image):
+    def original(self, message):
+        with self.lock:
+            self.refresh()
+            record, _, candidates = self.exchange.original(message)
+            return record, candidates
+
+    def photo(self, message, image, historical=False):
         with self.lock:
             self.expire()
-            check((message, image) in self.pictures)
+            check(historical or (message, image) in self.pictures)
             # A local copy cannot outlive the authorization to see it.
             self.refresh()
             check(self.exchange.photos is not None)
+            if historical:
+                record, attempt, _ = self.exchange.original(message)
+                check(identifier(image) in record.get('images', []))
+                return self.gateway.photo(image, attempt, message)
             self.exchange.confirmed(message)
             media, body, until = self.pictures[message, image]
             check(time.time() < until)
             return media, body
 
-    def download(self, file_id):
+    def download(self, file_id, answer=None):
         with self.lock:
             self.expire()
+            if answer is not None:
+                self.refresh()
             check(self.exchange and time.time() < self.refresh_at and len(self.downloads) < 32)
             path = '/api/v1/form-files/' + identifier(file_id)
-            metadata, body = self.gateway.request('attachment', path, None)
-            check(time.time() < self.refresh_at and 0 < len(body) <= 8388608
+            headers = {'X-SoHub-Answer':identifier(answer)} if answer is not None else {}
+            metadata, body = self.gateway.request('attachment', path, None, headers)
+            # A short response is private until the complete digest and binding match.
+            if len(body) < metadata['size']:
+                check(time.time() < self.refresh_at)
+                resume = dict(headers, **{'X-SoHub-Offset':str(len(body)), 'X-SoHub-Digest':metadata['digest']})
+                current, suffix = self.gateway.request('attachment', path, None, resume)
+                check(current == metadata)
+                body += suffix
+            check(time.time() < self.refresh_at and 0 < len(body) == metadata['size'] <= 8388608
                   and len(body) + sum(size for _, size, _ in self.downloads) <= 67108864
                   and hashlib.sha256(body).hexdigest() == metadata['digest'])
             handle = tempfile.NamedTemporaryFile(prefix='sohub-form-', dir='/tmp')
@@ -447,13 +490,17 @@ class Standby:
         check(self.link is not None)
         return self.link.publish(kind, arguments)
 
-    def download(self, file_id):
+    def download(self, file_id, answer=None):
         check(self.link is not None)
-        return self.link.download(file_id)
+        return self.link.download(file_id, answer)
 
-    def photo(self, message, image):
+    def original(self, message):
         check(self.link is not None)
-        return self.link.photo(message, image)
+        return self.link.original(message)
+
+    def photo(self, message, image, historical=False):
+        check(self.link is not None)
+        return self.link.photo(message, image, historical)
 
     def permission(self, params, emit):
         check(self.link is not None)

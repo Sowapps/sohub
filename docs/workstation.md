@@ -55,7 +55,7 @@ Each receipt is valid for 24 hours. An exact retry during that window returns th
 
 For deployments using direct transfer, the existing `python3 -IB scripts/dev/enroll-workstation.py "Session name Claude" < reviewed-enrollment.json` command accepts only the three public fingerprints from `--prepare` after the same independent origin and device checks. Never use intake data or inspection output as that document.
 
-A grant is bound to the initial organization, owner, device, host, contact and instance. The host can only poll, dispatch, acknowledge and report activity. It cannot register other agents. The session can reply through the MCP service. The long-lived renewal credential can only refresh this binding. No credential is returned by refresh. The grant checks the authorized viewer and both endpoints at renewal, including after sleep. Revoking the device, ending the contact or removing access prevents further renewal. The lease lasts up to 24 hours, with an hourly check and renewal during its last eight hours. Protect all local files as a unit. Do not clone a workstation's state.
+A grant is bound to the initial organization, owner, device, host, contact and instance. The host can poll, dispatch, acknowledge, report activity and read its own delivered messages. It cannot register other agents. The session can reply through the MCP service. The long-lived renewal credential can only refresh this binding. No credential is returned by refresh. The grant checks the authorized viewer and both endpoints at renewal, including after sleep. Revoking the device, ending the contact or removing access prevents further renewal. The lease lasts up to 24 hours, with an hourly check and renewal during its last eight hours. Protect all local files as a unit. Do not clone a workstation's state.
 
 ## Opening a conversation
 
@@ -65,7 +65,13 @@ Use the [agent guide](agent.md) to choose between a reply, a question, a plan an
 
 The upgraded process advertises `X-SoHub-Channel: paired-author, images` on lease refresh. A legacy process keeps the four-field response and withdraws photo support at its next refresh. A legacy server supplies neither extra feature. With `paired-author`, dispatch requests the display label of the directly paired human contact. The server checks the original sender and binding. A missing or mismatched sender blocks that delivery. The channel removes markup from the label. The label conveys no permission.
 
-With image storage enabled, the server advertises `image.receive.v1` on this contact. The workstation retrieves up to four chat photos with tickets for the exact active attempt before transmitting the mobile event. A failed transfer blocks the whole set. `sohub_photo` returns one image from this exact message after another binding check. The cache is process-local, limited to 32 pictures and 64 MiB total, with an eight MiB limit per photo. Access ends after ten minutes or on restart. No photo enters the receipt file.
+With image storage enabled, the server advertises `image.receive.v1` on this contact. The workstation retrieves up to four chat photos with tickets for the exact active attempt before transmitting the mobile event. A failed transfer blocks the whole set. `sohub_photo` returns one image from this exact message after another binding check. The cache is process-local, limited to 32 pictures and 64 MiB total, with an eight MiB limit per photo. The cache expires after ten minutes or on restart. No photo enters the receipt file.
+
+## Recovering a mobile message
+
+After confirming the channel, call `sohub_message` with the original outer `message_id`. The workstation verifies its binding and reads one delivered message through `deliveries.original.v1`. Its JSON text includes `historical: true`, the message ID, original text and any [structured answer](protocol/forms.md#reading-an-answer-in-an-application). This is a read only. It cannot restore a reply right, submit a decision, deliver a permission response or restart an action. Native permission responses stay private to their one-use flow.
+
+Use the returned message ID in `reply` with `sohub_file` and a file-field UUID, or with `sohub_photo` and an image UUID from that message. The server rechecks the exact reference. A historical photo uses a new ticket bound to both the original message and its delivery attempt. If a reader restarts or forgets its candidate IDs, repeat the message read. A changed binding or revoked access stops retrieval.
 
 ## Optional Read permission
 

@@ -78,18 +78,38 @@ final readonly class FormFiles
         }
     }
 
-    public function get(Context $caller, string $id, bool $remove=false): array
+    public function get(Context $caller, string $id, bool $remove=false, ?string $answer=null): array
     {
         $r=$this->db->run('SELECT * FROM form_file WHERE id=? AND organization_id=? AND expires_at>now() FOR UPDATE',
             [$id,$caller->organization])->fetch(PDO::FETCH_ASSOC);
-        if (!$r) throw Fault::hidden();
+        if (!$r || ($answer !== null && ($caller->channel !== 'session' || $answer !== $r['reference_id']))) {
+            throw Fault::hidden();
+        }
         if ($caller->channel==='session') {
             if ($remove || !$r['reference_id'] || $caller->source!==$r['target_id']
                 || !in_array(Operation::Send,$caller->operations,true)
                 || !$this->db->run("SELECT 1 FROM managed_credential k JOIN host_binding b ON b.context_id=k.issuer_id
                     WHERE k.context_id=? AND k.kind='session' AND b.revoked_at IS NULL AND b.target_id=? AND b.instance_id=?
                     FOR SHARE OF b",[$caller->id,$caller->source,$r['instance_id']])->fetchColumn()) throw Fault::hidden();
-            (new CurrentAccess($this->db))->target($caller,$r['source_id']);
+            $access = new CurrentAccess($this->db);
+            $access->target($caller,$r['source_id']);
+            // A file UUID in a text field is only a candidate. Recheck the accepted
+            // answer and its sender on every read, including the resumed suffix.
+            $message = $this->db->run(<<<'SQL'
+                SELECT m.*, a.context_id, a.delegation_id, a.session_id
+                FROM message m JOIN message_audit a ON a.message_id=m.id
+                WHERE m.id=? AND m.organization_id=? AND m.source_id=? AND m.target_id=?
+                    AND m.target_instance_id=? AND jsonb_exists(m.content,'answers')
+                FOR SHARE OF m
+                SQL, [$r['reference_id'],$r['organization_id'],$r['source_id'],$r['target_id'],$r['instance_id']])
+                ->fetch(PDO::FETCH_ASSOC);
+            if ($message) {
+                CurrentAccess::checkSender($access,$message);
+            } elseif ($answer !== null || !$this->db->run('SELECT 1 FROM agent_task
+                WHERE id=? AND organization_id=? AND contact_id=? AND instance_id=? FOR SHARE',
+                [$r['reference_id'],$r['organization_id'],$r['target_id'],$r['instance_id']])->fetchColumn()) {
+                throw Fault::hidden();
+            }
         } elseif ($caller->actor!==$r['owner_id'] || self::recipient($this->db,$caller,$r['target_id'])!==$r['instance_id']) {
             throw Fault::hidden();
         }
@@ -100,8 +120,8 @@ final readonly class FormFiles
         }
         if ($r['received']!==$r['size_bytes']) throw Fault::hidden();
         $bytes=$this->files->read($r['storage_id']);
-        if (hash('sha256',$bytes)!==$r['digest']) throw Fault::unavailable();
-        return ['name'=>$r['filename'],'media'=>$r['media'],'bytes'=>$bytes];
+        if (strlen($bytes)!==$r['size_bytes'] || hash('sha256',$bytes)!==$r['digest']) throw Fault::unavailable();
+        return ['name'=>$r['filename'],'media'=>$r['media'],'bytes'=>$bytes,'digest'=>$r['digest']];
     }
 
     public function purge(): void

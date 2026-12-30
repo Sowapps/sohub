@@ -57,13 +57,20 @@ final readonly class Images
                 throw Fault::denied();
             }
             $attempt = $web ? null : self::uuid($request->headers->get('X-SoHub-Attempt'));
-            $row = $this->db->transaction(fn () => $store->authorized($access->current($id), $image, $attempt));
+            $original = null;
+            if ($request->headers->has('X-SoHub-Original')) {
+                if ($web || count($request->headers->all('X-SoHub-Original')) !== 1) throw Fault::invalid();
+                $original = self::uuid($request->headers->get('X-SoHub-Original'));
+            }
+            $row = $this->db->transaction(fn () => $store->authorized($access->current($id), $image, $attempt, $original));
             $secret = file_get_contents(getenv('SOHUB_AUDIT_KEY_FILE'));
             if (!$secret || strlen($secret) !== 32) {
                 throw Fault::unavailable();
             }
+            // A ticket issued before acknowledgement cannot become a historical read ticket.
+            $purpose = $original === null ? 'sohub.image.v1' : 'sohub.image.original.v1/'.$original;
             $signature = static fn (int $until) => hash_hmac('sha256',
-                "$id/$image/$attempt/$until/".$row['storage_id'], hash_hkdf('sha256', $secret, 32, 'sohub.image.v1'));
+                "$id/$image/$attempt/$until/".$row['storage_id'], hash_hkdf('sha256', $secret, 32, $purpose));
             if (!$request->query->count()) {
                 $until = time() + 120;
                 return new JsonResponse(['ticket' => $until.'.'.$signature($until),

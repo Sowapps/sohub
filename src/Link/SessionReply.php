@@ -45,13 +45,33 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
     {
         Contract::declaration(['type'=>'string','format'=>'uuid'], $id);
         if (!$this->files) throw new UnexpectedValueException('File service unavailable.');
-        $bytes = $this->files->request('/api/v1/form-files/'.$id, null, ['Accept: application/octet-stream'],
-            binary: true, responseHeaders: $headers);
-        return self::attachment($headers, $bytes);
+        $bytes = '';
+        $original = null;
+        // Resume one short body. No unverified prefix crosses the reader boundary.
+        for ($read = 0; $read < 2; $read++) {
+            $offset = strlen($bytes);
+            $request = ['Accept: application/octet-stream'];
+            if ($original) {
+                $request[] = 'X-SoHub-Offset: '.$offset;
+                $request[] = 'X-SoHub-Digest: '.$original['digest'];
+            }
+            $chunk = $this->files->request('/api/v1/form-files/'.$id, null, $request,
+                binary: true, responseHeaders: $headers);
+            $meta = self::attachment($headers, strlen($chunk), $offset);
+            $original ??= $meta;
+            if ($meta !== $original) break;
+            $bytes .= $chunk;
+            if (strlen($bytes) === $meta['size']) {
+                if (!hash_equals(hash('sha256', $bytes), $meta['digest'])) break;
+                unset($meta['size']);
+                return $meta + ['bytes'=>$bytes];
+            }
+        }
+        throw new UnexpectedValueException('Incomplete form attachment.');
     }
 
     /** Validate response metadata before a single byte is exposed to the local reader. */
-    private static function attachment(array $headers, string $bytes): array
+    private static function attachment(array $headers, int $length, int $offset): array
     {
         $read = static function (string $key) use ($headers): string {
             $found = preg_grep('/^'.$key.':/i', $headers);
@@ -62,16 +82,24 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
         $name = rawurldecode($encoded);
         $media = $read('X-SoHub-Media');
         $digest = $read('X-SoHub-Digest');
+        $size = $length;
+        if ($offset || preg_grep('/^X-SoHub-(Size|Offset):/i', $headers)) {
+            $total = $read('X-SoHub-Size');
+            if (!preg_match('/^[1-9][0-9]{0,6}$/D', $total) || $read('X-SoHub-Offset') !== (string)$offset) {
+                throw new UnexpectedValueException('Invalid attachment position.');
+            }
+            $size = (int)$total;
+        }
         if (!preg_match('~^HTTP/1\.[01] 200(?: |$)~D', $headers[0] ?? '')
             || strtolower($read('Content-Type')) !== 'application/octet-stream'
             || !in_array($media, ['image/jpeg','image/png','image/webp','text/plain','application/pdf'], true)
             || rawurlencode($name) !== $encoded || strlen($name) > 1024 || !preg_match('/\S/u', $name)
             || preg_match('~[\p{C}\p{Zl}\p{Zp}/\\\\]~u', $name) || in_array($name, ['.','..'], true)
-            || $bytes === '' || strlen($bytes) > 8388608 || !hash_equals(hash('sha256', $bytes), $digest)
-            || (preg_grep('/^Content-Length:/i', $headers) && $read('Content-Length') !== (string) strlen($bytes))) {
+            || !$length || $size > 8388608 || $offset + $length > $size || !preg_match('/^[a-f0-9]{64}$/D', $digest)
+            || (preg_grep('/^Content-Length:/i', $headers) && $read('Content-Length') !== (string)($size - $offset))) {
             throw new UnexpectedValueException('Invalid form attachment.');
         }
-        return compact('name', 'media', 'digest', 'bytes');
+        return compact('name', 'media', 'digest', 'size');
     }
 
     public function __invoke(array $intent): void
