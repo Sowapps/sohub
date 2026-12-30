@@ -41,6 +41,8 @@ print('Fixed policy checks and continuation after an optional timeout passed.')
 
 adp = runpy.run_path(str(tool['ROOT']/'scripts/dev/adp.py'))
 session_tools = tool['session_tools']
+inventory = runpy.run_path(str(tool['ROOT']/'scripts/dev/mcp-policy.py'))['TOOLS']
+assert 'sohub_reception' in inventory and len(set(inventory)) == len(inventory)
 
 
 def report(parent):
@@ -58,7 +60,7 @@ with redirect_stderr(io.StringIO()):
 for name, argv in (('codex',codex),('claude',claude)):
     assert 'missing' in report((name,[name,'--resume','private']))
     value = report((name,argv))
-    assert 'bridge lists 18 tools' in value and 'missing' not in value and 'verify access' in value
+    assert f'bridge lists {len(inventory)} tools' in value and 'missing' not in value and 'verify access' in value
     redirected = [arg.replace('sohub-mcp.py','other.py') for arg in argv]
     assert 'missing' in report((name,redirected))
 assert 'missing' in report(('codex',[*codex,'-c','mcp_servers.sohub_session.enabled=false']))
