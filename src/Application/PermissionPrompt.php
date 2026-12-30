@@ -30,7 +30,8 @@ final readonly class PermissionPrompt
         foreach ($input->choices as $option) {
             if (!$option instanceof stdClass || count((array) $option) !== 2
                 || !is_int($option->id ?? null) || $option->id < 1 || $option->id > 9
-                || isset($choices[$option->id]) || !self::visible($option->label ?? null, 512, false)) {
+                || isset($choices[$option->id]) || !self::visible($option->label ?? null, 512, true)
+                || preg_match('/\n(?!    \S)/u', $option->label)) {
                 throw Fault::invalid();
             }
             $choices[$option->id] = ['id'=>$option->id, 'label'=>$option->label];

@@ -7,6 +7,16 @@ namespace Sowapps\SoHub\Link;
 /** Match a complete native bottom sheet, including the scope, selected row, refusal and controls. */
 final class NativePermission
 {
+    /** A spinner above the Claude sheet changes between reads. Bind the sheet,
+     * its focus and geometry without including unrelated transcript animation. */
+    public static function snapshot(AgentClient $client, array $sample): ?array
+    {
+        [$frame, $x, $y] = $sample;
+        $prompt = self::parse($client, $frame, $x, $y, $selected);
+        if (!$prompt) return null;
+        return [$prompt, $selected, $x, $y, $client === AgentClient::Codex ? $frame : null];
+    }
+
     /** @return array{text:string,choices:list<array{id:int,label:string}>}|null */
     public static function parse(AgentClient $client, string $frame, int $x, int $y, ?int &$selected = null): ?array
     {
@@ -48,15 +58,17 @@ final class NativePermission
                 }
                 $labels[$id] = $parts[4];
             } elseif (preg_match('/^ {4,}(?! *[0-9]+\. )([^ ].*)$/uD', $rows[$i], $wrap)) {
-                $labels[count($labels)] .= ' '.$wrap[1];
+                // Preserve visible line breaks, including wraps within one path.
+                $labels[count($labels)] .= "\n    ".$wrap[1];
             } else {
                 return null;
             }
         }
-        if (!$selected || !self::menu($kind, $labels)) return null;
+        if (!$selected || !self::menu($kind, str_replace("\n    ", ' ', $labels))) return null;
         $choices = [];
         foreach ($labels as $id=>$label) {
-            if (strlen($label) > 512 || preg_match('/[›❯\p{Cc}\p{Cf}\p{Zl}\p{Zp}…]|\.\.\.|\b[1-9]\. (?:Yes|Allow|Cancel|No)\b/u', $label)) {
+            if (strlen($label) > 512 || preg_match('/[›❯\p{Cc}\p{Cf}\p{Zl}\p{Zp}…]|\.\.\.|\b[1-9]\. (?:Yes|Allow|Cancel|No)\b/u',
+                str_replace("\n    ", ' ', $label))) {
                 return null;
             }
             $choices[] = compact('id','label');
@@ -91,6 +103,8 @@ final class NativePermission
 
     private static function codex(string $kind, array $rows): ?string
     {
+        // Never take a second prompt embedded in a command as the real title.
+        if (count(preg_grep('/^ *(?:Would you like to (?:run the following command|send input to terminal)|Allow the .*MCP server)/', $rows)) > 1) return null;
         for ($i = count($rows)-1; $i >= 0; --$i) {
             if (!preg_match('/^ *(?:Would you like to |Allow the )/', $rows[$i])) continue;
             $text = trim(implode("\n", array_slice($rows, $i)), " \n");
@@ -102,7 +116,7 @@ final class NativePermission
                 return $text;
             }
             if (preg_match('/^Would you like to send input to terminal [0-9]+\?\n+ *Environment: \S+/', $text)) {
-                return $text;
+                return preg_match('/\n *Input: *\n+ *\S/u', $text) && !preg_match('/…|\.\.\.$/mu', $text) ? $text : null;
             }
             if ($kind !== 'command'
                 || !preg_match('/^Would you like to run the following command\?\n+ *Environment: \S+\n/', $text)

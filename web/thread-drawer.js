@@ -12,7 +12,7 @@ const terminalPermission = (() => {
         return uuid(id) && typeof text==='string' && text.trim() && Array.isArray(choices)
             && choices.length>=2 && choices.length<=9
             && choices.every(item=>Number.isInteger(item?.id) && item.id>=1 && item.id<=9
-                && typeof item.label==='string' && item.label.trim() && !/[\r\n]/.test(item.label))
+                && typeof item.label==='string' && item.label.trim() && !/\r|\n(?!    \S)/u.test(item.label))
             && new Set(choices.map(item=>item.id)).size===choices.length
             && new Set(choices.map(item=>item.label.trim())).size===choices.length;
     }

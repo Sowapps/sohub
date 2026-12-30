@@ -104,6 +104,13 @@ final class Activity
     public static function classify(AgentClient $client,string $frame,int $x,int $y,bool $running,bool $idle,
         ?string &$dialog = null): string
     {
+        // Every actionable prompt needs an alert. The hint-only fallback below
+        // also covers partial menus, which must never authorize a choice.
+        if (($client === AgentClient::Claude || ($running && !$idle))
+            && ($request = NativePermission::parse($client, $frame, $x, $y))) {
+            $dialog = hash('sha256', serialize([$client->value, $request]));
+            return 'permission';
+        }
         $frame = $client->unsuggested($frame,$x,$y);
         $rows = explode("\n",rtrim($frame,"\n"));
         $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $rows);

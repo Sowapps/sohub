@@ -18,6 +18,8 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
             $client = AgentClient::from(explode('-', pathinfo($path, PATHINFO_FILENAME))[0]);
             $prompt = NativePermission::parse($client, $frame, $x, $y, $selected);
             $check($prompt !== null, 'Unrecognized sample '.basename($path));
+            $check(Sowapps\SoHub\Link\Activity::classify($client,$frame,$x,$y,true,false) === 'permission',
+                'Missing activity for '.basename($path));
             echo basename($path).' '.count($prompt['choices']).' choices, selected '.$selected."\n";
         }
     }
@@ -32,12 +34,14 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $prompt = $codex("Private history\n".$frame);
     $check($prompt && $prompt['text'] === $command && $prompt['choices'] === [
         ['id'=>1,'label'=>'Yes, proceed (y)'],
-        ['id'=>2,'label'=>"Yes, and don't ask again for commands that start with `touch fixture.txt` (p)"],
+        ['id'=>2,'label'=>"Yes, and don't ask again for commands\n    that start with `touch fixture.txt` (p)"],
         ['id'=>3,'label'=>'No, and tell Codex what to do differently (esc)'],
     ], 'Scope, wrapped labels, order, no leaked history');
     $once = "\n\033[7m› 1. Yes, proceed (y)\033[0m\n  2. No, and tell Codex what to do differently (esc)";
     $check(count($codex($command.$once.$controls)['choices']) === 2, 'Never add a permanent option');
     $terminal = "Would you like to send input to terminal 5185?\nEnvironment: local";
+    $check(!$codex($terminal.$once), 'The target alone cannot authorize undisclosed input');
+    $terminal .= "\nInput:\n  fixture";
     $check($codex($terminal.$once)['text'] === $terminal, 'Compact terminal with its exact number');
     $tool = "Field 1/1\n  Allow the sample MCP server to\n  run tool \"example\"?\n  input: short...\n"
         ."  \033[1;7m› 1. Allow                   Run the tool and continue\033[0m\n"
@@ -54,7 +58,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
         str_replace('(p)', str_repeat('x', 512).' (p)', $frame), str_replace('3. No', '2. No', $frame),
         str_replace('No, and tell', 'No, and allow', $frame), str_replace("\033[34m", '', $frame),
         str_replace("\033[34m", "\033[34m\033[39m", $frame), str_replace('  1.', "\033[7m› 1.", $frame),
-        str_replace('Field 1/1', 'Field 1/2', $tool), str_replace('Always allow', 'Choose me', $tool),
+        $command."\n".$frame, str_replace('Field 1/1', 'Field 1/2', $tool), str_replace('Always allow', 'Choose me', $tool),
         str_replace('4. Cancel', '5. Cancel', $tool), str_replace('1. Allow', '1. Allow all', $tool),
         str_replace(' | esc to cancel', '', $tool), $tool."\n\n".'❯ Type something',
     ] as $index=>$bad) $check(!$codex($bad), 'Unsafe or incomplete Codex menu '.$index);
@@ -63,6 +67,15 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $choices = "\n \033[38;5;153m❯\033[39m 1. Yes\n   2. Yes, and don't ask again for demo — Local commands in /tmp/test\n"
         ."   3. No\n\n tab to amend · esc to cancel";
     $dialog = $rule."\n ".$body.$choices."\n".$rule." ADP ─\n";
+    foreach ([[AgentClient::Claude,$dialog,5],[AgentClient::Codex,$tool,1],[AgentClient::Codex,$frame,12]] as [$kind,$menu,$y]) {
+        $check(Sowapps\SoHub\Link\Activity::classify($kind,$menu,1,$y,true,false) === 'permission',
+            'Every offered decision also raises an actionable alert');
+    }
+    $snapshot = static fn (string $line, string $sheet) =>
+        NativePermission::snapshot(AgentClient::Claude, [$line."\n".$sheet,1,6]);
+    $check($snapshot('●',$dialog) === $snapshot('◌',$dialog)
+        && $snapshot('●',$dialog) !== $snapshot('●',str_replace('fixture.txt','different.txt',$dialog)),
+        'Unrelated animation cannot invalidate an unchanged request or conceal a different one');
     $check($claude($dialog)['text'] === $body && $claude("History\n".$dialog, 6)['text'] === $body,
         'Bound Claude context excludes history and footer');
     $create = str_replace(['Tool use', 'demo — Local Tool: (MCP)', 'proceed?', "and don't ask again for demo — Local commands in /tmp/test"],

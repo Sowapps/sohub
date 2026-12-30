@@ -24,15 +24,15 @@ final readonly class TmuxPermission implements PermissionTarget
     private function read(?array &$sample = null, ?int &$columns = null, ?int &$offset = null): ?array
     {
         $editor = $this->log->editor;
-        if (!$this->active() || !($sample = $editor->frame($columns))
-            || !($prompt = NativePermission::parse($editor->client, ...$sample))) return null;
+        if (!$this->active() || !($frame = $editor->frame($columns))
+            || !($sample = NativePermission::snapshot($editor->client, $frame))) return null;
         // The text comes only from the live menu. A completed or unrelated turn cannot answer it.
         $offset = $this->log->size();
         $turn = $this->log->running(time()+1);
         if (!$turn || $this->log->size() !== $offset || !$this->active()) return null;
         $fingerprint = hash('sha256', serialize([$this->session->contact, $this->session->instance,
             $turn, $offset, $columns, $sample]));
-        return $prompt + ['fingerprint'=>$fingerprint];
+        return $sample[0] + ['fingerprint'=>$fingerprint];
     }
 
     public function answer(string $fingerprint, int $choice, int $until): string

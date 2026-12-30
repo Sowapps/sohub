@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{AgentClient, CancelChannel, Cancellation, CancelTarget, ResumeTarget, TmuxCancellation};
 
-foreach (['AgentClient','Activity','CancelChannel','Cancellation','CancelTarget','ResumeTarget','TmuxCancellation'] as $name) {
+foreach (['AgentClient','Activity','NativePermission','CancelChannel','Cancellation','CancelTarget','ResumeTarget','TmuxCancellation'] as $name) {
     require_once dirname(__DIR__).'/src/Link/'.$name.'.php';
 }
 
