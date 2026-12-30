@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as isolated:
         admin('inspect-all',success=False)
         full = admin('render-all')
         admin('check-all',full)
+        admin('check-all',full.ljust(65537)+'[mcp_servers.other]\n',False)
         admin('check',full,False)
         admin('check-all',policy['render'](client),False)
         admin('check-all',full.replace('sohub_tasks','*'),False)

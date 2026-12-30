@@ -218,7 +218,8 @@ def start(pane, mux, work):
             mux('send-keys','-t',pane,'Enter')
             return
         time.sleep(.15)
-    raise RuntimeError('Client did not become ready in the fixture')
+    raise RuntimeError('Client did not become ready in the fixture',sorted(setup),
+                       'trust this folder' in screen, 'API key?' in screen, 'Claude Code' in screen)
 
 
 def check_tools(client, tools, complete=False):

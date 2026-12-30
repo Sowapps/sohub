@@ -182,6 +182,8 @@ def render(client, complete=False):
 
 
 def matches(client, content, complete=False):
+    if len(content)>65536:
+        return False
     expected = render(client, complete)
     parse = tomllib.loads if client == 'codex' else lambda value: json.loads(value, object_pairs_hook=distinct)
     return parse(content) == parse(expected)
