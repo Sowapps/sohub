@@ -1,0 +1,17 @@
+# Web, Android and speech
+
+[Current scope](README.md) · [Outstanding differences](../target/mobile.md)
+
+## Entry and return
+
+The same web application serves desktop, mobile browser, installed PWA and the [Android package](../../android.md). The [install flow](../../../web/install.js) and [device profile](../../protocol/device-profile.md) separate installation from association. Local appearance, language, offline state and authorized recent history shape the first view. On return the application refreshes access and preserves recoverable edits within their context.
+
+Android uses a browser provider and origin verification. Recovery distinguishes failed handoff from interrupted sharing. An uncertain share cannot be replayed automatically. Optional push, system sharing and supported image intake depend on the installed client and OS permission. Opening a notification should resolve the exact conversation. Reachable Close controls and swipe directions follow the [navigation design](../../design/navigation-r37.md).
+
+Compare [launch fixtures](../../../tests/android-launch.py), [share handling](../../../web/share.js), [browser handoff](../../../tests/browser-handoff.cjs), [touch tests](../../../tests/access/touch.cjs), [background transfers](../../../tests/access/android-transfer.cjs) and [push recovery](../../../tests/access/push-recovery.cjs). These fixtures cannot establish actual lock-screen behavior.
+
+## Dictation
+
+[Local dictation](../../dictation.md) supports installation-hosted recognition and optional Android recognition. The app can fall back to the installation when the phone service is unavailable. The [composer](../../../web/dictation.js) tracks the insertion range, streaming results and intervening edits. Undo can cancel recognition and restore a draft. Recovery preserves text origin without draft audio. Sending clears the local undo snapshots. Silence checks cannot reliably decide what the speaker intended.
+
+See [service entry](../../../src/Http/Dictation.php), [streaming tests](../../../tests/speech-live.cjs), [edit tests](../../../tests/dictation-edits.cjs) and [model checks](../../../tests/speech-model.py).

@@ -1,0 +1,17 @@
+# Conversations and delivery
+
+[Current scope](README.md) · [Outstanding differences](../target/conversation.md)
+
+## Sending and replying
+
+The [outbox](../../../web/outbox.js) retains recoverable sends across interruption within their authorized context. The same send identity reconciles a lost response. Timing, guidance and forced dispatch remain subject to the target adapter. An earlier waiting message can travel before the forced item. A rightward swipe or message menu quotes a message. The sender can also continue an earlier message of their own.
+
+[Grouped delivery](../../protocol/batch.md) combines up to five eligible consecutive messages already waiting for one recipient when both ends opt in. A ready first item does not wait for a group. Quoted members require negotiated support. Each retains its identity and parent. The head owns native milestones and the correlated reply. Check [retries](../../../tests/access/retry.cjs), [forced delivery](../../../tests/access/force.cjs), [quotes](../../../tests/access/quote.php) and [group boundaries](../../../tests/terminal-batch.php).
+
+The [local delivery adapter](../../../src/Link/LocalDelivery.php) distinguishes waiting, transmission, uncertain input and native evidence. A lost write result cannot justify another submission. An observed activity change alone cannot identify an answer. See [turn checks](../../../tests/turn.php) and [receipt interpretation](../../receipts.md).
+
+## Reading and synchronization
+
+[Contact sharing](../../protocol/conversations.md) controls publication frequency and detail. Local exchanges appear only when shared. Refresh can recover authorized changes after sleep. A private live signal prompts another read. Push is independent. The [recent window](../../../src/Http/RecentWindow.php) supports opening the newest item before older history. Stale state, history, unread status and pending interactions have different lifetimes.
+
+The [editor](../../../web/editor.js) supports formatting, preview, mentions and undo. The reader handles Markdown, source, images, reactions and expandable trees. Drawers expose sessions and interactions. [Alerts](../../protocol/alerts.md) prioritize pending action per contact and reconcile replacement or withdrawal. Exercise [sharing](../../../tests/access/sharing.php), [recent history](../../../tests/access/recent-window.cjs), [editing](../../../tests/editor-compact.cjs), [trees](../../../tests/access/trees.cjs) and [alerts](../../../tests/access/alerts.php).
