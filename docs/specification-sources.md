@@ -25,7 +25,7 @@ At the v1.3.0-r2 baseline (0f1d95a380), the terminal's [transfer directory](../s
 
 ## Shared practices
 
-On 30 December the operator requested near-term design of voluntary network rule subscriptions. A device should be able to adopt a selected set of reusable guides suggested through SoHub. For example, project leads could share plan presentation without adopting night scheduling, commands or actions. Selection, version changes and conflicts still need a design. A suggested subscription is neither installation authority nor a task approval.
+On 30 December the operator requested near-term design of voluntary network rule subscriptions. A device should be able to adopt a selected set of reusable guides suggested through SoHub. For example, project leads could share plan presentation without adopting night scheduling, commands or actions. The [device settings contract](protocol/device-guides.md) covers selection, version changes and conflicts. A suggested subscription grants no installation authority or task approval.
 
 ## Revising a decision
 

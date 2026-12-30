@@ -8,7 +8,7 @@ use PDO;
 use Sowapps\SoHub\Infrastructure\Queue\PostgresQueue;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
-use Sowapps\SoHub\Application\{Actions, DeviceReport, ImageStorage, Registry};
+use Sowapps\SoHub\Application\{Actions, DeviceGuides, DeviceReport, ImageStorage, Registry};
 
 final class Services
 {
@@ -36,6 +36,7 @@ final class Services
             new DeviceReport(new PersonalDevices($db)),
             new \Sowapps\SoHub\Application\FolderRuns(new RunJournal($db)),
             $reception,
+            new DeviceGuides(new PersonalGuides($db)),
         );
     }
 }

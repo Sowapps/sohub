@@ -154,6 +154,9 @@ function device(item) {
     const shared = item.owner_kind === 'organization';
     const description = item.name + ' · ' + item.id;
     const actions = [];
+    if (!shared && typeof deviceGuides === 'function') {
+        actions.push(button(t.deviceGuides, () => deviceGuides(item)));
+    }
     if (shared && can('services.enroll')) {
         actions.push(button(t.enroll, () => {
             const entry = credentials();

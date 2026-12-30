@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Device guides](guides-r5.html#guides)
+
+Reuse the device row action and settings dialog. Keep the device name, scope and one live result above a stack of disclosure rows. Each summary pairs the module with a wrapping version line. Show plain text on the floor surface. Keep the adoption button filled and refusal, withdrawal and verification outlined. Allow each 44 px control to wrap onto its own line.
+
 ## [Two composer views](composer-r5.html#compact)
 
 Use circular 44 px controls, consistent tint, accessible names and no visual labels on camera and gallery. Compact keeps space for the draft and send icon. Expanded adds Aa directly after More and timing at the end when available. Put the full-width input and Send on separate rows. Reserve extra rows for narrow displays instead of horizontal clipping.

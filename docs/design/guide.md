@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Choosing a version](guides-r5.html#guides)
+
+Name the destination and show the retained version beside the offer. Keep the decision with the recipient. Hide actions already satisfied or denied and let someone decline an update without losing the previous version. Replace uncertain actions with a check of the stored choice.
+
 ## [Opening an alert](notice-r5.html)
 
 The reader has already chosen the conversation by touching the alert. Verify that exact destination automatically. Show no intermediate list or previous conversation. Leave a way back when the network stalls. Stop at a missing contact without suggesting a namesake. The tap opens a conversation and never grants a permission.

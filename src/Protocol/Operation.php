@@ -256,6 +256,10 @@ enum Operation: string
             $required = array_keys($fields);
             if ($this === self::Devices) {
                 $fields['profile'] = DeviceProfile::schema();
+                $fields['guides'] = ['type'=>'array', 'items'=>self::object([
+                    'module'=>$string, 'version'=>$revision,
+                    'text'=>self::object(['en'=>$string, 'fr'=>$string], ['en','fr']),
+                ], ['module','version','text'])];
                 $fields['session_access'] = ['const' => true];
             }
             if ($this === self::Contacts) {

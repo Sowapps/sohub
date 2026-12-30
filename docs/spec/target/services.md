@@ -29,15 +29,6 @@ Go beyond images and form uploads to general attachments, media, video and share
 
 Consider an expiring external link to a file or site if an organization permits it. Compare withdrawal and unauthorized access with authenticated sharing.
 
-## SV-004 Voluntary adoption of shared practices
-
-- Status: retained
-- Horizon: short-term
-- Source: [Shared practices](../../specification-sources.md#shared-practices) · operator request of 30 December 2026
-- Evidence: [device-profile.md](../../protocol/device-profile.md)
-
-Review in the short term. Let an operator propose through SoHub a selection of network practices shared across projects. The receiving device chooses which modules to join, for example PHP practices, project supervision or documentation. Plan formatting can be adopted independently of command rules and optional night actions. Define versions, conflicts and refusal before implementation. A proposal or adoption grants no GO.
-
 ## SV-005 External services and home devices
 
 - Status: uncertain

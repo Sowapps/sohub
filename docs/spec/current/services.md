@@ -2,6 +2,14 @@
 
 [Current scope](README.md) · [Outstanding differences](../target/services.md)
 
+## Voluntary adoption of shared practices
+
+- Delivered: SV-004
+
+In v1.3.0-r5 the owner can [recommend Sowapps guides](../../protocol/device-guides.md) to another personal device. Each receiving device chooses versions independently for ADP plan presentation, night commands, documentation and PHP. Declining an update preserves the selected edition. Withdrawal ends subsequent retrieval. Existing authorized device readers can read the adopted text. No installation, execution, permission transfer or approval follows.
+
+The [operator request of 30 December 2026](../../specification-sources.md#shared-practices) led to the [device settings design](../../design/guides-r5.html#guides). See [policy and version checks](../../../tests/device-guides.php), [access refusals](../../../tests/access/guides.php) and [browser interruption](../../../tests/access/device-guides.cjs).
+
 ## Installation and recovery
 
 The [installation guide](../../install.md) describes the PHP application, PostgreSQL and separate workers. [Explicit migrations](../../../scripts/migrate.php) check schema history and apply pending changes in a transaction. The database, configuration, protected keys and external state have separate recovery needs. The [operations guide](../../operations.md) describes backup, isolation and reopening. A successful migration has no automatic downgrade. Restoring a snapshot cannot be used to reinstate withdrawn access. See [backup checks](../../../tests/backup.php), [migration refusal](../../../tests/migrations.php) and [recovery checks](../../../tests/recovery.py).
