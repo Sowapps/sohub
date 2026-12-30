@@ -269,15 +269,16 @@ class FormFiles(unittest.TestCase):
             prepare(root)
             (root/'forge').write_text('Basic dGVzdDprZXk=')
             (root/'forge').chmod(0o600)
-            reply = Mock(status=200)
-            reply.read.return_value = BODY
-            reply.getheader.side_effect = HEADERS.get
+            bound = dict(HEADERS, **{'X-SoHub-Answer':MESSAGE})
+            reply = self.response(BODY, bound)
             factory = Mock()
             factory.return_value.getresponse.return_value = reply
             gateway = Gateway(root,factory)
+            gateway.refresh = Mock(return_value=dict(contact=CONTACT,instance=str(uuid.uuid4()),
+                recipient=str(uuid.uuid4()),until=int(time.time())+600,features=['paired-author','images']))
             link = Workstation(root,gateway)
             self.addCleanup(link.close)
-            link.refresh_at,link.exchange = time.time()+120,True
+            link.refresh()
             channel = CHANNEL(io.BytesIO(),link)
             content = dict(type='text',version=1,text='File: "'+FILE+'"',answers=[dict(id='file',values=[FILE])])
             event = incoming(dict(message_id=MESSAGE,content=content,channel='phone',
@@ -288,25 +289,56 @@ class FormFiles(unittest.TestCase):
             for changes in (dict(file_id='bad'),dict(reply=CONTACT),dict(file_id=CONTACT),dict(path='bad')):
                 self.assertTrue(channel.call('sohub_file', dict(args,**changes))['isError'])
             factory.assert_not_called()
+            # A second answer includes the UUID of the first file as ordinary text.
+            other = str(uuid.uuid4())
+            repeated = dict(content, answers=[dict(id='comment',values=[FILE])])
+            self.assertTrue(channel.emit(incoming(dict(message_id=other,content=repeated,channel='phone',
+                reply_context=dict(id=str(uuid.uuid4()))))))
+            self.assertTrue(channel.call('sohub_file',dict(args,reply=other))['isError'])
+            request = factory.return_value.request
+            self.assertEqual(request.call_count,1)
+            self.assertEqual(request.call_args.kwargs['headers']['X-SoHub-Answer'],other)
+            self.assertFalse(link.downloads)
+            start = dict(bound, **{'X-SoHub-Offset':'0','X-SoHub-Size':str(len(BODY))})
+            tail = dict(start, **{'X-SoHub-Offset':'7','Content-Length':str(len(BODY)-7)})
+            factory.return_value.getresponse.side_effect = [self.response(BODY[:7], start), self.response(BODY[7:], tail)]
             receipt = channel.call('sohub_file',args)
             self.assertFalse(receipt['isError'],receipt)
             path = self.check_file(json.loads(receipt['content'][0]['text']))
-            factory.assert_called_once_with(HUB,timeout=8)
+            self.assertEqual([call.kwargs['headers']['X-SoHub-Answer'] for call in request.call_args_list],
+                             [other,MESSAGE,MESSAGE])
+            factory.assert_called_with(HUB,timeout=8)
+            factory.return_value.getresponse.side_effect = None
             call = factory.return_value.request.call_args
             self.assertEqual(call.args, ('GET',PATH))
+            self.assertEqual(call.kwargs['headers']['X-SoHub-Offset'], '7')
             self.assertEqual(call.kwargs['headers']['X-SoHub-Authorization'], 'Bearer '+gateway.credentials['session'])
             with patch('time.time', return_value=time.time()+601):
                 link.expire()
             self.assertFalse(path.exists())
             for key, value in [('X-SoHub-Name','bad%2Fname'),('X-SoHub-Name','%00'),
                                ('Content-Length','123'),('X-SoHub-Media','text/html'),('X-SoHub-Digest','wrong')]:
-                reply.getheader.side_effect = dict(HEADERS, **{key:value}).get
+                reply.getheader.side_effect = dict(bound, **{key:value}).get
                 self.assertTrue(channel.call('sohub_file',args)['isError'])
-            reply.getheader.side_effect = HEADERS.get
+            reply.getheader.side_effect = bound.get
             reply.read.return_value = b'x'*8388609
             self.assertTrue(channel.call('sohub_file',args)['isError'])
             reply.read.return_value = BODY
-            final = self.check_file(link.download(FILE))
+            # A different mobile event obtains task-file access only via a verified task receipt.
+            notice, task = str(uuid.uuid4()), str(uuid.uuid4())
+            self.assertTrue(channel.emit(dict(kind='message',id=notice,text='Task')))
+            self.assertTrue(channel.call('sohub_file',dict(args,reply=notice))['isError'])
+            details = dict(id=task,message_id=notice,input_files=[FILE])
+            with patch.object(link,'publish',return_value=json.dumps(dict(items=[dict(details,message_id=other)]))):
+                self.assertTrue(channel.call('sohub_tasks',dict(reply=notice,task_id=task))['isError'])
+            self.assertTrue(channel.call('sohub_file',dict(args,reply=notice))['isError'])
+            with patch.object(link,'publish',return_value=json.dumps(dict(items=[details]))):
+                self.assertFalse(channel.call('sohub_tasks',dict(reply=notice,task_id=task))['isError'])
+            reply.getheader.side_effect = HEADERS.get
+            receipt = channel.call('sohub_file',dict(args,reply=notice))
+            self.assertFalse(receipt['isError'], receipt)
+            self.assertNotIn('X-SoHub-Answer',request.call_args.kwargs['headers'])
+            final = self.check_file(json.loads(receipt['content'][0]['text']))
             link.close()
             self.assertFalse(final.exists())
 

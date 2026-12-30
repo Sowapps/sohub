@@ -213,6 +213,7 @@ class Channel:
         self.lock = threading.Lock()
         self.seen = {}
         self.answer_ids = {}
+        self.task_files = {}
         self.photo_ids = {}
         self.recovered = {}
         self.initialized = False
@@ -357,8 +358,14 @@ class Channel:
                           or (kind == 'photo' and args['image_id'] in photos))
             if self.stop.is_set() or (not historical and self.seen.get(args['reply']) != 'mobile'):
                 return result('Expected a mobile message received on this live channel.', True)
-            if kind == 'form-file' and not historical and args['file_id'] not in self.answer_ids.get(args['reply'], ()):
-                return result('Expected a file from this exact mobile answer.', True)
+            if kind == 'form-file':
+                # Only a verified task receipt can select the separate task-file path.
+                # A UUID in an answer might be plain text, even during live delivery.
+                answer = args['reply']
+                if not historical and args['file_id'] not in self.answer_ids.get(answer, ()):
+                    if args['file_id'] not in self.task_files.get(answer, ()):
+                        return result('Expected a file from this exact mobile answer.', True)
+                    answer = None
             if kind == 'photo' and not historical and args['image_id'] not in self.photo_ids.get(args['reply'], ()):
                 return result('Expected a photo from this exact mobile message.', True)
         # Keep the inbound stream moving while a publication waits for the network.
@@ -377,7 +384,7 @@ class Channel:
         if kind == 'form-file':
             try:
                 file_id = identifier(args['file_id'])
-                download = self.link.download(file_id, args['reply']) if historical else self.link.download(file_id)
+                download = self.link.download(file_id, answer)
                 return result(json.dumps(download, ensure_ascii=False))
             except Exception:
                 return result('File unavailable for this session.', True)
@@ -395,7 +402,7 @@ class Channel:
                     files = tuple(identifier(item) for key in ('input_files','answer_files') for item in task.get(key,()))
                     if files:
                         with self.lock:
-                            self.answer_ids[args['reply']] = files
+                            self.task_files[args['reply']] = files
                 answer = result(receipt)
                 if kind == 'plan':
                     note = plan_receipt(args['reply'], channel=True, preview='preview' in args['plan'])
