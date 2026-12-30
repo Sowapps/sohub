@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Returning after an unavailable page](maintenance-r5.html#update)
+
+When the development gateway cannot serve the requested page, the person can wait at the same address during a confirmed update or a [connection fault](maintenance-r5.html#fault). Automatic verification avoids a reload button. Resume only a safe document read once the application answers. A failed submission stays outside this journey. Without scripting, explain how to check the page again.
+
 ## Plan start choice
 
 The operator asked on 30 December 2026 for [a distinct night decision](night-r5.html#choice). A proposal without a start choice retains GO. When the author explicitly offers tonight at 23:00, keep GO immediate and add the exact later choice. A toggle beside a generic approval would obscure which decision was sent. One press selects and submits exactly one alternative. No second confirmation. Both controls lock together. Verification after interruption reads the original receipt. The person sees the chosen answer, while actual reservation and start require separate evidence.

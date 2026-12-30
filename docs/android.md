@@ -49,7 +49,7 @@ Each fingerprint hashes sorted paths, modes and Git object identifiers with SHA-
 
 ## Address verification
 
-Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. The development host now makes only this exact path readable without signing in. Check GET and HEAD with and without a query string. Only the public association may be returned. Check the actual address bar after opening the signed application on Android, once back on the application origin. A successful JSON request alone cannot establish what the phone displays.
+Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. On the development host the [Forge gateway](../scripts/dev/README.md#gateway-availability) serves the same association from the pinned public certificate during application replacement as well. Only this exact path is public there. Check GET and HEAD with and without a query string. Only the public association may be returned. Check the actual address bar after opening the signed application on Android, once back on the application origin. A successful JSON request alone cannot establish what the phone displays.
 
 ## Offering a download
 

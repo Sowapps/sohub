@@ -14,6 +14,12 @@ The [operator request of 30 December 2026](../../specification-sources.md#shared
 
 The [installation guide](../../install.md) describes the PHP application, PostgreSQL and separate workers. [Explicit migrations](../../../scripts/migrate.php) check schema history and apply pending changes in a transaction. The database, configuration, protected keys and external state have separate recovery needs. The [operations guide](../../operations.md) describes backup, isolation and reopening. A successful migration has no automatic downgrade. Restoring a snapshot cannot be used to reinstate withdrawn access. See [backup checks](../../../tests/backup.php), [migration refusal](../../../tests/migrations.php) and [recovery checks](../../../tests/recovery.py).
 
+## Development gateway fallback
+
+- Delivered: SV-009
+
+After the [30 December outage report](../../specification-sources.md#gateway-availability), v1.3.0-r5 adds a [Forge fallback](../../design/maintenance-r5.html#update) for browser navigation when nginx cannot reach SoHub. A current deployment signal distinguishes an update from a connection failure. The browser checks the application manifest before restoring the original address. The gateway keeps the Android association available and never retries a submission. See the [limits and checks](../../../scripts/dev/README.md#gateway-availability) and [isolated exercise](../../../tests/maintenance.py).
+
 ## Boundaries for connected services
 
 The [application ports](../../architecture.md) separate business policies from callers and adapters. HTTP and MCP expose permitted operations. Work queued for delivery still needs a current host assignment and a fresh dispatch. The [worker](../../../scripts/worker.php) reconciles pending work. A queued identifier alone cannot authorize an external effect. Check [port substitution](../../../tests/ports.php), [queue tests](../../../tests/queue.php) and [dependency checks](../../../tests/architecture.py).

@@ -144,6 +144,16 @@ If a revision changes after a lot ends, use `reopen N`, revalidate and finish ag
 
 Use [the approved outcomes rule](../../docs/governance/planning.md#approved-outcomes). Delivery still needs every existing authority check. The release hook checks proof references and revision, not the truth of a manual observation. Run `python3 -IB tests/evidence.py` for success and refusal examples.
 
+## Gateway availability
+
+The [Forge gateway](../../docker/nginx.conf) keeps the [SH fallback](../../docker/maintenance.html) and the [Android association](../../docs/android.md) available during application replacement. The delivery script prepares only these public files in `local/forge/gateway-public`, mounted read-only. It derives the association from the pinned public certificate in the Forge Compose file. During a full switch it starts the gateway and checks both files as its container user before stopping the application. The gateway itself can briefly disconnect when its configuration is replaced. Production routing and external sign-in remain separate.
+
+The fallback covers gateway-generated 502 and 504 errors. Navigation by GET to the hub root, `/app/` or `/app/access` receives an uncached 503 document. The same failure on API, MCP, refresh or submission requests gives an uncached 503 JSON error. No upstream retries. Application replies, including errors, keep their original status and body. A gateway error cannot establish whether a submitted operation was accepted.
+
+The [deployer](deploy.py) uses empty timestamp markers for the current and next two 100-second windows. Normal completion or failure clears them. After an abrupt interruption the signal expires within 300 seconds. A long switch can outlive that signal. A missing or expired signal shows a connection failure. The visible page checks the manifest every three seconds after a failed read. A matching manifest response from the application passes its database recovery gate and triggers a new read of the same URL with its query and fragment. This proves neither authorization for that page nor the outcome of an earlier write.
+
+With the project nginx, Node and Playwright installed, run `python3 -IB tests/maintenance.py`. The [isolated test](../../tests/maintenance.py) simulates an interrupted deployment, exercises nginx on loopback and checks the [browser recovery](../../tests/maintenance.cjs). Run `python3 -IB tests/release.py` and `python3 -IB tests/android-check.py` for switch and association regressions. After an authorized Forge delivery check the [anonymous association](../../docs/android.md) and manifest through the actual gateway. Preserve an unexpected file or link in the public directory for inspection before attempting delivery again.
+
 ## Managing the running service
 
 Run from the serving checkout. Output never contains message text, identifiers or device names.

@@ -170,6 +170,7 @@ services:
     ports: ["8101:8080"]
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../local/forge/gateway-public:/var/lib/sohub-public:ro
       - images:/var/lib/sohub-images:ro
     depends_on: [sohub]
     restart: unless-stopped

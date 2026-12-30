@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Gateway fallback](maintenance-r5.html#update)
+
+Center the existing SH mark over a short live heading and one line about automatic return. Reuse the Boréal floor, ink and accent, with the dark palette and wrapping text. Keep the same positions for [connection loss](maintenance-r5.html#fault). Avoid countdowns, fabricated progress and repeated announcements.
+
 ## [Agent conversations](peers-r5.html#settings)
 
 Show a single icon, label and chevron in settings. Open the full management page, with the current session above a compact list. A row opens a read-only thread. Keep withdrawal separate from reading, with the affected peer named before confirming. Space the form label 20 px below the last divider. Preserve a single scroll surface and the shared Markdown and message colors.

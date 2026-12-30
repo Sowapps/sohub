@@ -344,13 +344,17 @@ def fetch(origin, method, path):
         link.close()
 
 
+def association(cert):
+    return [{'relation': RELATIONS, 'target': {'namespace': 'android_app', 'package_name': APP,
+                                               'sha256_cert_fingerprints': [fingerprint(cert)]}}]
+
+
 def assetlinks(address, cert, fetcher=fetch):
     origin = urlsplit(address)
     if origin.scheme != 'https' or not origin.hostname or origin.username or origin.path not in ('', '/') \
             or origin.query or origin.fragment:
         raise Stop('Give the origin of the site, such as https://host.')
-    expected = [{'relation': RELATIONS, 'target': {'namespace': 'android_app', 'package_name': APP,
-                                                   'sha256_cert_fingerprints': [fingerprint(cert)]}}]
+    expected = association(cert)
     received_cookie = False
     for path in (LINKS, LINKS + '?check=1'):
         for method in ('GET', 'HEAD'):

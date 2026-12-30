@@ -1,5 +1,9 @@
 # Interface guide
 
+## [During an outage](maintenance-r5.html#update)
+
+Keep the original address. Announce an update only while a fresh deployment signal is available. If it expires, show the connection problem instead. Check readiness quietly and resume only the interrupted page read. Never ask a person to retry an uncertain write.
+
 ## [Agent conversations](peers-r5.html#settings)
 
 Session settings contain one entry. Management names the current session above a compact grant list and separates new grants from existing ones. Give each pair its own full-height history. Preserve the reader's place when loading earlier messages. Confirm withdrawal with the peer name. Never infer delivery from availability or a human read from client retrieval.
