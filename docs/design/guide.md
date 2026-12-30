@@ -2,7 +2,7 @@
 
 ## [Partial delivery](receipt-r2.html#message)
 
-Give each claim its own evidence. Receipt of a pointer, complete text retrieval and work beginning are distinct. A reply still takes precedence. Keep an unconfirmed read recoverable through the message identifier in details. Protect the original request from accidental resubmission. Never infer a read from elapsed time, message size or an open conversation.
+Give each claim its own evidence. Receipt of a pointer, complete text retrieval and work beginning are distinct. A reply still takes precedence. Keep an unconfirmed read explicit in details even after an intervention or a start. Show recovery guidance only for the current live endpoint. Protect the original request from accidental resubmission. Never infer a read from elapsed time, message size or an open conversation.
 
 ## [Approving the displayed revision](approval-r1.html#decision)
 

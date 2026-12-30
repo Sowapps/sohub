@@ -252,6 +252,7 @@
     "referenceOnly": "Référence reçue · Lecture à confirmer",
     "textRetrieved": "Texte récupéré",
     "textRecovery": "Récupération du texte",
+    "textUnconfirmed": "Lecture intégrale non confirmée.",
     "textRecoveryHelp": "Le client peut retrouver le texte avec cet identifiant. Inutile de renvoyer le message.",
     "groupRecoveryHelp": "Le client peut retrouver ces messages avec la référence du groupe. Inutile de les renvoyer.",
     "groupReference": "Référence du groupe",

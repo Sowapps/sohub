@@ -415,9 +415,12 @@ const messageView = (() => {
                 else if (item.state==='recorded' && (item.timing==='steer' || item.forcedAt)
                     && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
             }
-            const incomplete = !incoming && item.referencedAt && !item.retrievedAt
-                && !item.observed && !item.withdrawnAt && !item.withheldAt && !item.answered && !item.startedAt;
-            if (incomplete && !item.earlier) add(t.textRecovery,item.groupReference ? t.groupRecoveryHelp : t.textRecoveryHelp);
+            if (!incoming && !item.observed && item.referencedAt && !item.retrievedAt) {
+                const current = !item.earlier && !item.withdrawnAt && !chat.point.archived_at
+                    && Date.parse(chat.point.session_until) > Date.now()+clockOffset && canWrite(chat.point);
+                const help = item.groupReference ? t.groupRecoveryHelp : t.textRecoveryHelp;
+                add(t.textRecovery,current ? help : t.textUnconfirmed);
+            }
             add(t.messageId,item.id);
             if (item.groupReference) add(t.groupReference,item.groupReference);
             touch.fillSheet(dialog,heading,info);

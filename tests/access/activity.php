@@ -92,7 +92,7 @@ $priorSample = $see();
 $report('idle',7,404,['queued_messages'=>[$left['id'],$right['id']]]+$queue+$answeredInput);
 $f->check($see()===$priorSample && !isset($latest()['queued_at']),'A foreign reference rolls back the entire report');
 $report('working',7,404,['retrieved_message'=>$right['id']]+$queue);
-$report('working',7,200,['referenced_message'=>$left['id']]+$queue+$answeredInput);
+$report('working',7,200,['referenced_message'=>$left['id'],'retrieved_message'=>$message['id']]+$queue+$answeredInput);
 $f->check($see()['observed_at']>$priorSample['observed_at'],'Repeated reports of the same turn keep presence fresh');
 $queued = $latest();
 $f->check(isset($queued['referenced_at']) && !isset($queued['retrieved_at']) && !isset($queued['group_reference']),
@@ -111,6 +111,8 @@ $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$otherHo
     'Queue signals stay on the original binding');
 $report('working',6,200,['queued_messages'=>[$message['id']],'retrieved_message'=>$left['id']]+$start);
 $received = array_column($call(Operation::History,$filter)['items'],null,'id')[$message['id']];
+$f->check(isset($received['retrieved_at']) && $received['deliveries'][0]['state']==='received',
+    'A late retrieval after reply does not reopen a delivery');
 $f->check($received['answered'] && !isset($received['started_at']) && !isset($received['queued_at']),
     'Only live milestones in a mixed sample take effect');
 $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$key)['steer_message']),

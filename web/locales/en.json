@@ -252,6 +252,7 @@
     "referenceOnly": "Reference received · Retrieval unconfirmed",
     "textRetrieved": "Text retrieved",
     "textRecovery": "Text recovery",
+    "textUnconfirmed": "Full retrieval unconfirmed.",
     "textRecoveryHelp": "The client can retrieve the text with this ID. No need to resend the message.",
     "groupRecoveryHelp": "The client can retrieve these messages with the group reference. No need to resend them.",
     "groupReference": "Group reference",
