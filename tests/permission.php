@@ -132,6 +132,17 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $check(!$relay->beforeDelivery() && !$relay->beforeDelivery() && count($channel->polls) === 2
         && $channel->polls[0] === $channel->polls[1] && !isset($channel->polls[0]['fingerprint']), 'Stable offer, private fingerprint');
     $first = $channel->polls[0]['id'];
+    $menu = Sowapps\SoHub\Link\Activity::dialog(AgentClient::Codex,$prompt);
+    $alerts = [];
+    $reporter = new Sowapps\SoHub\Link\ActivityReporter(
+        static function (&$dialog) use ($menu) { $dialog=$menu; return 'permission'; },
+        static function ($state,$incident,$flags) use (&$alerts) { $alerts[] = [$incident,$flags]; },
+        static fn ($dialog) => $relay->offered(AgentClient::Codex,$dialog)
+    );
+    $reporter->tick(1,1);
+    $reporter->tick(2,1);
+    $check($alerts === [[$first,['permission_offer'=>true]]] && !$relay->offered(AgentClient::Claude,$menu),
+        'Same open menu stays quiet. A different client cannot claim the alert');
     $ticket = (string) Uuid::v4();
     $valid = ['ticket'=>$ticket, 'prompt'=>$first, 'choice'=>2];
     foreach ([['ticket'=>'other'], ['choice'=>4], ['choice'=>'2'], ['keys'=>'Enter'], ['prompt'=>(string) Uuid::v4()]] as $bad) {
@@ -142,6 +153,9 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $channel->lost = true;
     $check($relay->beforeDelivery() && !$relay->beforeDelivery() && $target->attempts === [2]
         && $channel->receipts[$ticket] === 'answered', 'No second answer on a lost receipt');
+    $reporter->tick(3,1);
+    $check(count($alerts)===2 && $alerts[1][0] === end($channel->polls)['id'] && $alerts[1][0] !== $first,
+        'Adjacent identical offers have separate alerts even before the next heartbeat');
     $target->visible = null;
     $before = count($channel->polls);
     $check(!$relay->beforeDelivery() && !$relay->beforeDelivery() && count($channel->polls) === $before+1

@@ -40,7 +40,10 @@ $f->check($old && $incident()===$old,'One continuing alert');
 $report('idle',7,409);
 $report('idle',0,400,['project'=>'/home/private']);
 $report('unknown',0,400,['draft'=>'secret']);
-$report('permission',3,200,['incident'=>$f->id('another-dialog')]);
+$report('permission',3,400,['permission_offer'=>true]);
+$report('permission',3,200,['incident'=>$f->id('another-dialog'),'permission_offer'=>true]);
+$f->check($f->sql('SELECT permission_offer FROM session_activity WHERE contact_id=?',[$contact])->fetchColumn(),
+    'Activity binds the incident to an exact driver offer');
 $f->check($incident()===$f->id('another-dialog'),'Adjacent distinct dialog gets its own alert');
 $report('working',2,400,['incident'=>$old]);
 $report('working',2);

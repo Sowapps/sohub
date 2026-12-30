@@ -37,6 +37,8 @@ final class SessionActivity
     {
         $data = $write->input;
         if (isset($data->incident) && $data->state !== 'permission') throw Fault::invalid();
+        if (isset($data->permission_offer) && !isset($data->incident)) throw Fault::invalid();
+        $bound = isset($data->permission_offer) ? 'true' : 'false';
         $stamp = strtotime($data->observed_at);
         if ($stamp > time()+2 || $stamp < time()-14 || strtotime($write->expires_at) > $stamp+15) {
             throw Fault::invalid();
@@ -94,11 +96,12 @@ final class SessionActivity
         }
         $row = $db->run(<<<'SQL'
             INSERT INTO session_activity AS a (contact_id, instance_id, request_id, state, client, server_name,
-                project, observed_at, intervention, milestone_key, steer_blocked_message, steer_reason, native_queue)
-                VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?,?,?,?)
+                project, observed_at, intervention, milestone_key, steer_blocked_message, steer_reason, native_queue, permission_offer)
+                VALUES (?,?,?,?,?,?,?,?::timestamptz,?,?,?,?,?,?)
             ON CONFLICT (contact_id) DO UPDATE SET
                 steer_blocked_message=excluded.steer_blocked_message, steer_reason=excluded.steer_reason,
                 native_queue=excluded.native_queue,
+                permission_offer=excluded.permission_offer,
                 state=excluded.state, milestone_key=excluded.milestone_key, request_id=excluded.request_id, observed_at=excluded.observed_at,
                 client=excluded.client, server_name=excluded.server_name, project=excluded.project,
                 intervention=CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
@@ -110,12 +113,12 @@ final class SessionActivity
             RETURNING contact_id
             SQL, [$id,$data->instance,$write->request_id,$data->state,$data->client,$data->server??null,
                 $data->project??null,$data->observed_at,$data->state==='permission'?($data->incident??(string)Uuid::v7()):null,
-                $fingerprint,$blocked,$reason,isset($data->native_queue)?'true':'false',$data->incident??null])->fetchColumn();
+                $fingerprint,$blocked,$reason,isset($data->native_queue)?'true':'false',$bound,$data->incident??null])->fetchColumn();
         if (!$row && !$db->run(<<<'SQL'
             SELECT 1 FROM session_activity WHERE contact_id=? AND instance_id=? AND request_id=? AND state=?
-                AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
+                AND permission_offer=? AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
                 AND project IS NOT DISTINCT FROM ? AND milestone_key IS NOT DISTINCT FROM ? AND native_queue=? AND (?::uuid IS NULL OR intervention=?::uuid)
-            SQL, [$id,$data->instance,$write->request_id,$data->state,$data->observed_at,$data->client,
+            SQL, [$id,$data->instance,$write->request_id,$data->state,$bound,$data->observed_at,$data->client,
                 $data->server??null,$data->project??null,$fingerprint,isset($data->native_queue)?'true':'false',$data->incident??null,$data->incident??null])->fetchColumn()) {
             throw new Fault('stale_revision',409,'A newer observation is available.');
         }

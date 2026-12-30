@@ -64,6 +64,48 @@ $f->check(!$push->change($ctx, 'wake', $endpoint), 'No alert after the state cle
 $state('permission', $two);
 $f->check($push->tick($send) && count($sent) === 2, 'A new incident is sent');
 
+// Two adjacent requests may have byte-identical text. An old wake or visible
+// notification must not qualify on the strength of the next open request.
+$drain();
+$generation = $f->sql("INSERT INTO terminal_cancel (contact_id, instance_id, host_id, link, client, auto_supported)
+    SELECT target_id, instance_id, context_id, gen_random_uuid(), 'codex', false FROM host_binding
+    WHERE target_id=? AND instance_id=? RETURNING generation", [$contact,$instance])->fetchColumn();
+$offer = function () use ($f,$contact,$state,$generation): string {
+    $incident = (string) Uuid::v4();
+    $state('permission',$incident);
+    $f->sql('UPDATE session_activity SET permission_offer=true WHERE contact_id=?', [$contact]);
+    $f->sql("INSERT INTO terminal_permission (contact_id,generation,driver_id,content,state)
+        VALUES (?,?,?,'repeat private test','open')", [$contact,$generation,$incident]);
+    return $incident;
+};
+$signalOffer = static fn () => 201;
+$first = $offer();
+$f->check($push->tick($signalOffer),'An open offer may wake the subscription');
+$requestId = (string) Uuid::v4();
+$notice = $push->wake($ctx,$endpoint,$requestId);
+$f->check(strlen($notice['notice'])===64 && !str_contains(json_encode($notice),$first)
+    && !str_contains(json_encode($notice),'private test'), 'Wake contains only an opaque comparison key');
+$firstShown = $shown[0]+['notice'=>$notice['notice']];
+$f->check($push->current($ctx,$endpoint,[$firstShown])===[true],'A fresh offer keeps its exact notice');
+$f->sql("UPDATE terminal_permission SET state='pending', viewer_id=?, ticket=gen_random_uuid(), choice=1
+    WHERE driver_id=?", [$ctx,$first]);
+$f->check(!$push->wake($ctx,$endpoint,$requestId) && $push->current($ctx,$endpoint,$shown)===[false],
+    'The first accepted tap retires both an earlier wake and a legacy notification immediately');
+$f->sql("UPDATE terminal_permission SET state='unknown',content=NULL,choice=NULL WHERE driver_id=?",[$first]);
+$second = $offer();
+$f->check($push->tick($signalOffer) && !$push->wake($ctx,$endpoint,$requestId),
+    'An identical second menu has a new wake. The previous request cannot consume it');
+$replacement = $push->change($ctx,'wake',$endpoint);
+$both = [$firstShown, $shown[0]+['notice'=>$replacement['notice']]];
+$f->check($push->current($ctx,$endpoint,$both)===[false,true] &&
+    $f->sql('SELECT state FROM terminal_permission WHERE driver_id=?',[$first])->fetchColumn()==='unknown',
+    'Retire only the old notice and retain its uncertain receipt');
+$f->sql("UPDATE terminal_permission SET deadline=now() WHERE driver_id=?",[$second]);
+$f->check($push->current($ctx,$endpoint,$both)===[false,false], 'Expiry defeats fresh activity');
+$f->sql('DELETE FROM terminal_cancel WHERE contact_id=?',[$contact]);
+$f->check($push->current($ctx,$endpoint,$shown)===[false], 'Loss of the private receipt never revives a bound offer');
+$f->sql('UPDATE session_activity SET permission_offer=false WHERE contact_id=?',[$contact]);
+
 // Failure restores the incident for a later retry and never leaks the endpoint.
 $three = (string) Uuid::v7();
 $state('permission', $three);

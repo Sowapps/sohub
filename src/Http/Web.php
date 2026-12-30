@@ -72,8 +72,11 @@ final readonly class Web
                 $notices = $data['notices'] ?? null;
                 if (!is_array($notices) || !array_is_list($notices) || !$notices || count($notices)>16) throw Fault::invalid();
                 foreach ($notices as $item) {
-                    if (!is_array($item) || count($item)!==2 || !is_string($item['contact'] ?? null)
+                    if (!is_array($item) || !is_string($item['contact'] ?? null)
                         || !Uuid::isValid($item['contact'])
+                        || count($item)!==(isset($item['notice']) ? 3 : 2)
+                        || (isset($item['notice']) && (($item['kind'] ?? null)!=='permission'
+                            || !is_string($item['notice']) || !preg_match('/^[a-f0-9]{64}$/D', $item['notice'])))
                         || !in_array($item['kind'] ?? null, ['permission','reply','message','start','progress','result'], true)) {
                         throw Fault::invalid();
                     }

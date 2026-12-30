@@ -4,6 +4,8 @@
 
 ## Entry and return
 
+A [permission alert](../../protocol/alerts.md) can refer to an exact open menu. The next successful notification sweep retires the previous occurrence after a decision, timeout or replacement, including an identical next menu. The [first receipt](interactions.md#terminal-permission) remains independent.
+
 The same web application serves desktop, mobile browser, installed PWA and the [Android package](../../android.md). The [install flow](../../../web/install.js) and [device profile](../../protocol/device-profile.md) separate installation from association. Local appearance, language, offline state and authorized recent history shape the first view. On return the application refreshes access and preserves recoverable edits within their context.
 
 Android uses a browser provider and origin verification. Recovery distinguishes failed handoff from interrupted sharing. An uncertain share cannot be replayed automatically. Optional push, system sharing and supported image intake depend on the installed client and OS permission. Opening a notification should resolve the exact conversation. Reachable Close controls and swipe directions follow the [navigation design](../../design/navigation-r37.md).

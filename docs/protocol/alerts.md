@@ -84,6 +84,12 @@ expires or loses any condition, there is no alert.
 
 ### Delivery
 
+With migration 075, a relay reporting a matching live menu uses its current random driver UUID for `incident` and sends `permission_offer: true`. The latter requires a permission observation and an explicit incident. Sampled hints without a structured menu remain compatible. The binding persists through private receipt cleanup. Apply the server update before restarting relays.
+
+For bound offers, selection, wake retries and visible-notice checks all require an open, unexpired offer on the live control generation. Choosing an option ends the alert even during handoff. A different offer with identical wording gets its own alert without changing the prior receipt. The wake returns an additional opaque `notice` comparison token scoped to the view, contact and incident. The worker keeps it in notification data and echoes it only to `current` for that permission. It grants no access. Older workers check by contact. Offline devices can clear old notices only on a subsequent successful check.
+
+See the [relay checks](../../tests/permission.php), [two identical prompts](../../tests/access/alerts.php) and [worker cleanup](../../tests/access/worker.cjs).
+
 - `web_push.last_intervention` holds the last incident announced to a
   subscription. The announced array retains concurrent active incidents. A new `intervention` value sends one push; the same value never
   sends another, whatever the observation time. Re-enabling the same

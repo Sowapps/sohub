@@ -41,6 +41,27 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
         return $caller;
     }
 
+    // Sharing the eligibility predicate also prevents stale offers from taking
+    // another subscription's wake slot. Hints without an offer retain legacy behavior.
+    private const string PENDING = <<<'SQL'
+        a.state = 'permission' AND a.intervention IS NOT NULL
+        AND a.observed_at >= statement_timestamp() - interval '15 seconds'
+        AND (NOT a.permission_offer OR EXISTS (
+            SELECT 1 FROM terminal_permission p
+            JOIN terminal_cancel t ON t.contact_id=p.contact_id AND t.generation=p.generation
+            WHERE p.contact_id=a.contact_id AND t.instance_id=a.instance_id AND p.driver_id=a.intervention
+                AND t.announced_at>statement_timestamp()-interval '10 seconds'
+                AND (t.state IS NULL OR t.state NOT IN ('pending','claimed','resume_pending','resume_claimed')
+                    OR t.deadline<=statement_timestamp())
+                AND p.state='open' AND p.deadline>statement_timestamp()))
+        SQL;
+
+    // An opaque, view-specific equality check. Never expose the driver's identifier.
+    private function notice(Context $caller, array $alert): string
+    {
+        return hash_hmac('sha256', $caller->id.'/'.$alert['contact'].'/'.$alert['intervention'], $this->secret);
+    }
+
     // A fresh permission incident of one exact, current, open session this caller
     // owns and is authorized to see. Anything else, including a cleared state, is no alert.
     private function intervention(Context $caller, string $skip = '{}', ?string $only = null, ?string $contact = null): ?array
@@ -49,13 +70,13 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
             || !in_array($caller->channel, ['web', 'phone'], true)) {
             return null;
         }
-        return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT o.contact, o.name, a.intervention FROM owned o
+        $pending = self::PENDING;
+        return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<SQL
+            SELECT o.contact, o.name, a.intervention, a.permission_offer FROM owned o
             JOIN allowed_contact g ON g.contact_id = o.contact
             JOIN session_activity a ON a.contact_id = o.contact AND a.instance_id = o.instance_id
             WHERE g.context_id = ? AND o.organization_id = ? AND o.actor_id = ? AND o.source_id = ?
-                AND o.closed IS NULL AND a.state = 'permission' AND a.intervention IS NOT NULL
-                AND a.observed_at >= statement_timestamp() - interval '15 seconds'
+                AND o.closed IS NULL AND ($pending)
                 AND a.intervention <> ALL(?::uuid[]) AND a.intervention = coalesce(?::uuid, a.intervention)
                 AND o.contact = coalesce(?::uuid, o.contact)
             ORDER BY a.observed_at DESC, a.intervention LIMIT 1
@@ -71,9 +92,12 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
                 [hash('sha256', $endpoint), $context])->fetchColumn()) return array_fill(0, count($notices), false);
             $inbox = new WebInbox($this->db);
             $current = [];
-            foreach ($notices as ['contact'=>$contact, 'kind'=>$kind]) {
+            foreach ($notices as $notice) {
+                ['contact'=>$contact, 'kind'=>$kind] = $notice;
                 if ($kind === 'permission') {
-                    $current[] = $this->intervention($caller, contact:$contact) !== null;
+                    $alert = $this->intervention($caller, contact:$contact);
+                    $current[] = $alert !== null && (!isset($notice['notice'])
+                        || hash_equals($this->notice($caller, $alert), $notice['notice']));
                     continue;
                 }
                 $item = $inbox->pending($caller, peer:$contact, alertsOnly:true,
@@ -197,7 +221,10 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
         if (!$id) return [];
         if ($kind === 'permission') {
             $alert = $this->intervention($caller, only:$id);
-            return $alert ? ['view'=>$caller->id, 'contact'=>$alert['contact'], 'name'=>$alert['name'], 'intervention'=>true] : [];
+            if (!$alert) return [];
+            $result = ['view'=>$caller->id, 'contact'=>$alert['contact'], 'name'=>$alert['name'], 'intervention'=>true];
+            if ($alert['permission_offer']) $result['notice'] = $this->notice($caller, $alert);
+            return $result;
         }
         $item = (new WebInbox($this->db))->pending($caller, delivery:$id, alertsOnly:true)['items'][0] ?? null;
         // A queued request must never become an ordinary message in flight.
@@ -332,6 +359,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
     {
         $job = $this->db->transaction(function () {
             $eligible = InteractionState::ALERT;
+            $pendingOffer = self::PENDING;
             $row = $this->db->run("WITH expired_wakes AS (
                     DELETE FROM push_wake_receipt WHERE expires_at <= statement_timestamp()
                 ), expired_proofs AS (
@@ -344,9 +372,8 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
                     AND (w.last_delivery IS NULL OR d.id > w.last_delivery)
                     AND m.expires_at > statement_timestamp() AND d.state = 'recorded' AND ($eligible))
                     OR EXISTS (SELECT 1 FROM session_activity a JOIN allowed_contact g ON g.contact_id = a.contact_id
-                        WHERE g.context_id = c.id AND a.state = 'permission' AND a.intervention IS NOT NULL
-                        AND a.intervention <> ALL(w.announced)
-                        AND a.observed_at >= statement_timestamp() - interval '15 seconds'))
+                        WHERE g.context_id = c.id AND ($pendingOffer)
+                        AND a.intervention <> ALL(w.announced)))
                 ORDER BY next_check LIMIT 1 FOR UPDATE OF w SKIP LOCKED")->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
                 return null;

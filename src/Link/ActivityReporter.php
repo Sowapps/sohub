@@ -13,10 +13,12 @@ final class ActivityReporter
     private int $refreshAt = 0;
     private ?string $dialog = null;
     private ?string $incident = null;
+    private bool $bound = false;
     private ?array $published = null;
     private bool $failed = false;
 
-    public function __construct(private readonly \Closure $sample, private readonly \Closure $report) {}
+    public function __construct(private readonly \Closure $sample, private readonly \Closure $report,
+        private readonly ?\Closure $offered = null) {}
 
     public function tick(int $now, int $idleSeconds, array $milestones = []): void
     {
@@ -25,10 +27,19 @@ final class ActivityReporter
         $this->sampleAt = $now + 1;
         $dialog = null;
         $state = ($this->sample)($dialog);
+        $offer = $dialog !== null && $state === 'permission' ? $this->offered?->__invoke($dialog) : null;
         if ($dialog !== $this->dialog) {
+            $this->bound = false;
             $this->incident = $dialog === null ? null : (string) Uuid::v7();
             $this->dialog = $dialog;
         }
+        // Keep the bound occurrence until a different dialog or offer is seen. A claim
+        // between samples must never turn an answered prompt back into a legacy alert.
+        if ($offer !== null) {
+            $this->incident = $offer;
+            $this->bound = true;
+        }
+        if ($this->bound) $milestones['permission_offer'] = true;
         if (!$this->failed && $now < $this->refreshAt && $this->published === [$state, $this->incident, $milestones]) return;
         try {
             ($this->report)($state, $this->incident, $milestones);

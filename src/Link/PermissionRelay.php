@@ -17,6 +17,14 @@ final class PermissionRelay
     public function __construct(private readonly PermissionChannel $channel, private readonly PermissionTarget $target,
         private readonly ?\Closure $record = null) {}
 
+    /** Match only the wording observed independently in the current activity sample. */
+    public function offered(AgentClient $client, string $dialog): ?string
+    {
+        if ($this->prompt === null || !$this->visible) return null;
+        $menu = ['text'=>$this->visible['text'], 'choices'=>$this->visible['choices']];
+        return Activity::dialog($client, $menu) === $dialog ? $this->prompt : null;
+    }
+
     /** A decision takes precedence over dispatch on the same page. */
     public function beforeDelivery(): bool
     {

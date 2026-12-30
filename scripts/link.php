@@ -215,7 +215,8 @@ try {
             $session->report($client, $state, getenv('SOHUB_SESSION_SERVER') ?: null,
                 getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones);
             $prompt->reported($milestones);
-        }
+        },
+        $permissions ? static fn (string $dialog) => $permissions->offered($editor->client, $dialog) : null
     ) : null;
     $pollAt = $feedAt = 0;
     $wake = null;

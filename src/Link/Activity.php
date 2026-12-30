@@ -7,6 +7,11 @@ namespace Sowapps\SoHub\Link;
 // UI hints only. This classifier has no authority to inject input into a pane.
 final class Activity
 {
+    public static function dialog(AgentClient $client, array $menu): string
+    {
+        return hash('sha256', serialize([$client->value, $menu['text'], $menu['choices']]));
+    }
+
     public static function sample(NativeTranscript $log, ?string &$dialog = null): string
     {
         $dialog = null;
@@ -108,7 +113,7 @@ final class Activity
         // also covers partial menus, which must never authorize a choice.
         if (($client === AgentClient::Claude || ($running && !$idle))
             && ($request = NativePermission::parse($client, $frame, $x, $y))) {
-            $dialog = hash('sha256', serialize([$client->value, $request]));
+            $dialog = self::dialog($client, $request);
             return 'permission';
         }
         $frame = $client->unsuggested($frame,$x,$y);

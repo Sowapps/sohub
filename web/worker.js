@@ -133,7 +133,7 @@ async function recheck(list,endpoint) {
             redirect:'error', signal:AbortSignal.timeout(4500),
             headers:{'Content-Type':'application/json','X-SoHub-View':view},
             body:JSON.stringify({action:'current',endpoint,notices:list.map(item=>({
-                contact:item.data.contact,kind:kindOf(item)
+                contact:item.data.contact,kind:kindOf(item),notice:item.data.notice
             }))})});
         if ([401,403,404].includes(response.status)) {
             for (const item of list) item.close();
@@ -266,9 +266,11 @@ async function show(alert,endpoint) {
         }
     }
     // Replace the same conversation atomically. Retire legacy split tags too.
+    const data = {view,contact};
+    if (intervention && alert.notice) data.notice = alert.notice;
     await self.registration.showNotification(name || 'SoHub',
         {body:title, badge:'/app/notice-sh.png', icon, tag:contact,
-            renotify:Boolean(intervention || reply), data:{view,contact}});
+            renotify:Boolean(intervention || reply), data});
     for (const old of previous) if (old.tag!==contact) old.close();
 }
 

@@ -216,6 +216,12 @@ function fire(name, notification) {
     await review();
     assert.equal(visible.size,0);
     assert.equal(checks.at(-1)[1].notices[0].kind,'permission');
+    result.notice = 'b'.repeat(64);
+    await fire('push');
+    assert.equal(active('peer')[0].data.notice,result.notice);
+    await review();
+    assert.equal(checks.at(-1)[1].notices[0].notice,result.notice);
+    assert.equal(active('peer').length,0,'Obsolete occurrence is removed even if its contact is unchanged');
     for (const permissionFirst of [true,false]) {
         flags=[true,true];
         for (const permission of [permissionFirst,!permissionFirst]) {
