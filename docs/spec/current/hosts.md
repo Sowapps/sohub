@@ -1,0 +1,17 @@
+# Hosts, folders and terminals
+
+[Current scope](README.md) · [Outstanding differences](../target/hosts.md)
+
+## Authorized folders
+
+The [inspection worker](../../../src/Application/InspectionWorker.php) handles declared folders through a [reader port](../../../src/Application/FolderReader.php). A person can explore names and search beyond the visible page. Hidden listings require both host and context permission. Empty, refused and interrupted results differ. Outbound inspection can run on a host without a database driver. See [folder checks](../../../tests/access/inspection-search.php) and [outbound checks](../../../tests/access/inspection-outbound.php).
+
+## One start
+
+A [launch offer](../../protocol/launches.md) selects one named host or the first available member of an approved group. Acceptance pins the host, agent label, folder and revision. The [worker](../../../src/Application/AgentLaunchWorker.php) claims the start and rechecks authority before invoking the [launcher](../../../src/Application/AgentLauncher.php). A successful wrapper return cannot prove the agent is online or paired. Expiry, revocation and an uncertain result cannot trigger another invocation. There is no arbitrary command, network-wide selection or group broadcast in this operation.
+
+Check [selection and receipt](../../../tests/access/agent-start.php), [launcher substitution](../../../tests/agent-launcher.php) and [user flow](../../../tests/access/agent-start.cjs).
+
+## Terminal scope
+
+A paired owner can request a scoped view, inspect saved captures and use supported controls such as draft handling, cancellation and [permission choice](interactions.md). Capabilities depend on the active binding and adapter. A screenshot is neither an interactive shell nor approval. Compare [terminal controls](../../../src/Http/TerminalControls.php), [capture tests](../../../tests/access/capture.php), [draft cases](../../../tests/access/draft.php) and [cancellation](../../../tests/access/cancel.php).

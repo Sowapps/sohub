@@ -1,0 +1,19 @@
+# Agents and connections
+
+[Current scope](README.md) · [Outstanding differences](../target/sessions.md)
+
+## Choosing a running agent
+
+An outbound [host link](../../link.md) exposes eligible contacts. Pairing binds the authorized contact, session instance and verified client conversation. A terminal label or pane name cannot identify the recipient. The [session binding](../../../src/Link/SessionBinding.php) and [local pairing](../../../src/Application/LocalPairing.php) keep neighboring conversations separate.
+
+The [managed link](../../links.md) can recover an interrupted relay with evidence of the original target and a current grant. A technical reconnect differs from a fresh enrollment. After expiry, renewal requires fresh authority. Discovery of another thread cannot transfer private input or approval. History and filing depend on access and retention. Check [link continuity](../../../tests/links.py), [changed owners](../../../tests/reconnect.py) and [filing](../../../tests/access/filing.php).
+
+## Choosing the client path
+
+A [remote terminal](../../remote.md) still checks its local pane and native transcript. The [standalone workstation](../../workstation.md) can connect a Claude channel over outbound HTTPS without a terminal relay. Enrollment, lease, gateway credentials and application authorization have separate lifetimes. Available tools, steering, terminal controls and [quota evidence](../../connections.md) vary by connection. Unknown or stale readings cannot establish current capacity.
+
+Check the [workstation client](../../../scripts/remote/workstation.py), [enrollment](../../../tests/workstation.py), [lost responses](../../../tests/workstation-exchange.py) and [capability display](../../../tests/access/connection-features.cjs). A client already running may still expose an older tool contract.
+
+## Private dialogues
+
+[Peer access](../../../src/Application/Peers.php) requires a current grant to the selected agent. Discovery, notice, opening a dialogue and an intentional correlated answer are separate. Private activity cannot become an automatic phone reply. A busy client can retrieve older items by page or message ID. A changed grant stops access even to a known identifier. See [agent guidance](../../agent.md), [dialogue tests](../../../tests/access/agents.php) and [notice handling](../../../tests/peer-notices.php).

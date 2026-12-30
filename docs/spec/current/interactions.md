@@ -1,0 +1,17 @@
+# Decisions, forms and actions
+
+[Current scope](README.md) · [Outstanding differences](../target/interactions.md)
+
+## Requests and reports
+
+A question, [typed form](../../protocol/forms.md), [plan preview](../../protocol/plans.md) and approval request have different effects. Preview is read-only. An actionable plan offers one GO for the exact revision. Comments use chat. A replaced plan cannot win a new decision. An external resolution refers to the original request. [Plan validation](../../../src/Protocol/Plan.php) and [form validation](../../../src/Protocol/Form.php) bind answers to declared fields and stable values. Files follow the [reception rules](reception.md). Check [plans](../../../tests/access/plan.php), [resolution](../../../tests/access/resolution.php) and [answers](../../../tests/access/forms.php).
+
+An [operation report](../../protocol/operations.md) carries activity and can include a stable lot ID and display name. Different lots can have identical names. Reports remain addressable in history. Live controls require current authority and an exact report. The optional identity added in r1 leaves the existing visual treatment in place. Compare [work state](../../../src/Application/OngoingWork.php) with [report tests](../../../tests/access/operations.php).
+
+## Terminal permission
+
+The paired owner can select and submit an option from a recognized live Codex or Claude prompt. The [relay](../../../src/Link/PermissionRelay.php) rechecks the exact prompt before input. A changed or expired menu stops the effect. The client owns the meaning and persistence of the choice. This path requires a terminal and has no independent signature of the human gesture. See the [permission contract](../../protocol/permission.md), [browser cases](../../../tests/access/terminal-permission.cjs) and [bridge checks](../../../tests/bridge.cjs).
+
+## Declared work
+
+An agent publishes a [versioned action](../../protocol/actions.md). The owner selects it and receives a task receipt. The [task state](../../../src/Application/TaskState.php) distinguishes registration, a fresh claim and outcome. Only the matching live binding can take the work. Neither a notification nor a claim supplies plan approval. The hub stores task state without interpreting commands. See [action checks](../../../tests/access/actions.php) and [publisher substitution](../../../tests/task-publisher.php).

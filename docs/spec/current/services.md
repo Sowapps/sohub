@@ -1,0 +1,17 @@
+# Services and distribution
+
+[Current scope](README.md) · [Outstanding differences](../target/services.md)
+
+## Installation and recovery
+
+The [installation guide](../../install.md) describes the PHP application, PostgreSQL and separate workers. [Explicit migrations](../../../scripts/migrate.php) check schema history and apply pending changes in a transaction. The database, configuration, protected keys and external state have separate recovery needs. The [operations guide](../../operations.md) describes backup, isolation and reopening. A successful migration has no automatic downgrade. Restoring a snapshot cannot be used to reinstate withdrawn access. See [backup checks](../../../tests/backup.php), [migration refusal](../../../tests/migrations.php) and [recovery checks](../../../tests/recovery.py).
+
+## Boundaries for connected services
+
+The [application ports](../../architecture.md) separate business policies from callers and adapters. HTTP and MCP expose permitted operations. Work queued for delivery still needs a current host assignment and a fresh dispatch. The [worker](../../../scripts/worker.php) reconciles pending work. A queued identifier alone cannot authorize an external effect. Check [port substitution](../../../tests/ports.php), [queue tests](../../../tests/queue.php) and [dependency checks](../../../tests/architecture.py).
+
+Organization isolation, direct service access, limited [attachments](reception.md), [declared actions](interactions.md) and [host operations](hosts.md) are available independently. Their presence does not establish a general public file service, module marketplace, external MCP aggregation or customer billing.
+
+## Versions
+
+Web, workstation and Android deliveries share a product version. Android also has an installation code. Product version and protocol selectors serve different purposes. A candidate can change without a stable publication. Compare the [release register](../../governance/releases.md), [version tests](../../../tests/versioning.php) and [manifest checks](../../../tests/version-manifest.py).

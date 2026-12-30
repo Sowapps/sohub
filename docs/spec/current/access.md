@@ -1,0 +1,19 @@
+# Identity and access
+
+[Current scope](README.md) · [Outstanding differences](../target/access.md)
+
+## Identity and consent
+
+A person signs in, selects an eligible organization and can associate a phone after reviewing a single-use challenge. Installation, device registration and push permission are separate. A person can own several contact points. Membership controls visibility of shared devices. Personal devices stay private. Registration and adding devices have independent installation locks. Membership changes protect the last usable administrator.
+
+[Enrollment](../../../src/Application/DeviceEnrollment.php) and [management](../../../src/Application/Management.php) implement the [access contract](../../protocol/access.md). Check [pairing](../../../tests/pairing.php), [lock enforcement](../../../tests/administration.php) and [device withdrawal](../../../tests/access/devices.php), including an attempted reuse.
+
+## Calling an operation
+
+Web, JSON API and MCP share [registered operations](../../../src/Application/Registry.php). [Tool discovery](../../../src/Http/Mcp/Tools.php) filters access. The caller and represented person remain distinct. OAuth delegation belongs to the selected organization. Personal token scope cannot grow after issue. A direct service acts as itself. The [identity provider](../../../src/Http/IdentityProvider.php) also supports connected sign-in. Calls remain subject to current grants, rate limits, expiry and withdrawal, even for an open connection.
+
+Check [MCP](../../../tests/mcp.php), [token restrictions](../../../tests/access/tokens.php) and [revocation](../../../tests/revocation.php) against the [identity contract](../../protocol/identity.md).
+
+## Personal data
+
+Account controls include password changes, recovery, export and erasure. Organization audit records and retention follow the [personal data boundaries](../../protocol/personal-data.md). Compare the [personal controls](../../../web/personal.js), [audit checks](../../../tests/audit.php) and [account tests](../../../tests/account.php). Removing a device invalidates its dependent access. Restoring a database has its own [recovery boundary](services.md).
