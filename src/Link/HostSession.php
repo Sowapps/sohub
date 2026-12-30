@@ -12,7 +12,7 @@ use UnexpectedValueException;
 
 // One local selection per object. A supervisor must check it on each poll.
 // Observing a live binding cannot establish readiness for input.
-final class HostSession implements PublisherSession
+final class HostSession implements VerifiedPublisherSession
 {
     private ?array $closing = null;
     private bool $ended = false;

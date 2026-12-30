@@ -18,13 +18,18 @@ final readonly class LocalPermissionJournal
     private array $directoryPin;
     private string $path;
     private string $instanceTag;
+    private string $sessionTag;
 
-    public function __construct(private string $directory, string $contact, string $instance, private AgentClient $client)
+    public function __construct(private string $directory, string $contact, string $instance, private AgentClient $client,
+        string $threadKey)
     {
-        if (!Uuid::isValid($contact) || !Uuid::isValid($instance)) throw new RuntimeException('Invalid audit binding.');
+        if (!Uuid::isValid($contact) || !Uuid::isValid($instance) || !preg_match('/^[a-f0-9]{64}$/D', $threadKey)) {
+            throw new RuntimeException('Invalid audit binding.');
+        }
         $this->directoryPin = $this->pin();
         $this->path = $directory.'/permission-'.$contact.'.jsonl';
         $this->instanceTag = hash('sha256', $instance);
+        $this->sessionTag = hash('sha256', "permission.v1/$contact/$client->value/$threadKey");
     }
 
     private function pin(): array
@@ -47,6 +52,7 @@ final readonly class LocalPermissionJournal
         $entry = array_filter([
             'unix_ms'=>(int) floor(microtime(true)*1000), 'elapsed_ms'=>$elapsed,
             'client'=>$this->client->value, 'instance_hash'=>$this->instanceTag,
+            'session_hash'=>$this->sessionTag,
             'occurrence'=>$occurrence, 'event'=>$event->value,
             'ticket_hash'=>$ticket, 'choice'=>$choice, 'key'=>$digit,
         ], static fn ($value) => $value !== null);
@@ -55,6 +61,70 @@ final readonly class LocalPermissionJournal
         $data = implode("\n", array_slice($lines, -self::LIMIT))."\n";
         if (strlen($data) > self::MAX_BYTES) throw new RuntimeException('Permission journal too large.');
         $this->replace($data);
+    }
+
+    /** A reconnect can change the lease. Only the original lease can supply evidence for its claim. */
+    public function latest(): ?array
+    {
+        try {
+            if ($this->pin() !== $this->directoryPin) return null;
+            $later = [];
+            foreach (array_reverse($this->history()) as $line) {
+                $row = json_decode($line, true, 4, JSON_THROW_ON_ERROR);
+                if (!is_array($row) || json_encode($row, JSON_THROW_ON_ERROR) !== $line) return null;
+                if (($row['session_hash'] ?? null) !== $this->sessionTag) continue;
+                if (($row['client'] ?? null) !== $this->client->value || !is_string($row['event'] ?? null)
+                    || !PermissionEvent::tryFrom($row['event'])) return null;
+                if ($row['event'] === PermissionEvent::Claimed->value) {
+                    return self::summarize($row, array_reverse($later));
+                }
+                $later[] = $row;
+            }
+        } catch (RuntimeException|\JsonException) {
+            // A changed file or an unreadable tail cannot establish the latest decision.
+        }
+        return null;
+    }
+
+    private static function summarize(array $claim, array $later): ?array
+    {
+        $choice = $claim['choice'] ?? null;
+        if (!is_int($choice) || $choice < 1 || $choice > 9 || array_key_exists('key', $claim)
+            || !is_int($claim['unix_ms'] ?? null) || $claim['unix_ms'] <= 0
+            || !is_int($claim['elapsed_ms'] ?? null) || $claim['elapsed_ms'] < 0
+            || !is_string($claim['occurrence'] ?? null) || !Uuid::isValid($claim['occurrence'])) return null;
+        foreach (['instance_hash','ticket_hash'] as $field) {
+            if (!is_string($claim[$field] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $claim[$field])) return null;
+        }
+        $summary = ['at_ms'=>$claim['unix_ms'], 'choice'=>$choice, 'key'=>null,
+            'signal'=>null, 'observation'=>null, 'report'=>null];
+        $elapsed = $claim['elapsed_ms'];
+        foreach ($later as $row) {
+            if (($row['instance_hash'] ?? null) !== $claim['instance_hash']
+                || ($row['occurrence'] ?? null) !== $claim['occurrence']
+                || ($row['ticket_hash'] ?? null) !== $claim['ticket_hash']) continue;
+            if (($row['choice'] ?? null) !== $choice || !is_int($row['elapsed_ms'] ?? null)
+                || $row['elapsed_ms'] < $elapsed) return null;
+            $elapsed = $row['elapsed_ms'];
+            $event = PermissionEvent::from($row['event']);
+            $field = match ($event) {
+                PermissionEvent::SignalAttempt, PermissionEvent::SignalAccepted, PermissionEvent::SignalRefused,
+                    PermissionEvent::SignalUnknown => 'signal',
+                PermissionEvent::NotSent, PermissionEvent::Unconfirmed, PermissionEvent::EditorObserved,
+                    PermissionEvent::IdenticalMenu, PermissionEvent::DifferentMenu, PermissionEvent::SuccessorMenu => 'observation',
+                PermissionEvent::Reported, PermissionEvent::ReportLost => 'report',
+                default => null,
+            };
+            if (!$field) continue;
+            if ($summary['report'] !== null || ($field !== 'report' && $summary['observation'] !== null)) return null;
+            if ($field === 'signal') {
+                if (($row['key'] ?? null) !== $choice || ($summary['signal'] !== null &&
+                    ($summary['signal'] !== PermissionEvent::SignalAttempt->value || $event === PermissionEvent::SignalAttempt))) return null;
+                $summary['key'] = $choice;
+            } elseif (array_key_exists('key', $row)) return null;
+            $summary[$field] = $event->value;
+        }
+        return $summary;
     }
 
     private function history(): array

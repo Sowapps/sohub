@@ -102,9 +102,19 @@ switch (trim($line)) {
                 return ['status'=>'ready','data'=>base64_encode(file_get_contents(dirname(__DIR__).'/web/icon-192.png'))];
             }
         };
+        $journal = new Sowapps\SoHub\Link\LocalPermissionJournal($directory.'/ledger', $session->contact,
+            $session->instance, $editor->client, (new NativeTranscript($editor,$argv[6]))->threadKey());
+        if (trim($line)==='incoming-interrupted') {
+            $audit = new Sowapps\SoHub\Link\PermissionTrace((string) Symfony\Component\Uid\Uuid::v4(), $journal->record(...));
+            $audit->claim(2,(string) Symfony\Component\Uid\Uuid::v4());
+            $audit->note(Sowapps\SoHub\Link\PermissionEvent::SignalAttempt,2);
+            $audit->note(Sowapps\SoHub\Link\PermissionEvent::SignalAccepted,2);
+            $audit->note(Sowapps\SoHub\Link\PermissionEvent::Unconfirmed);
+            $audit->note(Sowapps\SoHub\Link\PermissionEvent::ReportLost);
+        }
         $publisher = new LocalPublisher($directory.'/ledger', $session, $catalogue, $prompt,
             $native ? Sowapps\SoHub\Link\LocalPeer::messageReader(...) :
-                static fn (int $pid, bool $same) => $same && $pid === posix_getppid());
+                static fn (int $pid, bool $same) => $same && $pid === posix_getppid(), $journal->latest(...));
         if ($native) $publisher->bindClient($editor->publisherProcess(), $name, $argv[6], false);
         $waiting[] = [$last->message, $formAnswer ? 'Priority confirmed' : 'Fixture metadata'];
         $references = $formAnswer ? [$last->parent] : $last->images;

@@ -295,6 +295,38 @@ def saved_captures(endpoint, verified, contact, process, request, image):
     raise ValueError()
 
 
+def permission_evidence(binding, check, receipt):
+    """Local evidence after remote binding verification. No message receipt or command replay."""
+    _, contact, _, pin = binding
+    endpoint, verified = private_reader(binding, check, receipt)
+    pid = int(pin[5])
+    query = dict(contact=contact, process=[pid, LINKS['proc'](pid)[21]], permission='latest')
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.settimeout(5)
+        channel.connect(str(endpoint))
+        channel.sendall(json.dumps(query).encode()+b'\n')
+        with channel.makefile('rb') as reply:
+            line = reply.readline(513)
+    if not line.endswith(b'\n') or len(line)>512:
+        raise ValueError()
+    answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
+    if not isinstance(answer,dict) or set(answer) != {'permission'} or not verified():
+        raise ValueError()
+    row = answer['permission']
+    if row is not None:
+        if (not isinstance(row,dict) or set(row) != {'at_ms','choice','key','signal','observation','report'}
+                or type(row['at_ms']) is not int or not 0 < row['at_ms'] < 10**14
+                or type(row['choice']) is not int or not 1 <= row['choice'] <= 9
+                or (row['key'] is not None and (type(row['key']) is not int or row['key'] != row['choice']))
+                or row['signal'] not in (None,'key_attempt','tmux_accepted','tmux_refused','tmux_unknown')
+                or row['observation'] not in (None,'not_sent','unconfirmed','editor_observed',
+                                              'identical_menu','different_menu','successor_menu')
+                or row['report'] not in (None,'reported','report_lost')):
+            raise ValueError()
+    print(json.dumps(answer), flush=True)
+    return 0
+
+
 def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True,
              references=True, simulation=None):
     """Keep the socket until the original has passed the second pin check."""
@@ -493,6 +525,8 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
+    if MCP and not channel and args == ['permission',contact]:
+        return permission_evidence((ledger,contact,client,pin), check, receipt)
     if MCP and not channel and len(args) == 4 and args[:2] == ['reception', contact]:
         return incoming((ledger,contact,client,pin), check, receipt, None, simulation=(args[2], int(args[3])))
     if MCP and not channel and len(args) == 4 and args[:2] == ['message', contact] and args[3] in ('1','2','3','4','5'):

@@ -132,9 +132,12 @@ try {
             return $state === 'idle' || ($steering && $guideAt && in_array($state, ['working','thinking'], true));
         }, $editor->ownsChannel(...), $steering) : $prompt;
     $driver = new LocalDelivery($ledger, $session->contact, $session->instance, $input);
+    $journal = $sharing && !$channel
+        ? new Sowapps\SoHub\Link\LocalPermissionJournal($ledger, $session->contact, $session->instance,
+            $editor->client, $log->threadKey()) : null;
     $publisher = $outbound && $session->recipient
         ? new Sowapps\SoHub\Link\LocalPublisher($ledger, $session, $reply, $incoming ? $prompt : null,
-            Sowapps\SoHub\Link\LocalPeer::messageReader(...)) : null;
+            Sowapps\SoHub\Link\LocalPeer::messageReader(...), $journal ? $journal->latest(...) : null) : null;
     $automatic = $publisher?->automatic($reply) ?? $reply;
     // An experimental channel with steering cannot prove the audience of a joined turn.
     $notices = $publisher && !($channel && $steering) ? new Sowapps\SoHub\Link\PeerNotices(
@@ -178,12 +181,11 @@ try {
         }
     }
     $draft = $cancel = $permissions = null;
-    if ($sharing && !$channel) {
+    if ($journal) {
         $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log, $stopping);
         $draft = new Sowapps\SoHub\Link\TmuxDraft($session, $log, $stopping);
         $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic(), resume: true);
         $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
-        $journal = new Sowapps\SoHub\Link\LocalPermissionJournal($ledger, $session->contact, $session->instance, $editor->client);
         $permissions = new Sowapps\SoHub\Link\PermissionRelay($host,
             new Sowapps\SoHub\Link\TmuxPermission($session, $log, $stopping), $journal->record(...));
     }

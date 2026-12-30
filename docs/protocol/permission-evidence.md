@@ -1,6 +1,16 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Terminal permission evidence
 
+## Read from the paired terminal client
+
+After confirming the current route, call `sohub_status` again with `permission_for` set to the exact paired contact. This optional request returns a JSON object with a single `permission` field. The relay checks the client process and the live server binding. The local reader checks the socket, process, contact and route receipt again before returning data. An unavailable check returns no diagnostic.
+
+The value is null if no reliable claim remains. Otherwise it gives the latest claim time in Unix milliseconds (`at_ms`), numeric choice, attempted key, signal result, observation and report status. Missing stages stay null. Report the timestamp and limits of evidence. A subsequent offer might look the same. Never infer persistence, execution or permission to repeat input.
+
+The relay hashes the contact, client and native thread to select the same conversation after a reconnect. Only events from the original occurrence, lease and ticket contribute to a decision. A new transcript, a different client or an old journal without that binding does not qualify. No transcript path, digest, prompt, option text or identifier leaves the local journal in this result. This feature requires an updated local bridge and terminal relay. There is no terminal evidence on a standalone channel.
+
+## Operator diagnostics
+
 [Protocol](permission.md) · [Client exercises](../clients.md#permission-lifetime--30-december-2026)
 
 For the paired host, look in its private ledger for `permission-<contact UUID>.jsonl`. A managed link uses the profile's `ledger` directory. Only the local host account should inspect this file. Keep it private with the rest of the profile. Never attach a ledger, log or raw terminal capture to a public report.

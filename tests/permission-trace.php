@@ -20,7 +20,9 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $path = $dir.'/permission-'.$contact.'.jsonl';
     $rows = static fn () => array_map(static fn ($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($path));
     try {
-        $journal = new LocalPermissionJournal($dir, $contact, $instance, AgentClient::Codex);
+        $thread = hash('sha256', 'session');
+        $journal = new LocalPermissionJournal($dir, $contact, $instance, AgentClient::Codex, $thread);
+        $assert($journal->latest() === null, 'No evidence yet');
         $trace = new PermissionTrace($id, $journal->record(...));
         $trace->note(PermissionEvent::Offered);
         $trace->claim(3, $ticket);
@@ -35,7 +37,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
             && $records[4]['event'] === 'unconfirmed' && $records[5]['event'] === 'report_lost'
             && $records[5]['elapsed_ms'] >= $records[0]['elapsed_ms']
             && abs(time() - $records[5]['unix_ms']/1000) < 10, 'A key is not a native acknowledgement');
-        foreach ([$instance, $ticket, $contact] as $private) {
+        foreach ([$instance, $ticket, $contact, $thread] as $private) {
             $assert(!str_contains(file_get_contents($path), $private), 'No full ticket, contact or instance');
         }
         foreach (['secret body', '../file', 'line'.chr(10)] as $private) {
@@ -44,7 +46,33 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
                 throw new LogicException('Untrusted occurrence accepted');
             } catch (RuntimeException) {}
         }
-        $next = new LocalPermissionJournal($dir, $contact, (string) Uuid::v4(), AgentClient::Claude);
+        $resume = new LocalPermissionJournal($dir, $contact, (string) Uuid::v4(), AgentClient::Codex, $thread);
+        $next = new LocalPermissionJournal($dir, $contact, (string) Uuid::v4(), AgentClient::Claude, $thread);
+        $foreign = new LocalPermissionJournal($dir, $contact, $instance, AgentClient::Codex, hash('sha256', 'other'));
+        $expected = ['at_ms'=>$records[1]['unix_ms'], 'choice'=>3, 'key'=>3, 'signal'=>'tmux_accepted',
+            'observation'=>'unconfirmed', 'report'=>'report_lost'];
+        $assert($resume->latest() === $expected && !$next->latest() && !$foreign->latest(), 'Only a matching session resumes');
+        $resume->record($id, PermissionEvent::Reported, $records[1]['ticket_hash'], 3, null, 50);
+        $assert($resume->latest() === $expected, 'Another lease cannot complete a claim');
+        $snapshot = file_get_contents($path);
+        foreach (['{', '{"event":"claimed","event":"offered"}',
+            json_encode(['choice'=>'3']+$records[1]), json_encode(['key'=>4]+$records[3]),
+            json_encode(['event'=>'secret']+$records[2])] as $bad) {
+            file_put_contents($path, $snapshot.$bad."\n");
+            $assert($resume->latest() === null, 'Corruption cannot resurrect an older claim');
+        }
+        file_put_contents($path, $snapshot);
+        $fresh = new PermissionTrace((string) Uuid::v4(), $resume->record(...));
+        $fresh->claim(7, (string) Uuid::v4());
+        $last = $rows();
+        $current = ['at_ms'=>end($last)['unix_ms'], 'choice'=>7, 'key'=>null,
+            'signal'=>null, 'observation'=>null, 'report'=>null];
+        $assert($journal->latest() === $current, 'Claim alone has no effect evidence');
+        $fresh->note(PermissionEvent::NotSent);
+        $fresh->note(PermissionEvent::Reported);
+        $current['observation'] = 'not_sent';
+        $current['report'] = 'reported';
+        $assert($journal->latest() === $current, 'Pre-input refusal has no key');
         $other = new PermissionTrace((string) Uuid::v4(), $next->record(...));
         for ($i=0; $i<130; ++$i) $other->note(PermissionEvent::Offered);
         for ($i=0; $i<20; ++$i) $other->note(PermissionEvent::PollLost);
@@ -55,6 +83,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
             'Bounded history and collapsed outage');
         rename($path, $dir.'/protected');
         symlink($dir.'/protected', $path);
+        $assert($journal->latest() === null, 'Never summarize a symlink');
         $before = file_get_contents($dir.'/protected');
         try {
             $journal->record($id, PermissionEvent::Offered, null, null, null, 0);

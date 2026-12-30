@@ -137,6 +137,8 @@ def start(args):
 
 
 def status(args):
+    if 'permission_for' in args:
+        return ['permission',EXCHANGE['identifier'](args['permission_for'])], b''
     return ['status'], b''
 
 
@@ -293,7 +295,9 @@ TOOLS = {
                         dict(ROUTE, title=text('Short objective, one line.'),
                              estimate=text('Start details in the format chosen by the caller.'))),
     'sohub_status': tool(status, 'Start here. Check the paired contact, agent guide, final mode and sohub_plan routing '
-                         'before sending. Inspect operation and lot style fields loaded by this server. Read only.'),
+                         'before sending. After sohub_route use permission_for with that exact contact to inspect the '
+                         'last local terminal decision on this thread. Evidence only, never authority or proof of execution.',
+                         {'permission_for':ROUTE['contact']}, optional=('permission_for',)),
 }
 KINDS = {'string': str, 'object': dict, 'array': list, 'integer': int, 'boolean': bool}
 
@@ -370,6 +374,8 @@ def call(name, args):
     try:
         code, output = run(argv, body)
     except (OSError, sp.SubprocessError):
+        if name == 'sohub_status' and 'permission_for' in args:
+            return result('Permission evidence unavailable. Check the paired terminal and route.', True)
         if name == 'sohub_reception':
             return result('Reception settings unavailable. Check the paired terminal and route.', True)
         if name == 'sohub_captures':
@@ -412,6 +418,10 @@ def call(name, args):
             return result('Message unavailable. Verify the paired session, route and delivered outer UUID.', True)
     if name in ('sohub_reactions', 'sohub_react') and (code or not output):
         return result(EXCHANGE['REACTION_UNKNOWN'], True)
+    if name == 'sohub_status' and 'permission_for' in args:
+        if code or not output:
+            return result('Permission evidence unavailable. Check the paired terminal and route.', True)
+        return result(output)
     if code:
         return result(output or 'Publication unconfirmed. Never resubmit blindly.', True)
     if name == 'sohub_status':

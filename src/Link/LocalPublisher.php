@@ -19,7 +19,8 @@ final class LocalPublisher
     private array $downloads = [];
 
     public function __construct(string $ledger, private PublisherSession $session, private SessionPublisher $reply,
-        private ?IncomingMessageReader $incoming = null, private ?\Closure $reader = null)
+        private ?IncomingMessageReader $incoming = null, private ?\Closure $reader = null,
+        private ?\Closure $permissionEvidence = null)
     {
         $this->path = $ledger.'/'.$session->contact.'.sock';
         if (strlen($this->path) >= 108 || !is_dir($ledger) || (fileperms($ledger) & 077) !== 0) {
@@ -157,6 +158,18 @@ final class LocalPublisher
             $data = Json::object($line);
             if (($data->contact ?? null) !== $this->session->contact || !$this->session->observe()) {
                 if (isset($data->message_id)) @fwrite($client,"stop\n");
+                return;
+            }
+            if (property_exists($data,'permission')) {
+                if ($data->permission !== 'latest' || count((array)$data) !== 3 || !$this->permissionEvidence
+                    || !is_array($data->process ?? null) || !$this->reader || !LocalPeer::paired($client,$this->reader)
+                    || !$this->incoming?->pairedReader($data->process)
+                    || !$this->session instanceof VerifiedPublisherSession) return;
+                $latest = ($this->permissionEvidence)();
+                $this->session->verifyContact();
+                if ($this->session->observe() && $this->incoming->pairedReader($data->process)) {
+                    @fwrite($client, json_encode(['permission'=>$latest], JSON_THROW_ON_ERROR)."\n");
+                }
                 return;
             }
             if (isset($data->reception, $data->bytes, $data->process) && $this->incoming instanceof ReceptionTarget) {
@@ -297,6 +310,7 @@ final class LocalPublisher
             @fwrite($client,"stop\n");
             // Keep the rejection class observable without logging user data.
             fwrite(STDERR, match (true) {
+                isset($data->permission) => "Permission evidence unavailable.\n",
                 isset($data->capture_request) => "Saved capture unavailable.\n",
                 isset($data->message_id) => "Incoming message unavailable.\n",
                 isset($data->form_file) => "Form attachment unavailable.\n",

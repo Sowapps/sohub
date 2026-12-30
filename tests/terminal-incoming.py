@@ -61,11 +61,13 @@ def exercise(client, root, server, adapter, check):
         args = dict(contact=contact, message_id=message_id)
         binding = (root/'ledger', contact, client, (1, 2, 3, 4, False, pid, start))
         with patch.dict(bridge.__globals__, run=run), patch.dict(agent.__globals__, MCP=True, resolve=lambda: binding):
+            proof = lambda: bridge('sohub_status',dict(permission_for=contact))
             assert read(path='/tmp')['isError'] and read(message_id='invalid')['isError']
             assert read(page=True)['isError'] and read(page=0)['isError']
             assert read(contact=str(uuid.uuid4()))['isError']
             if kind == 'interrupted':
                 assert read()['isError']
+                assert proof()['isError']
             mask = os.umask(0o077)
             try:
                 assert not bridge('sohub_route', dict(contact=contact))['isError']
@@ -73,6 +75,7 @@ def exercise(client, root, server, adapter, check):
                 os.umask(mask)
             command('revoked')
             assert read()['isError']
+            assert proof()['isError']
             # A complete inline answer does not need a tool read to prove receipt.
             status = 'started' if kind == 'answer' else 'absent'
             check('incoming-status', status)
@@ -80,6 +83,16 @@ def exercise(client, root, server, adapter, check):
                 assert receipts() == dict(referenced_message=message_id)
                 assert not receipts()
             command('listen')
+            assert bridge('sohub_status',dict(permission_for=str(uuid.uuid4())))['isError']
+            if kind in ('interrupted','single'):
+                evidence = json.loads(proof()['content'][0]['text'])['permission']
+                instant = evidence.pop('at_ms')
+                assert 0 < instant <= time.time()*1000
+                assert evidence==dict(choice=2,key=2,signal='tmux_accepted',observation='unconfirmed',report='report_lost')
+                responses = iter([binding,binding,None])
+                with patch.dict(agent.__globals__,resolve=lambda:next(responses)):
+                    rejected = proof()
+                    assert rejected['isError'] and 'tmux_accepted' not in str(rejected)
             if kind == 'single':
                 # The replacement has no pending entry or page cursor for the earlier turn.
                 assert read(message_id=interrupted, page=2)['isError']
