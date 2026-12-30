@@ -127,6 +127,7 @@ final readonly class HostLink implements Link
         $next = $cursor->finish($items);
         foreach ($items as $index => $item) {
             $items[$index]['batch_limit'] = 5;
+            $items[$index]['batch_replies'] = true;
             if (!$item['native_queue']) unset($items[$index]['native_queue']);
             elseif (($filter->native_queue ?? null) !== $item['contact_point_id']) {
                 // Older clients cannot interpret a native offer. Preserve head-of-line order.
@@ -252,7 +253,8 @@ final readonly class HostLink implements Link
             if (($i && (!$item['ready'] || $item['attempted'])) || $item['state'] !== 'recorded'
                 || $item['context_id'] !== $first['context_id'] || $item['channel'] !== $first['channel']
                 || $item['deadline'] < $write->expires_at || ($content->timing ?? null) !== $timing
-                || $item['in_reply_to'] || isset($content->form) || isset($content->answers)
+                || ($item['in_reply_to'] && !isset($write->input->batch_replies))
+                || isset($content->form) || isset($content->answers)
                 || preg_match('/\bgo\b/iu', $content->text) || $images > 4 || $bytes > 16384) {
                 break;
             }
@@ -272,12 +274,13 @@ final readonly class HostLink implements Link
         }
         $attempt = $this->db->insert(<<<'SQL'
             INSERT INTO delivery_attempt (id, organization_id, context_id, delivery_id, instance_id, request_id,
-                request_expires_at, expected_revision, submit_before, batch_head, batch_position, batch_limit)
-            VALUES (:id, :org, :host, :delivery, :instance, :request, :expires, :revision, :deadline, :head, :position, :batch)
+                request_expires_at, expected_revision, submit_before, batch_head, batch_position, batch_limit, batch_replies)
+            VALUES (:id, :org, :host, :delivery, :instance, :request, :expires, :revision, :deadline, :head, :position, :batch, :replies)
             SQL, [
                 'org' => $host->organization, 'host' => $host->id, 'delivery' => $row['id'],
                 'instance' => $row['instance_id'], 'request' => $head ? (string) Uuid::v7() : $write->request_id,
                 'head'=>$head,'position'=>$position,'batch'=>$head ? 1 : ($write->input->batch_limit ?? 1),
+                'replies'=>(!$head && isset($write->input->batch_replies)) ? 'true' : 'false',
                 'expires' => $write->expires_at, 'revision' => $row['revision'], 'deadline' => $write->expires_at,
             ]);
         $revision = $this->advance($row['id'], 'recorded');
@@ -414,10 +417,10 @@ final readonly class HostLink implements Link
     private function existing(Context $host, stdClass $write, bool $dispatch): ?string
     {
         $seen = $this->db->run(<<<'SQL'
-            SELECT id, delivery_id, expected_revision, request_expires_at AS deadline, NULL AS evidence, batch_limit
+            SELECT id, delivery_id, expected_revision, request_expires_at AS deadline, NULL AS evidence, batch_limit, batch_replies
             FROM delivery_attempt WHERE context_id = ? AND request_id = ?
             UNION ALL
-            SELECT a.id, a.delivery_id, e.expected_revision, e.expires_at, e.evidence, NULL
+            SELECT a.id, a.delivery_id, e.expected_revision, e.expires_at, e.evidence, NULL, NULL
             FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
             WHERE e.context_id = ? AND e.request_id = ?
             SQL, [$host->id, $write->request_id, $host->id, $write->request_id])->fetch(PDO::FETCH_ASSOC);
@@ -426,6 +429,7 @@ final readonly class HostLink implements Link
         }
         if ($dispatch !== ($seen['evidence'] === null) || $seen['delivery_id'] !== $write->input->delivery_id
             || ($dispatch && $seen['batch_limit'] !== ($write->input->batch_limit ?? 1))
+            || ($dispatch && $seen['batch_replies'] !== isset($write->input->batch_replies))
             || $seen['expected_revision'] !== $write->expected_revision
             || strtotime($seen['deadline']) !== strtotime($write->expires_at)
             || (!$dispatch && ($seen['evidence'] !== $write->input->evidence || $seen['id'] !== $write->input->attempt_id))) {

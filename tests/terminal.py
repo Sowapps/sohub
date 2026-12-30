@@ -15,6 +15,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         self.send_error(404)
+    def queued_photos(self, body):
+        content, _, images = body.partition('\nAttached images:\n')
+        assert len(images.splitlines()) == 3
+        for path in images.splitlines():
+            assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png', path)
+            assert Path(path).read_bytes() == Path('web/icon-192.png').read_bytes()
+            self.server.queued_images.append(Path(path))
+        self.server.guided.set()
+        return content.partition('\nImage IDs: ')[0]
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get('Content-Length',0)))
         obj=json.loads(body)
@@ -73,8 +83,28 @@ class Handler(BaseHTTPRequestHandler):
                 break
             if match and match[2].startswith('Ordered mobile messages, reply once: '):
                 items = json.loads(match[2].partition(': ')[2])
-                assert len(items) == len({row['id'] for row in items}) and len(items) in (4,5)
+                assert len(items) == len({row['id'] for row in items})
                 assert items[0]['id'] == match[1]
+                if self.server.barrier:
+                    # The browser burst can be collected in one or several polls.
+                    assert len(items) in (2,3)
+                    texts = []
+                    for row in items:
+                        body = row['text']
+                        value = self.queued_photos(body) if body.startswith('Three images') else body
+                        if value == 'queue 1':
+                            assert row['reply_context']['excerpt'] == 'Guided result'
+                        else:
+                            assert 'reply_context' not in row
+                        texts.append(value)
+                    self.server.grouped[match[1]] = texts
+                    self.server.references.append(match[1])
+                    matched = texts[0]
+                    break
+                assert len(items) in (4,5)
+                assert items[0]['reply_context'] == dict(id='10000000-0000-4000-8000-000000000001',excerpt='First source')
+                assert items[2]['reply_context'] == dict(id='10000000-0000-4000-8000-000000000003')
+                assert sum('reply_context' in row for row in items) == 2
                 for index, row in enumerate(items,1):
                     text, _, path = row['text'].partition('\nAttached images:\n')
                     if index == 3:
@@ -108,15 +138,8 @@ class Handler(BaseHTTPRequestHandler):
                 break
             if match and 'Three images' in match[2]:
                 body = match[2] if isinstance(match,tuple) else json.loads(match[2])
-                content, _, images = body.partition('\nAttached images:\n')
-                assert len(images.splitlines()) == 3
-                for path in images.splitlines():
-                    assert re.fullmatch('/tmp/sohub-[a-f0-9]{32}.png', path)
-                    assert Path(path).read_bytes() == Path('web/icon-192.png').read_bytes()
-                    self.server.queued_images.append(Path(path))
-                self.server.guided.set()
+                matched = self.queued_photos(body)
                 self.server.references.append(match[1])
-                matched = content.partition('\nImage IDs: ')[0]
                 break
             if match and os.getenv('TEST_RENEWAL') and match[2] == 'After renewal':
                 matched = match[2]
@@ -247,6 +270,7 @@ def probe(client, browser=False, full=False, left=False, shell=False, latency=Fa
             server.replacement_timeout = max(runpy.run_path('scripts/dev/driver.py')['BACKOFF']) + 5
         server.receipts=[]
         server.references=[]
+        server.grouped={}
         server.queued_images=[]
         server.texts=[]
         server.guided=threading.Event()
@@ -486,8 +510,9 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                         expected.append('Priority: "High"')
                         expected.append('Studio v1.2.3: "Mettre en production"')
                         assert len(getattr(server, 'peer_notices', [])) == 1, 'Expected exactly one private notice'
-                assert server.receipts == expected
-                assert len(set(server.references)) == len(expected)
+                assert len(set(server.references)) == len(server.references) == len(server.receipts)
+                assert [value for key,body in zip(server.references,server.receipts)
+                        for value in server.grouped.get(key,[body])] == expected
                 assert not mux('capture-pane','-p','-t',other)
                 print(client, len(expected), 'distinct model receipts, neighboring pane untouched')
                 return

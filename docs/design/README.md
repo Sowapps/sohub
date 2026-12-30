@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [One-tap approval](approval-r1.html#decision)
+
+Tap GO once on the current proposal. The same control immediately shows that the decision is being sent. If connectivity fails after submission, check the original receipt in place. Only a matching receipt or confirmed history settles the decision. Acceptance does not imply execution.
+
 ## [Terminal permission](permission-r38.html#permission)
 
 From a permission alert, the current chat status or session details, open the same native request in Interactions. Read the full command and the scope of each choice. Choose an option, then send it. Follow the receipt in place. If no verified native request is available, retain the usual interaction or terminal route.

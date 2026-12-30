@@ -100,9 +100,12 @@ class ExchangeTest(unittest.TestCase):
         return self.exchange.publish('reply', dict({'reply': self.message, 'message': 'Terminé'}, **args))
 
     def test_delivery_followed_by_linked_reply(self):
+        self.item.update(batch_limit=5, batch_replies=True)
         self.dispatch['reply_context'] = dict(id=uid(), excerpt='À vérifier')
         self.assertTrue(self.exchange.step(self.receive))
         self.assertEqual([op for op, _ in self.calls], [POLL, DISPATCH, ACK])
+        self.assertNotIn('batch_limit', self.calls[1][1]['input'])
+        self.assertNotIn('batch_replies', self.calls[1][1]['input'])
         self.assertEqual(self.events[0]['id'], self.message)
         self.assertIn('À vérifier', self.events[0]['text'])
         self.assertEqual(self.events[0]['quoted_message'], self.dispatch['reply_context']['id'])

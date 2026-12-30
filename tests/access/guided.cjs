@@ -327,9 +327,30 @@ module.exports = async function guided(context, base) {
         const buttons=race.locator('#history .planCard[data-state=open] .questionSend');
         await buttons.first().waitFor();
         await race.waitForFunction(()=>active.initialized);
+        const finger=await race.context().newCDPSession(race);
+        const gesture=(type,point)=>finger.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+        const press=async ()=>{
+            await buttons.last().scrollIntoViewIfNeeded();
+            const box=await buttons.last().boundingBox();
+            const point={x:box.x+box.width/2,y:box.y+box.height/2};
+            await gesture('touchStart',point);
+            return point;
+        };
+        await press();
+        await gesture('touchCancel');
+        const start=await press();
+        await gesture('touchMove',{...start,x:start.x+24});
+        await gesture('touchMove',start);
+        await gesture('touchEnd');
+        assert.equal(await buttons.last().innerText(),'GO');
+        assert.equal(holds.size,0);
         const send=async ()=>{
             const sent=race.waitForRequest(req=>req.url().includes('messages.send'));
-            await buttons.last().click();
+            await press();
+            await race.evaluate(()=>renderChat());
+            await gesture('touchEnd');
+            assert.equal(await buttons.last().innerText(),require('../../web/locales/fr.json').pending);
+            assert(await buttons.last().isDisabled());
             return (await sent).postDataJSON().input.in_reply_to;
         };
         assert.equal(await send(),earlier.id);

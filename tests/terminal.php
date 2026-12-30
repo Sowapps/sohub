@@ -489,9 +489,11 @@ while ($line = fgets(STDIN)) {
             foreach ($payload['result']['following'] as &$item) $item['content']['timing'] = 'steer';
             unset($item);
         }
+        $payload['result']['reply_context'] = ['id'=>'10000000-0000-4000-8000-000000000001','excerpt'=>'First source'];
+        $payload['result']['following'][1]['reply_context'] = ['id'=>'10000000-0000-4000-8000-000000000003'];
         $third = $payload['result']['following'][1];
         $images->downloads = [];
-        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
+        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch:true, batchReplies:true);
         $result = $driver->submit($last);
         if ($images->downloads !== [[$third['content']['images'][0],$third['attempt_id']]]) {
             throw new LogicException('An image was fetched with the wrong attempt.');

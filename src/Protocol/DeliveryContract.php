@@ -30,7 +30,7 @@ final class DeliveryContract
             'request_id' => self::UUID, 'expires_at' => self::TIME,
             'expected_revision' => self::REVISION, 'input' => self::object($input + ($op===Operation::Dispatch
                 ? ['native_queue'=>['const'=>true], 'batch_limit'=>['type'=>'integer','minimum'=>1,'maximum'=>5],
-                   'paired_author'=>['const'=>true]] : []),array_keys($input)),
+                   'batch_replies'=>['const'=>true], 'paired_author'=>['const'=>true]] : []),array_keys($input)),
         ]);
     }
 
@@ -40,7 +40,8 @@ final class DeliveryContract
         $routing = ['instance' => self::UUID, 'contact_point_id' => self::UUID];
         if ($op === Operation::Poll) {
             $summary = $delivery + $routing + ['expires_at' => self::TIME];
-            $item = self::object($summary + ['native_queue'=>['const'=>true], 'guide_at' => self::TIME, 'steer_message'=>self::UUID, 'batch_limit'=>['const'=>5]], array_keys($summary));
+            $item = self::object($summary + ['native_queue'=>['const'=>true], 'guide_at' => self::TIME,
+                'steer_message'=>self::UUID, 'batch_limit'=>['const'=>5], 'batch_replies'=>['const'=>true]], array_keys($summary));
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
                 'next_cursor' => self::UUID, 'steer_message'=>self::UUID,
@@ -56,7 +57,9 @@ final class DeliveryContract
                 'content' => Operation::Send->input()['properties']['input']['properties']['content'],
             ];
             $reply = self::object(['id'=>self::UUID, 'excerpt'=>['type'=>'string','maxLength'=>73]], ['id']);
-            $following = ['type'=>'array', 'minItems'=>1, 'maxItems'=>4, 'items'=>self::object($reference+$fields)];
+            $member = $reference + $fields;
+            $following = ['type'=>'array', 'minItems'=>1, 'maxItems'=>4,
+                'items'=>self::object($member + ['reply_context'=>$reply], array_keys($member))];
             $author = self::object(['id'=>self::UUID, 'name'=>['type'=>'string']]);
             $result = self::object($result + $fields + ['reply_context'=>$reply,'following'=>$following,
                 'paired_author'=>$author], array_keys($reference)) + [
