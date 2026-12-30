@@ -147,7 +147,16 @@ const touch = (() => {
     const waiting = new Set();
     const lift = () => { down = 0; for (const go of waiting) go(); waiting.clear(); };
     const still = () => down && performance.now()-down < 10000 ? new Promise(resolve => { waiting.add(resolve); setTimeout(resolve,10000); }) : Promise.resolve();
-    document.addEventListener('touchstart', event => { if (event.target.closest?.('#rows')) down = performance.now(); },{capture:true,passive:true});
+    // A second finger can land and lift outside the original control. Invalidate
+    // its tap in capture phase, even when the target stops propagation.
+    let touchSequence = 0;
+    const interruptTap = () => { touchSequence++; };
+    document.addEventListener('visibilitychange', interruptTap);
+    window.addEventListener('blur', interruptTap);
+    document.addEventListener('touchstart', event => {
+        interruptTap();
+        if (event.target.closest?.('#rows')) down = performance.now();
+    }, {capture:true,passive:true});
     for (const name of ['touchend','touchcancel']) window.addEventListener(name,event => { if (!event.touches.length) setTimeout(lift,0); },{capture:true,passive:true});
 
     // Long press, right click or the menu key. The touch that opened the menu never activates the item itself.
@@ -337,7 +346,7 @@ const touch = (() => {
         button.addEventListener('click', activate);
         button.addEventListener('touchstart', event => {
             hit = event.touches.length === 1 && active && !button.disabled
-                ? {start:event.touches[0], chat:active, visit:active.visit} : null;
+                ? {start:event.touches[0], chat:active, visit:active.visit, sequence:touchSequence} : null;
         }, {passive:true});
         button.addEventListener('touchmove', event => {
             if (hit && (event.touches.length !== 1 || moved(event.touches[0]))) hit.moved = true;
@@ -347,7 +356,7 @@ const touch = (() => {
         }
         button.addEventListener('touchend', event => {
             const end = event.changedTouches[0];
-            const valid = hit && !hit.moved && !event.touches.length && !moved(end)
+            const valid = hit && hit.sequence === touchSequence && !hit.moved && !event.touches.length && !moved(end)
                 && active === hit.chat && active.visit === hit.visit
                 && !document.hidden && !button.disabled && button.isConnected
                 && button.contains(document.elementFromPoint(end.clientX,end.clientY));

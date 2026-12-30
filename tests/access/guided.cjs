@@ -342,6 +342,25 @@ module.exports = async function guided(context, base) {
         await gesture('touchMove',{...start,x:start.x+24});
         await gesture('touchMove',start);
         await gesture('touchEnd');
+        // The second finger lands and lifts outside the button while the first
+        // remains still. The button itself sees only the first start and end.
+        await buttons.last().evaluate(button=>{
+            const box=button.getBoundingClientRect();
+            const first=new Touch({identifier:1,target:button,clientX:box.left+box.width/2,clientY:box.top+box.height/2});
+            const second=new Touch({identifier:2,target:document.body,clientX:5,clientY:5});
+            const dispatch=(type,changed,touches)=>changed.target.dispatchEvent(new TouchEvent(type,
+                {bubbles:true,cancelable:true,touches,changedTouches:[changed]}));
+            for (const simultaneous of [false,true]) {
+                dispatch('touchstart',first,[first]);
+                dispatch('touchstart',second,[first,second]);
+                dispatch('touchend',second,simultaneous?[]:[first]);
+                dispatch('touchend',first,[]);
+            }
+            dispatch('touchstart',first,[first]);
+            window.dispatchEvent(new Event('blur'));
+            dispatch('touchend',first,[]);
+        });
+        assert.equal(await race.evaluate(()=>!!active.formPending),false);
         assert.equal(await buttons.last().innerText(),'GO');
         assert.equal(holds.size,0);
         const send=async ()=>{
