@@ -139,7 +139,8 @@ with tempfile.TemporaryDirectory(prefix='sh-') as tmp:
                 assert second.makefile('rb').readline()==payload
                 second.sendall((accepted+'\n').encode())
             assert sender.wait(timeout=5)==0 and accepted.encode() in sender.stdout.read()
-        report = dict(text='a\n'*8192, reply=str(uuid.uuid4()), operation=dict(state='waiting', percent=50))
+        report = dict(text='a\n'*8192, reply=str(uuid.uuid4()), operation=dict(
+            state='waiting', percent=50, lot=dict(id=str(uuid.uuid4()), name='Review')))
         command[4] = str(uuid.uuid4())
         with subprocess.Popen([*command,'--operation'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as sender:
             sender.stdin.write(json.dumps(report).encode())

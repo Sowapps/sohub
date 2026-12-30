@@ -33,10 +33,17 @@ use Sowapps\SoHub\Protocol\Operation;
             'input'=>['content'=>$body]+($parent ? ['in_reply_to'=>$parent] :
                 ['target'=>['kind'=>'contact_point','id'=>$phonePoint]])]);
     $progress = fn (string $state,array $more=[]) => $text('Work report')+['operation'=>['state'=>$state]+$more];
-    $opening = $progress('running',['title'=>'Export','percent'=>0,'label'=>'Collecting']);
+    $first = ['id'=>$f->id('work.lot.first'),'name'=>'Review'];
+    $second = ['id'=>$f->id('work.lot.second'),'name'=>'Review'];
+    $opening = $progress('running',['title'=>'Export','percent'=>0,'label'=>'Collecting','lot'=>$first]);
     $f->check($current()===null && !array_key_exists('ongoing',$call(Operation::History,[])),
         'An empty conversation has no operation, unfiltered history has no summary');
     $f->check($reply($opening,'unsolicited')['isError'],'Progress does not grant initiative');
+    foreach ([null, 'Review', ['name'=>'Review'], ['id'=>$first['id']], ['id'=>'Review']+$first,
+        ['name'=>' ']+$first, ['name'=>"Two\nlines"]+$first, ['name'=>str_repeat('a',121)]+$first,
+        $first+['state'=>'completed']] as $lot) {
+        $call(Operation::Send,$to+['content'=>$progress('running',['title'=>'Export','lot'=>$lot])],400);
+    }
     foreach ([$progress('approved'),$progress('running'),$progress('running',['title'=>'False date','reported_at'=>gmdate('c')]),$progress('failed',['title'=>'Export']),
         $progress('running',['title'=>"Two\nlines"]),$progress('running',['title'=>'Export','percent'=>101]),
         $progress('running',['title'=>'Export','label'=>' ']),$opening+['timing'=>'steer']] as $bad) {
@@ -56,7 +63,7 @@ use Sowapps\SoHub\Protocol\Operation;
     $id = $approval['id'];
     $base = ['id'=>$id,'title'=>'Find a document','plan_id'=>$plan['id']];
     $f->check($current()==$base+['state'=>'approved','pending'=>true],'Approval is visible before dispatch');
-    $running = $progress('running',['label'=>'Fetching','percent'=>35]);
+    $running = $progress('running',['label'=>'Fetching','percent'=>35,'lot'=>$first]);
     $f->check($reply($running,'early',$id)['isError'],'No report before the approval reaches the session');
     $simulate($approval,$instance,$key);
     $f->check($current()==$base+['state'=>'approved'],'Progress can be requested after dispatch');
@@ -70,12 +77,13 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($current()===null,'An incoming report remains hidden until receipt');
     $accept();
     $f->check($current()==$base+$running['operation'],'A received report restores the exact approved plan');
-    $f->check(($call(Operation::History,$scope,actor:'other')['ongoing'] ?? null)===null,
-        'An unrelated browser cannot read active work');
+    $other = $call(Operation::History,$scope,actor:'other');
+    $f->check(!$other['items'] && $other['ongoing']===null,'An unrelated browser cannot read reports or active work');
     $f->check($reply($card,'overlap',$request['id'])['isError'],'An explicitly running plan prevents a second proposal');
     $f->check($reply($running,'wrong',$request['id'])['isError'],'A regular message is not a progress anchor');
     $f->check($reply($progress('waiting',['title'=>'Replacement']),'renamed',$id)['isError'],'The original title stays fixed');
-    $wait=$reply($progress('waiting',['label'=>'Review']),'wait',$id);
+    $waiting = $progress('waiting',['label'=>'Offline','lot'=>$first]);
+    $wait=$reply($waiting,'wait',$id);
     $f->check(!$wait['isError'],'Waiting is reportable');
     $accept();
     $history=$call(Operation::History,$scope+['limit'=>2]);
@@ -88,18 +96,38 @@ use Sowapps\SoHub\Protocol\Operation;
         'A report has its own identity even when time and content match another report');
     $f->check($last['reported_at']===$wait['structuredContent']['result']['created_at'],
         'The server time belongs to the newest received report, not the GO or a read');
-    $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'The latest snapshot replaces stale details');
+    $f->check($current()==$base+$waiting['operation'],'The latest snapshot replaces stale details');
+    $advance = $progress('running',['label'=>'Fetching','percent'=>35,'lot'=>$second]);
+    $f->check($reply($advance,'start',$id)['isError'],'A retry cannot change the lot identity');
+    $next = $reply($advance,'advance',$id);
+    $f->check(!$next['isError'] && $current()==$base+$waiting['operation'],'An undelivered lot stays private');
+    $accept();
+    $recent = $call(Operation::History,$scope+['limit'=>1]);
+    $earlier = $call(Operation::History,$scope+['limit'=>2,'cursor'=>$recent['next_cursor']]);
+    $rows = [...$recent['items'], ...$earlier['items']];
+    $f->check(array_column($rows,'in_reply_to')===[$id,$id,$id]
+        && array_map(fn ($row)=>$row['content']['operation'],$rows)==[
+            $advance['operation'],$waiting['operation'],$running['operation'],
+        ] && $earlier['ongoing']===$recent['ongoing'] && $earlier['ongoing']['lot']==$second,
+        'Same-name lots stay distinct across pages while one lot keeps its identity through a wait');
+    $legacy = $progress('waiting',['label'=>'Review']);
+    $f->check(!$reply($legacy,'legacy',$id)['isError'],'A previous client can still send an update');
+    $accept();
+    $f->check($current()==$base+$legacy['operation'],'An untagged report never inherits the preceding lot');
     $preview = $card;
     $preview['form'][0]['plan']['preview'] = 'For discussion while work continues';
     $posted = $reply($preview,'preview',$request['id']);
     $f->check(!$posted['isError'],'An informational plan can be shared during work');
     $accept();
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'A linked preview cannot replace the running operation');
-    $done = $progress('completed',['percent'=>100]);
+    $done = $progress('completed',['percent'=>100,'lot'=>$second]);
     $final = $reply($done,'finish',$id);
     $f->check(!$final['isError'] && $reply($done,'finish',$id)===$final && $reply($running,'restart',$id)['isError'],
         'A reply-only session can finish once, including a safe retry');
     $accept();
+    $closed = $call(Operation::History,$scope+['limit'=>1]);
+    $f->check($closed['ongoing']===null && $closed['items'][0]['content']['operation']==$done['operation'],
+        'Closing a tagged operation preserves the final lot in history');
     $f->check($current()===null && !$reply($card,'next',$request['id'])['isError'],'Completion frees the next proposal');
     $accept();
 

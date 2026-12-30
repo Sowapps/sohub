@@ -127,7 +127,9 @@ def exercise(child, directory):
         assert 'completed, failed or cancelled' in guide and 'GO answer' in guide
     post = tools['sohub_post']['inputSchema']
     assert set(post['required']) == {'reply', 'message'}
-    assert set(post['properties']['operation']['properties']) == {'state', 'title', 'label', 'percent'}
+    fields = post['properties']['operation']['properties']
+    assert set(fields) == {'state', 'title', 'label', 'percent', 'lot'}
+    assert set(fields['lot']['required']) == {'id', 'name'}
     lot = tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['lots']['items']
     assert tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['preview']['maxLength'] == 240
     assert lot['properties']['style']['enum'] == ['regular', 'opening']
@@ -194,12 +196,15 @@ def exercise(child, directory):
     assert read()['params'] == {'meta': {'type': 'mobile', 'message': OTHER, 'author': 'Éloïse mobile',
                                         'images': PHONE}, 'content': 'é'*8192}
     assert json.loads(read()['result']['content'][0]['text']) == ['reply', args]
-    snapshot = dict(state='running', label='Reviewing', percent=40)
+    lot = dict(id='00000000-0000-4000-8000-000000000005', name='Publication')
+    snapshot = dict(state='running', label='Reviewing', percent=40, lot=lot)
     report = dict(reply=PHONE, message='Review in progress', operation=snapshot)
     receipt = call(**report)
     assert not receipt['isError'] and json.loads(receipt['content'][0]['text']) == ['reply', report]
     content = runpy.run_path(str(SERVER.with_name('exchange.py')))['content']
     assert content('reply', report) == dict(type='text', version=1, text=report['message'], operation=snapshot)
+    for bad in [dict(name='Publication'), dict(id=lot['id']), dict(lot,id='bad'), dict(lot,name=' ')]:
+        assert call(**dict(report, operation=dict(snapshot, lot=bad)))['isError']
     for bad in [dict(reply=PEER), dict(actions={}), dict(operation={}), dict(operation=dict(state='approved')),
                 dict(operation=dict(snapshot,percent=True)), dict(operation=dict(snapshot,label='bad\nline'))]:
         assert call(**dict(report, **bad))['isError']

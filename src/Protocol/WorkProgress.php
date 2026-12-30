@@ -8,10 +8,16 @@ use stdClass;
 
 final class WorkProgress
 {
+    private const array UUID = ['type'=>'string','format'=>'uuid'];
     private const array LINE = ['type'=>'string','minLength'=>1,'maxLength'=>120];
     private const array FIELDS = [
         'title'=>self::LINE, 'label'=>self::LINE,
         'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],
+        'lot'=>[
+            'type'=>'object','additionalProperties'=>false,'required'=>['id','name'],
+            'properties'=>['id'=>self::UUID,'name'=>self::LINE],
+            'description'=>'Repeat this UUID and display name for each report about the same lot within an operation.',
+        ],
     ];
 
     public static function report(): array
@@ -23,10 +29,9 @@ final class WorkProgress
 
     public static function ongoing(): array
     {
-        $uuid = ['type'=>'string','format'=>'uuid'];
         return ['type'=>['object','null'],'properties'=>self::FIELDS + [
-            'report_id'=>$uuid,'reported_at'=>['type'=>'string','format'=>'date-time'],
-            'id'=>$uuid,'plan_id'=>$uuid,'pending'=>['type'=>'boolean'],'state'=>['enum'=>['approved','running','waiting']],
+            'report_id'=>self::UUID,'reported_at'=>['type'=>'string','format'=>'date-time'],
+            'id'=>self::UUID,'plan_id'=>self::UUID,'pending'=>['type'=>'boolean'],'state'=>['enum'=>['approved','running','waiting']],
         ],'required'=>['id','title','state'],'additionalProperties'=>false];
     }
 
@@ -38,7 +43,7 @@ final class WorkProgress
                 || !in_array($report->state,['running','waiting'],true)))) {
             throw Fault::invalid();
         }
-        foreach ([$report->title ?? null, $report->label ?? null] as $line) {
+        foreach ([$report->title ?? null, $report->label ?? null, $report->lot->name ?? null] as $line) {
             if ($line !== null && (!preg_match('/\S/u',$line) || preg_match('/[\p{C}\p{Zl}\p{Zp}]/u',$line))) {
                 throw Fault::invalid();
             }
