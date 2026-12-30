@@ -145,7 +145,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $reporter = new Sowapps\SoHub\Link\ActivityReporter(
         static function (&$dialog) use ($menu) { $dialog=$menu; return 'permission'; },
         static function ($state,$incident,$flags) use (&$alerts) { $alerts[] = [$incident,$flags]; },
-        static fn ($dialog) => $relay->offered(AgentClient::Codex,$dialog)
+        static fn ($dialog) => Sowapps\SoHub\Link\Activity::matchingOffer($relay,AgentClient::Codex,$dialog)
     );
     $target->visible = null;
     $relay->beforeDelivery();
@@ -158,7 +158,10 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $alerts = [];
     $reporter->tick(1,1);
     $reporter->tick(2,1);
-    $check($alerts === [[$first,['permission_offer'=>true]]] && !$relay->offered(AgentClient::Claude,$menu),
+    $check($relay->offered(static fn ($offer) => $offer['text']===$prompt['text'])===$first
+        && !$relay->offered(static fn () => false),'A substitute matcher can accept or refuse the same offer');
+    $check($alerts === [[$first,['permission_offer'=>true]]] &&
+        !Sowapps\SoHub\Link\Activity::matchingOffer($relay,AgentClient::Claude,$menu),
         'Same open menu stays quiet. A different client cannot claim the alert');
     $ticket = (string) Uuid::v4();
     $valid = ['ticket'=>$ticket, 'prompt'=>$first, 'choice'=>2];

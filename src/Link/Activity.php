@@ -17,6 +17,11 @@ final class Activity
         return str_starts_with($dialog, 'menu/');
     }
 
+    public static function matchingOffer(PermissionRelay $relay, AgentClient $client, string $dialog): ?string
+    {
+        return $relay->offered(static fn (array $menu) => self::dialog($client, $menu) === $dialog);
+    }
+
     public static function sample(NativeTranscript $log, ?string &$dialog = null): string
     {
         $dialog = null;

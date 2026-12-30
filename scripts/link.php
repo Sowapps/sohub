@@ -216,7 +216,8 @@ try {
                 getenv('SOHUB_SESSION_PROJECT') ?: null, $incident, $milestones);
             $prompt->reported($milestones);
         },
-        $permissions ? static fn (string $dialog) => $permissions->offered($editor->client, $dialog) : null
+        $permissions ? static fn (string $dialog) =>
+            \Sowapps\SoHub\Link\Activity::matchingOffer($permissions, $editor->client, $dialog) : null
     ) : null;
     $pollAt = $feedAt = 0;
     $wake = null;
