@@ -1,5 +1,11 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r2
+
+Back up the database, verify the backup and apply outstanding migrations through [072](../database/072_text_receipts.sql) before switching servers. This adds two optional timestamps and a delivery signal. Earlier receipts stay unknown. Stop a failed upgrade before replacing clients. Use a schema-compatible server for recovery. An older installation rejects an unknown migration. Restoring a backup is a separate recovery decision.
+
+Upgrade the server before terminal relays and the [workstation connector](workstation.md). Preserve the exact binding and any pending handoff. Verify a fresh observation, then test retrieval by the original outer ID. An older tool inventory may need a client reload to expose newer selectors. A successful health check cannot prove the recipient received a message. The APK uses the same signing identity and advances the installation version only. The new receipts come from the web application and server.
+
 ## Upgrading from v1.2.0
 
 For v1.3.0-r1, take a verified backup and apply [migration 071](../database/071_batch_replies.sql) before switching the server. Existing dispatches retain the previous quotation behavior. Update relays to negotiate [grouped replies](protocol/batch.md#agreement-at-dispatch). The v1.2.0 migration check rejects schema 071. For recovery use a release that recognizes that schema.

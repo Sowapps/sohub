@@ -6,7 +6,7 @@ SoHub lets you send a message from a phone to a running agent on a connected com
 
 **[v1.2.0](docs/governance/releases.md#v120)** includes the v1.1 work, ordered retries, [Android](docs/android.md), [forms](docs/protocol/forms.md) and [terminal permission decisions](docs/protocol/permission.md) for supported sessions. Check the [client differences](docs/clients.md) and upgrade instructions before updating.
 
-The **[v1.3.0-r1 candidate](docs/governance/releases.md#v130-r1--mobile-control-candidate)** restores verified permission choices after interruptions and keeps [quotations in ordered handoffs](docs/protocol/batch.md). Read the [upgrade notes](docs/install.md#upgrading-from-v120) before switching the server.
+The **[v1.3.0-r2 candidate](docs/governance/releases.md#v130-r2--original-delivery-recovery)** lets an authorized client retrieve a delivered message after an interruption. Read the [upgrade notes](docs/install.md#upgrading-to-v130-r2) before switching the server.
 
 ## Using SoHub
 

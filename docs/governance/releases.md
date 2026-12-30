@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## v1.3.0-r2 · Original delivery recovery
+
+30 December 2026 · The operator added original retrieval across message types as a fifth journey. This changes the baseline from three of four (75%) to three of five (60%). The implementation target is four of five (80%). The separate visual approval of progress messages remains open. This candidate keeps the existing presentation for those messages and the v1.2.0 stable baseline.
+
+Recover the same delivered group after interruption, including quotes, photos and typed answers. Resume interrupted attachment reads with the original identity. Page private exchanges under their current grant. Distinguish references, complete text receipts and native processing. See [acceptance](acceptance.md#recovering-an-original-delivery), [installation order](../install.md#upgrading-to-v130-r2) and the [message details](../design/receipt-r2.html). No new stable tag or native Android behavior.
+
 ## v1.3.0-r1 · Mobile control candidate
 
 30 December 2026 · Start from v1.2.0. The optional lot identity in work reports is an additive contract, so this line targets a minor release. Verify unchanged terminal prompts after an interruption, renewed workstation dialogues, per-lot history identity and grouped replies with a single plan decision. Keep the existing progress presentation until separate visual approval. No stable publication is implied.
