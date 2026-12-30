@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
+use Sowapps\SoHub\Link\{HostSession, LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
 
 require_once __DIR__.'/terminal-batch.php';
 
@@ -44,9 +44,9 @@ switch (trim($line)) {
         }
         $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true, batchReplies: true);
         $checkpoint = new TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
-        $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
+        $open = static fn (HostSession $session) => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
             incomingMcp: true, transferLedger: $directory.'/ledger');
-        $prompt = $open();
+        $prompt = $open($session);
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $submission = $driver->submit($last);
@@ -67,7 +67,20 @@ switch (trim($line)) {
         if ($native && count(glob($long.'/sohub-*.png')) !== 4) throw new LogicException('Expected four private images.');
         // The anonymous checkpoint must survive a driver replacement before the tool call.
         $prompt->preserve();
-        $prompt = $open();
+        $pin = ['deadline'=>$sessionDeadline, 'contact'=>$session->contact, 'instance'=>$session->instance,
+            'recipient'=>$session->recipient];
+        $session = HostSession::resume($host, $pane, $pin, $sessionDeadline);
+        $session->supervised();
+        $host->revoked = true;
+        try {
+            $session->verifyContact();
+            throw new LogicException('A revoked pairing resumed.');
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() !== 'Revoked fixture.') throw $error;
+        }
+        $host->revoked = false;
+        $session->verifyContact();
+        $prompt = $open($session);
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $prompt->relay(static fn () => throw new LogicException('Early reply.'));
@@ -98,8 +111,10 @@ switch (trim($line)) {
         echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$references], JSON_THROW_ON_ERROR)."\n";
         break;
     case 'incoming-revoked':
+    case 'incoming-outage':
     case 'incoming-listen':
         $host->revoked = trim($line) === 'incoming-revoked';
+        $host->loseOriginal = trim($line) === 'incoming-outage';
         do {
             $publisher->tick();
             $read = [STDIN];

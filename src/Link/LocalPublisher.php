@@ -148,11 +148,12 @@ final class LocalPublisher
         try {
             stream_set_timeout($client, 0, 250000);
             $line = fgets($client, 65536);
-            if (!$line || !str_ends_with($line, "\n") || !$this->session->observe()) {
+            if (!$line || !str_ends_with($line, "\n")) {
                 return;
             }
             $data = Json::object($line);
-            if (($data->contact ?? null) !== $this->session->contact) {
+            if (($data->contact ?? null) !== $this->session->contact || !$this->session->observe()) {
+                if (isset($data->message_id)) @fwrite($client,"stop\n");
                 return;
             }
             if (isset($data->capture_request, $data->process) && $this->reply instanceof SavedCaptureReader) {
@@ -171,7 +172,10 @@ final class LocalPublisher
             if (isset($data->message_id, $data->process) && count((array) $data) === 4 + $structured + $references && $this->incoming) {
                 $id = $data->message_id;
                 if (!is_string($id) || !Uuid::isValid($id) || (string)Uuid::fromString($id) !== $id
-                    || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) return;
+                    || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) {
+                    @fwrite($client,"stop\n");
+                    return;
+                }
                 if (isset($data->image_id)) {
                     $image = $data->image_id;
                     if (!is_string($image) || !Uuid::isValid($image) || (string)Uuid::fromString($image) !== $image) return;
@@ -181,7 +185,7 @@ final class LocalPublisher
                 }
                 $page = $data->page ?? null;
                 if (!is_int($page)) return;
-                $this->incoming->readMessage($data->contact, $id, $data->process, $page,
+                $accepted = $this->incoming->readMessage($data->contact, $id, $data->process, $page,
                     function (array $messages, int $pages) use ($client, $id, $page, $structured, $references): bool {
                         // Older local readers require exactly id, text and images on each row.
                         if (!$structured) unset($messages[0]['answers'], $messages[0]['in_reply_to']);
@@ -192,6 +196,7 @@ final class LocalPublisher
                         stream_set_timeout($client, 2);
                         return @fgets($client, 42) === $id.'/'.$page."\n" && $this->session->observe();
                     });
+                if (!$accepted) @fwrite($client,"stop\n");
                 return;
             }
             if (isset($data->form_file) && count((array) $data) === 2) {
@@ -259,6 +264,12 @@ final class LocalPublisher
             @fwrite($client,"wait ".$limit->seconds."\n");
             fwrite(STDERR,"Explicit publication throttled.\n");
         } catch (LinkUnavailable) {
+            // An empty response tells a newer reader to retry without quotes or typed answers.
+            if (isset($data->message_id)) {
+                @fwrite($client,"stop\n");
+                fwrite(STDERR,"Incoming message transport unavailable.\n");
+                return;
+            }
             fwrite(STDERR,"Explicit publication transport unavailable.\n");
         } catch (\Throwable) {
             @fwrite($client,"stop\n");

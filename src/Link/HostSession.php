@@ -83,6 +83,18 @@ final class HostSession implements PublisherSession
         return !$this->ended && !$this->closing && time() < $this->until;
     }
 
+    /** A replacement driver verifies the live pairing before it announces availability. */
+    public function verifyContact(): void
+    {
+        $op = Operation::Observe;
+        $response = Json::object($this->host->exchange($op,
+            ['contact_point_id'=>$this->contact, 'instance'=>$this->instance]));
+        Contract::received($op, $response);
+        if ($response->result->id !== $this->contact || !$this->observe()) {
+            throw new UnexpectedValueException('Unconfirmed session.');
+        }
+    }
+
     /** A fresh host read on each page. Never convert a read into an actionable submission. */
     public function original(string $message): array
     {

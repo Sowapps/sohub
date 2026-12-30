@@ -98,6 +98,12 @@ def exercise(client, root, server, adapter, check):
             check('incoming-status', status)
             command('listen')
             assert read(page=2)['isError']
+            if kind == 'answer':
+                # The next GET would succeed. A transport failure must not trigger a legacy retry.
+                command('outage')
+                assert read()['isError']
+                assert receipts() == dict(started_message=message_id)
+                command('listen')
             result = read()
             assert not result['isError'], result
             answer = json.loads(result['content'][0]['text'])
@@ -113,6 +119,7 @@ def exercise(client, root, server, adapter, check):
                 continue
             if kind == 'answer':
                 question, = references
+                assert rows[0]['reply_context'] == dict(id=question, excerpt='Pick a priority')
                 assert result['structuredContent'] == dict(id=message_id, in_reply_to=question,
                                                             answers=[dict(id='priority', values=['High'])])
                 assert answer['pages'] == 1 and rows[0]['text'] == 'Priority: "High"'
