@@ -779,10 +779,22 @@ async function exchange(phone, token, renewed=false) {
                 assert.equal(await choices.count(),3);
                 assert.equal(await card.locator(':checked').count(),0);
                 assert.match(await card.locator('label').last().textContent(),/^No\b/);
+                // Real isolated relay, queued phone message and a pending native prompt.
+                const captureStart=performance.now();
+                await card.getByRole('button',{name:copy.terminalCapture}).tap();
+                await phone.locator('#terminalImage').waitFor({timeout:18000});
+                assert(await phone.locator('#terminalImage').evaluate(img=>img.naturalWidth>100 && img.naturalHeight>60));
+                const captureMs=Math.round(performance.now()-captureStart);
+                await phone.locator('#terminalClose').tap();
+                await card.getByText(copy.permissionVerified).waitFor();
+                assert.equal(await card.locator(':checked').count(),0);
+                assert(screen().includes('esc to cancel'),'Viewing the prompt cannot answer it');
                 await choices.last().tap();
                 assert.equal(writes.length,0);
+                const tapStart=performance.now();
                 await card.getByRole('button',{name:copy.permissionSubmit}).tap();
                 await card.getByText(copy.permissionSent).waitFor();
+                console.log('Queued chat, terminal frame and permission receipt (ms)',captureMs,Math.round(performance.now()-tapStart));
                 assert(!screen().includes('esc to cancel'));
                 await phone.locator('#threadDrawer').evaluate(node=>node.close());
                 await phone.locator('article.incoming').filter({hasText:'Echo local 42'}).waitFor();

@@ -30,6 +30,11 @@ final class PermissionRelay
     {
         try {
             $screen = $this->target->observe();
+        } catch (PermissionReadPending) {
+            // No renewal, claim or key on an unreadable frame. Only a fresh
+            // matching observation can poll again within the server's lease.
+            $this->trace?->note(PermissionEvent::ObservationLost);
+            return false;
         } catch (\Throwable) {
             $this->trace?->note(PermissionEvent::ObservationLost);
             $screen = null;

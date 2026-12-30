@@ -24,8 +24,13 @@ final readonly class TmuxPermission implements PermissionTarget
     private function read(?array &$sample = null, ?int &$columns = null, ?int &$offset = null, ?string &$turn = null): ?array
     {
         $editor = $this->log->editor;
-        if (!$this->active() || !($frame = $editor->frame($columns))
-            || !($sample = NativePermission::snapshot($editor->client, $frame))) return null;
+        if (!$this->active()) return null;
+        $frame = $editor->frame($columns);
+        if (!$frame) {
+            if ($this->active() && $editor->current()) throw new PermissionReadPending();
+            return null;
+        }
+        if (!($sample = NativePermission::snapshot($editor->client, $frame))) return null;
         // The text comes only from the live menu. A completed or unrelated turn cannot answer it.
         $offset = $this->log->size();
         $turn = $this->log->running(time()+1);

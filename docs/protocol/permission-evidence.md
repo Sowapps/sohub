@@ -32,6 +32,7 @@ Read in file order. Timestamps are Unix milliseconds. Elapsed milliseconds refer
 | `reported`, `report_lost` | Receipt transport to the hub succeeded or is uncertain. This says nothing about display on a phone. |
 | `same_observation` | A fresh read matched the prior screen. Only a separate `claimed` event proves a local claim. An identical next menu can look the same. No key is repeated. |
 | `withdrawn` | The relay retired the local offer. It has no valid sample now. |
+| `observation_lost` | A read failed. A transient frame failure on a verified target skips the poll without withdrawing or renewing the offer. An invalid target still requires withdrawal. Repeated consecutive gaps produce one event. |
 | `withdrawal_acknowledged`, `withdrawal_lost`, `expired` | The hub replied with an empty decision, the result was uncertain, or the offer was outdated. None proves what the phone displays. |
 
 For an identical MCP menu the adapter examines at most 64 KiB on each side of the press in the same live turn. Ignore unrelated metadata. A missing result, a different tool, adjacent parallel calls or an unsupported format cannot establish succession. All three menu observations leave the effect uncertain. A poll loss or a visible menu after the decision prompts a fresh local inspection and a new offer. Never reuse an earlier ticket or answer.

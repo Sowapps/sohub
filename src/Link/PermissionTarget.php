@@ -6,7 +6,11 @@ namespace Sowapps\SoHub\Link;
 
 interface PermissionTarget
 {
-    /** @return array{fingerprint:string,text:string,choices:list<array{id:int,label:string}>}|null */
+    /**
+     * Null withdraws a prior menu, including after a lost binding.
+     * @throws PermissionReadPending Only for a transient read on the same live target.
+     * @return array{fingerprint:string,text:string,choices:list<array{id:int,label:string}>}|null
+     */
     public function observe(): ?array;
 
     /** Recheck this exact local observation and deadline before answering a displayed choice. */

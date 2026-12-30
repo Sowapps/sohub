@@ -39,6 +39,10 @@ An unclaimed observation expires after ten seconds without renewal. A selection 
 
 ## Storage and verification
 
+When a frame read fails on a still-current live target the relay skips that poll. It cannot renew, claim or press from a cached frame. The existing server lease continues to run. The next complete sample has to pass identity, turn and fingerprint checks. A confirmed absence or a lost binding withdraws the menu. A post-claim read failure never retries a choice.
+
+The [delayed-read fixture](../../tests/permission-load.php) renders a frame while the same loop encounters repeated incomplete observations. It verifies immediate recovery on a matching sample and refusal on a replacement. The [mobile scenario](../../tests/bridge.cjs) measures frame display and refusal latency separately with a queued message and real isolated clients. These samples exclude public network and device scheduling delays.
+
 The [local permission journal](permission-evidence.md) keeps transport evidence in the host's private ledger. It contains neither prompts nor credential material and does not authorize answers.
 
 Apply migrations through 075 before starting the updated server and worker, then update the host relay. The new server writes the observation column even on a state-only receipt. The worker clears expired text and choices on its five-second cleanup cycle. The server clears them immediately on claim, withdrawal or replacement. The unlogged table retains opaque ticket metadata for up to sixty seconds after deadline plus cleanup delay. The live control also remembers its last claimed driver UUID to prevent re-offering an uncertain choice after ticket cleanup. The project backup omits both tables’ data. The permission exchange adds no message, audit payload, notification body or application log containing the prompt.

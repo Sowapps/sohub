@@ -94,7 +94,15 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
         public array $attempts = [];
         public bool $changed = false;
         public string $state = 'answered';
-        public function observe(): ?array { return $this->visible; }
+        public bool $delayed = false;
+        public function observe(): ?array
+        {
+            if ($this->delayed) {
+                usleep(25_000);
+                throw new Sowapps\SoHub\Link\PermissionReadPending();
+            }
+            return $this->visible;
+        }
         public function answer(string $fingerprint, int $choice, int $until, ?Sowapps\SoHub\Link\PermissionTrace $trace = null): string
         {
             if ($this->changed || $fingerprint !== $this->visible['fingerprint'] || hrtime(true) >= $until) return 'failed';
@@ -232,6 +240,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
             && count($target->attempts) === $count+1, 'New explicit decision even if receipt lost for '.$state);
     }
 
+    require __DIR__.'/permission-load.php';
     $call = fn ($id) => json_encode(['type'=>'response_item','payload'=>['type'=>'function_call',
         'name'=>'read','namespace'=>'mcp__test','call_id'=>$id]])."\n";
     $out = json_encode(['type'=>'response_item','payload'=>['type'=>'function_call_output','call_id'=>'one']])."\n";

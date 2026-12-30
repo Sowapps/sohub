@@ -10,6 +10,8 @@ An [operation report](../../protocol/operations.md) carries activity and can inc
 
 ## Terminal permission
 
+An inconclusive terminal read on a verified binding can recover within the original offer lifetime. The relay never presses a choice based on cached evidence. [Load and replacement checks](../../../tests/permission-load.php) exercise the boundary while the local capture renderer is busy.
+
 The paired owner can select and submit an option from a recognized live Codex or Claude prompt. The [relay](../../../src/Link/PermissionRelay.php) rechecks the exact prompt before input. A changed or expired menu stops the effect. The client owns the meaning and persistence of the choice. This path requires a terminal and has no independent signature of the human gesture. See the [permission contract](../../protocol/permission.md), [browser cases](../../../tests/access/terminal-permission.cjs) and [bridge checks](../../../tests/bridge.cjs).
 
 From v1.3.0-r4 the [private host journal](../../protocol/permission-evidence.md) separates a claimed shortcut, a guarded tmux send, the next observation and reporting to the server. An unconfirmed outcome cannot establish that the client saved a rule. The [exercise](../../../tests/permission-trace.php) checks privacy, bounds and signal attribution. Updated terminal bridges can read a [masked summary](../../protocol/permission-evidence.md#read-from-the-paired-terminal-client) of the last available decision on the same thread, including after a reconnect. The [paired read test](../../../tests/terminal-incoming.py) covers revocation and replacement.
