@@ -40,12 +40,12 @@ Revisit full transcript backfill only if recent history and catch-up prove insuf
 
 ## CV-005 Relative links and shared folders
 
-- Status: retained
+- Status: verification
 - Horizon: unassigned
 - Source: [Release register](../../governance/releases.md) · 30 December, r38 follow-up
 - Evidence: [launches.md](../../protocol/launches.md)
 
-Resolve relative Markdown links inside an authorized shared folder and assess read-only viewing before editing. Include a revoked folder, a target outside the allowed root and navigation back to the original message.
+On an explicitly authorized installation compare [read-only viewing](../../design/viewer-r5.html#message) with the actual shared folder and handset. Confirm the local mapping, a revoked folder, a target outside the allowed root and return to the original message after a redraw. The [controlled checks](../current/hosts.md#authorized-folders) cannot establish a real installation. Assess this evidence before any decision on editing.
 
 ## CV-006 Sustained conversation recovery
 

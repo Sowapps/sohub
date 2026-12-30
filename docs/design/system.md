@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Shared text](viewer-r5.html#file)
+
+Use the message link color and underline for the file label and relative path. Open a sheet over the conversation. Show the name in a wrapping heading, a short status and selectable plain text on the existing quiet background. Keep the return control outside the scrolling content. Use the same neutral refusal for a missing file and a withdrawn share.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.

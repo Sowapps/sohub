@@ -18,6 +18,35 @@ The existing launch operations accept a separate `agent.start.v1` profile. The o
 
 Run `php tests/agent-launcher.php` as a non-root Linux owner for the isolated wrapper checks. Run `node tests/access/agent-start.cjs` with Playwright for the mobile path. Run `php tests/access.php --launches` with the test database for [two separate host processes](../../tests/access/agent-start.php), substitute launchers, receipt loss, stale definitions, withdrawal and expiry. These tests use disposable fixtures. They do not start an actual agent, provision a remote host or change another project's launcher.
 
+## Reading a shared text file
+
+The [conversation reader](../design/viewer-r5.html#message) can open a relative Markdown link such as `[Guide](./docs/guide.md)` from a current message. The recipient chooses the named file. No request runs merely because a message appeared. The sheet shows inert text and **Back to message** returns to the original row even after a redraw. Source view, inline code, fenced examples, passive previews and the inspection list never request a document. External web links retain their usual handling.
+
+### Installation
+
+1. Apply [077](../../database/077_shared_text.sql) after the earlier migrations. It creates an empty grant table. Keep the table during a compatible rollback. Stop on a failed migration. Disable the viewer independently by removing `SOHUB_SHARED_TEXT_FOLDER` from the web process and restarting that process.
+2. The trusted administrator chooses one local `inspect.files.v1` profile of scope `target`. The hub and inspection host must share this installation. Supply the web process with the exact `SOHUB_INSPECTION_PROFILE`, `SOHUB_INSPECTION_HOST`, `SOHUB_INSPECTION_DEFINITION` and absolute `SOHUB_INSPECTION_ROOT` of that installation. Additionally set `SOHUB_SHARED_TEXT_FOLDER` to an absolute, canonical directory equal to or below that root, for example `/srv/published/handbook` below `/srv/published`. A message always resolves from the explicitly chosen directory. A working directory, project name, sender name or outbound host does not supply a default.
+3. Use a dedicated tree of publishable documents on a local filesystem. Make it read-only to the hub. Only trusted publishers may modify it. Keep credentials, private records, user uploads and source checkouts outside this tree. Publish changes by replacing files atomically. Use directories without symlinks, hidden components or group or world write access. Keep the files on the same filesystem and avoid other mounts below the published folder. Rotate the target definition and profile revision when the installation or approved root changes.
+4. The intended direct web or phone context needs current `contacts.list.v1`, `messages.list.v1`, `launches.list.v1`, the permitted contact and a matching `launch_access` row. None of these grants text access alone. After reviewing the owner, organization and exact contact, provision one separate mapping for that context and contact. For example, with bound administrator parameters, insert the current revision and definition from the reviewed target.
+
+```sql
+INSERT INTO shared_text_grant (context_id, contact_id, profile_id, host_id, definition, profile_revision)
+SELECT :context, :contact, p.id, t.host_id, t.definition, p.revision
+FROM launch_profile p JOIN launch_target t ON t.profile_id = p.id
+WHERE p.id = :profile AND t.host_id = :host AND t.definition = :definition
+  AND p.revision = :revision AND p.contract = 'inspect.files.v1' AND p.scope = 'target';
+```
+
+Verify one row was inserted. Keep the profile unexpired and renew host liveness through the existing installation. Removing the mapping cuts off future reads. Removing the contact, launch grant or target also deletes that mapping. A new grant needs a new explicit mapping. A renewed contact never inherits it.
+
+### Reading and withdrawal
+
+The browser sends a same-origin `POST /app/shared-text` with its exact `X-SoHub-View` and a JSON object containing only `contact`, `message` and `link`. The two identifiers are UUIDs. The link is the original relative path. The path is never a request URL. The [application](../../src/Application/SharedText.php) verifies a live [binding](../../src/Infrastructure/SharedTextGrants.php), the exact link in that authorized message and the same grant after reading. A replacement during the read invalidates the response. Successful responses carry one JSON `text` value with no-store caching. There is no edit, listing, execution, download or remote launch operation on this route.
+
+Allow one optional leading `./`, up to 12 components and 512 bytes after that prefix. Names may use letters, digits, hyphens, underscores and interior periods. Only visible regular UTF-8 `.txt` and `.md` files up to 65,536 bytes are eligible. Absolute paths, dot components, encoded names, query strings, fragments, symlinks, hard links and special files fail closed. The [local reader](../../src/Infrastructure/LocalTextReader.php) compares the path and opened file identity before and after the bounded read. Common secret names, credential assignments and key material are refused as a precaution. No content detector can recognize every secret. The dedicated publication boundary is essential.
+
+Missing, changed, inaccessible and unsafe files produce the same neutral message. Navigation, hiding the page and loss of connectivity discard the open sheet. Withdrawal cannot retract bytes already read. Reopening always makes a new authorized request. Verify the [filesystem checks](../../tests/shared-text.php) with `php tests/shared-text.php`, the [grant and substitute-reader checks](../../tests/access/shared-text.php) with `php tests/access.php --launches` on a disposable database, and [mobile interactions](../../tests/access/shared-text.cjs) with `node tests/access/shared-text.cjs` and Playwright installed. A controlled browser test cannot establish which folder a real host has mounted.
+
 ## Exploring names in a declared folder
 
 In Messages, open the location filters, choose a declared [folder inspection](../design/explore-r37.html#explorer) and file type, and start the inspection. Follow the receipt and answer the count question. A completed listing supports search by name across its pages. Clearing the search restores the original first page. A successful empty listing, a search with no match, an inaccessible run and a failed host inspection have separate messages. No file can be opened from this list.

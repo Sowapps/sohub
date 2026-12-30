@@ -111,6 +111,13 @@ function handleRequest(Request $request): Response
     $client = $db->run("SELECT id FROM relying_party WHERE kind = 'hub' AND enabled AND redirect_uri = ?",
         [$hub.'/callback'])->fetchColumn();
     $browser = new Browser($db, $issuer, $hub, $client);
+    $reader = Sowapps\SoHub\Infrastructure\LocalTextReader::configured();
+    if ($path === '/app/shared-text') {
+        if (!$reader) return new Response('',404,['Cache-Control'=>'no-store']);
+        $folders = new Sowapps\SoHub\Infrastructure\SharedTextGrants($db,new Sowapps\SoHub\Infrastructure\CurrentAccess($db));
+        $viewer = new Sowapps\SoHub\Application\SharedText($registry,$folders,$reader);
+        return (new Sowapps\SoHub\Http\SharedText($registry,$browser,$viewer))->handle($request);
+    }
     if ($path === '/app/saved-captures' || str_starts_with($path, '/app/saved-captures/')) {
         return (new SavedCaptures($registry, $browser, 'web', new CaptureStore($db)))->handle($request);
     }
@@ -130,7 +137,7 @@ function handleRequest(Request $request): Response
             new TerminalPermission($db)))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
-        new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)), new CaptureStore($db));
+        new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)), new CaptureStore($db), $reader!==null);
     return (new HubSite($web, $browser))->handle($request);
 }
 

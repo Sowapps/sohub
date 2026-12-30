@@ -25,7 +25,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('warm-recent','locations','forms-r27');
         parts.push('actions','task-handoff');
         parts.push('form-resources','launch-structure','continuations');
-        parts.push('device-profile','reactions','boreal','theme','folder-runs','preload-navigation');
+        parts.push('device-profile','reactions','boreal','theme','folder-runs','shared-text','preload-navigation');
         const [share, of] = (process.env.SOHUB_BROWSER_PART || '1/1').split('/').map(Number);
         assert(share >= 1 && share <= of && of <= 6);
         parts.push('android-transfer');

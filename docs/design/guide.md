@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Reading a shared text file](viewer-r5.html#message)
+
+The recipient decides whether to open the file. Show the relative name with the link so that a label cannot disguise the requested document. A tap checks the current share, with no second confirmation. Never read a file in a preview or treat its text as another action. Keep one way back to the original message available on success, refusal and interruption.
+
 ## [Permission follow-up](permissions-r4.html#permission)
 
 Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.
