@@ -7,6 +7,8 @@ The operator required both supervisors to preserve each request from formulation
 
 At each lot boundary the [audit](../../scripts/dev/README.md#specification-audit) checks links and identifier continuity. Run [its tests](../../tests/specs.py). Review determines whether the source supports a change. Check that a suggestion with no horizon remains a proposal and that delivery of one clause preserves the rest. Reject disappearance of an unresolved ID. A later sketch that conflicts with a standing decision requires clarification before implementing the disputed behavior.
 
+The recovery exercise exposed two limits. An unassigned release can still carry an explicit time horizon. A renamed successor could also make a suggestion look approved. The supervisor added relative horizons and a [decision reference check](../guides/evolution.md#adopt-a-proposal) for proposals in the comparison baseline. This replaces a warning alone in that case. The combined split and partial delivery fixture now runs in core acceptance. Review still checks the decision itself and intermediate revisions.
+
 ## 30 December 2026 · Reference recovery
 
 Following a missing long input, the operator required a recovery check for each delivery type. The [acceptance matrix](acceptance.md#recovering-an-original-delivery) defines scope, evidence and refusals. The development launcher groups existing fixtures under `checks.sh recovery`. It includes native readers with isolated providers. Review remains responsible for case coverage and for distinguishing observable transport from actual work.

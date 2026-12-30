@@ -17,7 +17,7 @@ For an outstanding difference, use a second-level heading like `## ABC-001 Resum
 | Field syntax | Meaning |
 | --- | --- |
 | `- Status: proposed` | Select one [defined status](../spec/target/README.md) from the evidence. Keep a suggested mechanism distinct from the need. |
-| `- Horizon: unassigned` | Use an evidenced release such as `v1.3.0-r3`, an explicitly deferred `later` or `unassigned`. |
+| `- Horizon: unassigned` | Use an evidenced release such as `v1.3.0-r3`, a stated `short-term`, `medium-term` or `long-term` horizon, an explicitly deferred `later` or `unassigned`. |
 | `- Source: …` | Link a public decision or safe dated summary. Attribute an idea to its source. |
 | `- Evidence: …` | Link a check or current observation and explain the remaining uncertainty. |
 
@@ -29,6 +29,10 @@ Use simple inline, repository-relative Markdown links for both references. State
 - **Complete delivery.** Once every clause is evidenced, move its ID to a standalone `- Delivered: ABC-001` line under the current behavior. Preserve the source and release delta. Remove the corresponding target block and adjust inbound links. Preserve delivered IDs in the dated account of earlier behavior if a later revision changes it.
 - **Replacement or withdrawal.** Check the authority, date and scope of the decision against the earlier one. Preserve the original need and reason in [history](../spec/history.md) with the disposition and successor links. Leave unrelated clauses open. A contradictory sketch with no deciding authority leaves the affected change pending clarification.
 - **Rule change.** Follow the [writing guide](../governance/authoring.md) and [practice log](../governance/changes.md). Update the rule, affected guides, both clients' entry points as needed, checks and counterexample together. Compare independent readers against identical cases. Record any missing enforcement.
+
+## Adopt a proposal
+
+When an operator adopts a proposal, preserve a dated summary and its reason in [history](../spec/history.md). Include a standalone line like `- Decision: ABC-001 [Scope](../specification-sources.md)` using the original ID and the precise public reference. The comparison checks for that trace when a proposal or a successor becomes approved or delivered. Verify its substance privately, including any intermediate changes of status. A trace alone never authorizes development.
 
 ## Divide a domain
 

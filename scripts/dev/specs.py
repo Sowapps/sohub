@@ -80,7 +80,7 @@ def target_status(entry, block):
         fields[name] = values[0].strip()
     if fields['Status'] not in STATUSES:
         raise ValueError(f'{entry} unknown status')
-    if not re.fullmatch(r'unassigned|later|v\d+\.\d+\.\d+(?:-r\d+)?', fields['Horizon']):
+    if not re.fullmatch(r'unassigned|short-term|medium-term|long-term|later|v\d+\.\d+\.\d+(?:-r\d+)?', fields['Horizon']):
         raise ValueError(f'{entry} unknown horizon')
     for name in ('Source', 'Evidence'):
         if not list(local_links(fields[name])):
@@ -130,7 +130,7 @@ def catalogue(pages):
     return records
 
 
-def continuity(previous, records):
+def continuity(previous, records, history):
     for entry, (status, successors) in previous.items():
         if entry not in records:
             raise ValueError(f'lost entry {entry}')
@@ -150,6 +150,22 @@ def continuity(previous, records):
 
     for entry in records:
         visit(entry, set())
+
+    # A split must not turn a suggestion into an approved successor by renumbering it.
+    def check_proposal(entry, seen):
+        if entry in seen:
+            return
+        seen.add(entry)
+        status, successors = records[entry]
+        if status in ('approved','Delivered'):
+            raise ValueError(f'proposal needs decision evidence for {entry}')
+        for successor in successors:
+            check_proposal(successor, seen)
+
+    for entry, (status, _) in previous.items():
+        if status == 'proposed' and not any(
+                line.startswith(f'- Decision: {entry} ') and any(local_links(line)) for line in history.splitlines()):
+            check_proposal(entry, set())
 
 
 def navigation(pages, files):
@@ -196,7 +212,7 @@ def audit(base):
     old = paths('ls-tree', '-r', '-z', '--name-only', revision, '--', str(SPEC))
     previous = catalogue({p: git('show', f'{revision}:{p}') for p in old if p.suffix == '.md'})
     records = catalogue({p: body for p, body in pages.items() if SPEC in p.parents})
-    continuity(previous, records)
+    continuity(previous, records, pages[HISTORY])
     for entry in sorted(previous.keys() & records.keys()):
         if previous[entry] != records[entry]:
             print(f'Review evidence for {entry} {previous[entry][0]} -> {records[entry][0]}')

@@ -39,6 +39,7 @@ if in_part core; then
     step php tests/explore-names.php
     step php tests/agent-launcher.php
     step python3 -IB tests/architecture.py
+    step python3 -IB tests/specs.py
     step python3 -IB tests/test_policy.py
     step python3 -IB tests/test_effort.py
     step python3 -IB tests/test_work.py

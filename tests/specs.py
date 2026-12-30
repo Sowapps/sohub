@@ -94,6 +94,26 @@ class AuditTest(unittest.TestCase):
         self.write(HISTORY, '- Superseded: DV-001 -> DV-002')
         self.check('rewritten disposition', 'HEAD')
 
+    def test_partial_split_preserves_unassigned_suggestion(self):
+        idea = REQUEST.replace('001','004').replace('retained','proposed')
+        self.write(PAGE, REQUEST + idea)
+        self.git('commit', '-qam', 'Record an independent suggestion')
+        before = self.git('rev-parse','HEAD')
+        self.write(HISTORY, '- Superseded: DV-001 -> DV-002, DV-003')
+        self.write(CURRENT, '## Observed\n- Delivered: DV-002\nQueued transfers resume.')
+        remaining = REQUEST.replace('001','003').replace('queued and active','active').replace('unassigned','short-term')
+        self.write(PAGE, remaining + idea)
+        self.check(base=before)
+        self.write(PAGE, idea)
+        self.check('missing replacement', before)
+        self.write(PAGE, remaining + idea.replace('proposed','approved'))
+        self.check('proposal needs decision evidence', before)
+        self.write(HISTORY, '- Superseded: DV-001 -> DV-002, DV-003\n- Decision: DV-004 [Decision](../decision.md#transfer)')
+        self.check(base=before)
+        self.write(HISTORY, '- Superseded: DV-001 -> DV-002, DV-003\n- Superseded: DV-004 -> DV-005')
+        self.write(PAGE, remaining + idea.replace('proposed','approved').replace('004','005'))
+        self.check('proposal needs decision evidence', before)
+
     def test_lost_after_commit(self):
         self.close_request()
         self.git('commit', '-qam', 'Lost')
