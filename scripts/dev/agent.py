@@ -157,17 +157,15 @@ def dialogue(ledger, contact, data, request=None, expires=None):
             raise ValueError()
         if not isinstance(data['text'],str) or not data['text'].strip():
             raise ValueError()
-    elif set(data)-{'dialogue_id'}:
-        raise ValueError()
-    for key in ('dialogue_id','in_reply_to'):
-        if key in data:
-            if not isinstance(data[key],str):
-                raise ValueError()
-            LINKS['uuid_of'](data[key])
-    arguments = dict(request_id=request, expires_at=expires, input=data) if writing else data
+        for key in ('dialogue_id','in_reply_to'):
+            if key in data:
+                if not isinstance(data[key],str):
+                    raise ValueError()
+                LINKS['uuid_of'](data[key])
+    arguments = dict(request_id=request, expires_at=expires, input=data) if writing else EXCHANGE['peer_query'](data)
     wire = json.dumps(dict(contact=contact, peer='send' if writing else 'list', arguments=arguments),
                       ensure_ascii=False).encode()+b'\n'
-    return exchange(ledger, contact, wire, {'id'} if writing else {'items','messages'})
+    return exchange(ledger, contact, wire, {'id'} if writing else None, peer_query=None if writing else arguments)
 
 
 def finish_interaction(ledger, contact, data, request, expires):
@@ -323,7 +321,8 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
     return 0
 
 
-def exchange(ledger, contact, wire, expected, resolved=None, download=None, task_call=None, reaction_call=None):
+def exchange(ledger, contact, wire, expected, resolved=None, download=None, task_call=None, reaction_call=None,
+             peer_query=None):
     if len(wire) >= 65535:
         raise ValueError()
     with socket.socket(socket.AF_UNIX) as channel:
@@ -350,6 +349,10 @@ def exchange(ledger, contact, wire, expected, resolved=None, download=None, task
         print('Rate limited. Wait',int(line[5:-1]),'seconds and check the original deadline.',file=sys.stderr)
         return 3
     answer = json.loads(line)
+    if peer_query is not None:
+        EXCHANGE['dialogue_page'](answer, contact, peer_query)
+        print(json.dumps(answer, ensure_ascii=False))
+        return 0
     if reaction_call:
         EXCHANGE['reaction_receipt'](reaction_call, answer)
         print(json.dumps(answer, ensure_ascii=False))

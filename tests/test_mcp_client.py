@@ -294,7 +294,14 @@ class Dispatch(unittest.TestCase):
             invoke('sohub_peers', dict(contact=contact, dialogue_id=grant))
             invoke('sohub_peer_send', dict(args, dialogue_id=grant, text='One message'))
             self.assertTrue(invoke('sohub_peer_send', dict(args, dialogue_id=grant, text='No', target='another'))['isError'])
-        self.assertEqual(len(seen), 5)
+            for key in ('message_id', 'before_id'):
+                query = dict(contact=contact, dialogue_id=grant, **{key:args['request']})
+                self.assertFalse(invoke('sohub_peers', query)['isError'])
+                self.assertEqual(json.loads(seen[-1][1]), dict(dialogue_id=grant, **{key:args['request']}))
+            for invalid in [dict(message_id=grant), dict(dialogue_id=grant, before_id='invalid'),
+                            dict(dialogue_id=grant, message_id=grant, before_id=grant)]:
+                self.assertTrue(invoke('sohub_peers', dict(contact=contact, **invalid))['isError'])
+        self.assertEqual(len(seen), 7)
         self.assertEqual(['confirm',contact,'automatic','post'],seen[0][0])
         self.assertEqual(dict(text='Choose', form=[field]),json.loads(seen[1][1]))
         self.assertEqual((['peers', contact],b'{}'),seen[2])
@@ -894,6 +901,10 @@ class PeerSocket(unittest.TestCase):
         contact, grant, request_id, message = [str(uuid.uuid4()) for _ in range(4)]
         expires = '2030-01-01T12:00:00Z'
         payload = {'dialogue_id':grant, 'text':'Explicit question'}
+        peer = str(uuid.uuid4())
+        entry = dict(id=message, source_id=peer, text='é', text_bytes=2, created_at='2030-01-01T11:00:00Z')
+        page = dict(items=[dict(id=grant, peer_id=peer, name='Peer')], messages=[entry])
+        exact = dict(dialogue_id=grant, message_id=message)
         with tempfile.TemporaryDirectory(prefix='sh-') as name, socket.socket(socket.AF_UNIX) as server:
             folder = Path(name)
             server.bind(str(folder/(contact+'.sock')))
@@ -902,7 +913,9 @@ class PeerSocket(unittest.TestCase):
             calls = []
             def relay():
                 for line in (b'{"items":[],"messages":[]}\n', json.dumps({'id':message}).encode()+b'\n',
-                             b'wait 5\n',b'stop\n'):
+                             b'wait 5\n', b'stop\n', json.dumps(page).encode()+b'\n',
+                             json.dumps(dict(page,has_more=True)).encode()+b'\n',
+                             json.dumps(dict(page,messages=[dict(entry,text_bytes=10)])).encode()+b'\n'):
                     with server.accept()[0] as channel:
                         channel.settimeout(4)
                         with channel.makefile('rb') as conn:
@@ -917,13 +930,19 @@ class PeerSocket(unittest.TestCase):
                 self.assertEqual(call(folder,contact,payload,request_id,expires),0)
                 self.assertEqual(call(folder,contact,{}),3)
                 self.assertEqual(call(folder,contact,{}),3)
+                self.assertEqual(call(folder,contact,exact),0)
+                self.assertEqual(call(folder,contact,dict(dialogue_id=grant)),0)
+                with self.assertRaises(ValueError):
+                    call(folder,contact,exact)
                 with self.assertRaises(ValueError):
                     call(folder,contact,dict(payload, target=contact),request_id,expires)
             worker.join(timeout=5)
             self.assertEqual(calls[0],dict(contact=contact, peer='list', arguments={}))
             self.assertEqual(calls[1],dict(contact=contact, peer='send',
                 arguments=dict(request_id=request_id,expires_at=expires,input=payload)))
-            self.assertEqual(len(calls),4)
+            self.assertEqual(len(calls),7)
+            self.assertEqual(calls[4],dict(contact=contact,peer='list',arguments=exact))
+            self.assertEqual(calls[5]['arguments'],dict(dialogue_id=grant,paged=True))
             self.assertIn(message,output.getvalue())
             self.assertIn('Wait 5',errors.getvalue())
             self.assertIn('refused',errors.getvalue())

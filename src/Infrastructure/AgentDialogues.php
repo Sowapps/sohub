@@ -23,8 +23,8 @@ final readonly class AgentDialogues implements Peers
         if (isset($filter->dialogue_id)) {
             $dialogue = $this->joined($session, $filter->dialogue_id);
             $recipient = !empty($filter->receipts) ? $session->source : null;
-            return ['items' => [$this->item($session, $dialogue)],
-                'messages' => $this->messages($dialogue['id'], $recipient)];
+            return ['items' => [$this->item($session, $dialogue)]]
+                + $this->history($dialogue['id'], $recipient, $filter);
         }
         // Only the latest entry can ring. A subsequent outbound message settles an earlier burst.
         // Expiry on the write is its retry deadline, independent of this one-day catch-up window.
@@ -181,10 +181,8 @@ final readonly class AgentDialogues implements Peers
     private function read(Context $owner, string $id): array
     {
         $row = $this->owned($owner, $id, 'FOR SHARE');
-        return [
-            'items' => [['id' => $row['id'], 'first' => $row['first_id'], 'second' => $row['second_id']]],
-            'messages' => $this->messages($row['id']),
-        ];
+        return ['items' => [['id' => $row['id'], 'first' => $row['first_id'], 'second' => $row['second_id']]]]
+            + $this->history($row['id']);
     }
 
     private function owned(Context $owner, string $id, string $lock): array
@@ -237,19 +235,36 @@ final readonly class AgentDialogues implements Peers
 
     // A reply carries both JSON text and structuredContent. Bound the encoded window for the relay.
     // Always return a contiguous suffix, oldest first, and never split one message.
-    private function messages(string $dialogue, ?string $participant = null): array
+    private function history(string $dialogue, ?string $participant = null, ?stdClass $filter = null): array
     {
-        $rows = $this->db->run(<<<'SQL'
+        $paged = isset($filter->paged) || isset($filter->before_id);
+        $exact = isset($filter->message_id);
+        $params = [$dialogue];
+        $condition = '';
+        if ($exact) {
+            $condition = 'AND id = ?';
+            $params[] = $filter->message_id;
+        } elseif (isset($filter->before_id)) {
+            // Use the stored timestamp at full precision. Only a member of this dialogue is an anchor.
+            $time = $this->db->run('SELECT created_at FROM agent_dialogue_message WHERE dialogue_id = ? AND id = ?',
+                [$dialogue, $filter->before_id])->fetchColumn() ?: throw Fault::hidden();
+            $condition = 'AND (created_at, id) < (?, ?)';
+            $params[] = $time;
+            $params[] = $filter->before_id;
+        }
+        $rows = $this->db->run(<<<SQL
             SELECT id, source_id, text, to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, in_reply_to,
                 to_char(requested_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS requested_at
-            FROM (SELECT * FROM agent_dialogue_message WHERE dialogue_id = ?
-                ORDER BY agent_dialogue_message.created_at DESC, id DESC LIMIT 100) recent
-            ORDER BY recent.created_at, id
-            SQL, [$dialogue])->fetchAll(PDO::FETCH_ASSOC);
+            FROM agent_dialogue_message WHERE dialogue_id = ? $condition
+            ORDER BY agent_dialogue_message.created_at DESC, id DESC LIMIT 101
+            SQL, $params)->fetchAll(PDO::FETCH_ASSOC);
+        if ($exact && !$rows) throw Fault::hidden();
         $messages = [];
         $requested = [];
         $remaining = 39000;
-        foreach (array_reverse($rows) as $row) {
+        foreach ($rows as $row) {
+            if (count($messages) === 100) break;
+            if ($paged || $exact) $row['text_bytes'] = strlen($row['text']);
             $incoming = $participant && $row['source_id'] !== $participant;
             $track = $incoming && !$row['requested_at'];
             if (!$participant || $incoming) unset($row['requested_at']);
@@ -270,6 +285,8 @@ final readonly class AgentDialogues implements Peers
                     AND id = ANY(ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::uuid))
                 SQL, [$dialogue, $participant, json_encode($requested, JSON_THROW_ON_ERROR)]);
         }
-        return array_reverse($messages);
+        $page = ['messages' => array_reverse($messages)];
+        if ($paged) $page['has_more'] = count($messages) < count($rows);
+        return $page;
     }
 }
