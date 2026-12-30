@@ -58,7 +58,8 @@ with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, CODEX_HO
     toml.write_text('[mcp_servers.sohub_session]\ndisabled_tools = ["sohub_plan"]\n')
     options, message = diagnostic('codex')
     assert 'sohub_plan' in message and 'sohub_question' not in message
-    assert len(options) == 16 and 'sohub_plan' not in str(options) and 'sohub_question' in str(options)
+    assert len(options) == 2 * (len(policy['APPROVED']) - 1)
+    assert 'sohub_plan' not in str(options) and 'sohub_question' in str(options)
     assert 'default_tools_approval_mode' not in str(options)
     for tool in set(policy['TOOLS']) - set(policy['APPROVED']):
         for client in ('claude','codex'):
