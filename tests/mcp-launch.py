@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 from unittest.mock import patch
 import uuid
 
@@ -59,7 +60,8 @@ class Model(BaseHTTPRequestHandler):
         if hasattr(self.server, 'prompts'):
             if not self.server.prompts:
                 return self.send_error(400)
-            verb = self.server.prompts.pop(0)
+            prompt = self.server.prompts.pop(0)
+            verb = prompt.removeprefix('other:')
             server, tool, payload, index = 'other', 'sohub_'+verb, PLAN if verb=='plan' else QUESTION, len(self.server.prompts)
         elif 'receipt-own-question' in history:
             server, tool, payload, index = 'other', 'sohub_plan', PLAN, 3
@@ -69,7 +71,7 @@ class Model(BaseHTTPRequestHandler):
             server, tool, payload, index = own, 'sohub_plan', PLAN, 1
         args = dict(contact=str(uuid.uuid4()), request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z', **payload)
         if hasattr(self.server, 'task_id'):
-            server = own
+            server = 'other' if prompt.startswith('other:') else own
             if verb == 'tasks':
                 args = dict(contact=self.server.contact, task_id=self.server.task_id)
             elif verb == 'task_update':
@@ -109,6 +111,9 @@ def command(client, root, work, url, explicit, tasks=None):
     """Use the launcher's options with fresh threads and two harmless stdio bridges."""
     args = ['-IB', str(HERE)]
     other = dict(command=sys.executable, args=[*args,'other'])
+    if tasks == 'all':
+        policy = runpy.run_path(str(DEV/'mcp-policy.py'))
+        fragment = policy['render'](client, complete=True)
     with patch.dict(ADP['codex_command'].__globals__, mcp_server=lambda:(sys.executable,[*args,'own'])):
         if client == 'codex':
             cfg = root/'.codex'
@@ -129,7 +134,7 @@ supports_websockets = false
 [projects."{work}"]
 trust_level = "trusted"
 """)
-            if tasks:
+            if tasks in ('stored','launcher'):
                 # Exercise a client started before automatic per-tool approvals.
                 if tasks == 'stored':
                     with (cfg/'config.toml').open('a') as config:
@@ -145,6 +150,14 @@ args = {json.dumps([*args,'own'])}
 [mcp_servers.other]
 command = {json.dumps(other['command'])}
 args = {json.dumps(other['args'])}
+""")
+                if tasks == 'all':
+                    # Preserve a local denial even when the fragment lists every tool.
+                    section = '[mcp_servers.sohub_session]'
+                    assert fragment.count(section) == 1
+                    config.write(fragment.replace(section, section+'\ndisabled_tools = ["sohub_peer_send"]'))
+                else:
+                    config.write(f"""
 [mcp_servers.sohub_session]
 command = {json.dumps(sys.executable)}
 enabled_tools = ["sohub_plan", "sohub_question", "sohub_peer_send"]
@@ -153,12 +166,23 @@ disabled_tools = ["sohub_peer_send"]
             if explicit:
                 with (cfg/'config.toml').open('a') as config:
                     config.write('\n[mcp_servers.sohub_session.tools.sohub_plan]\napproval_mode = "prompt"\n')
-            return [shutil.which(client),'--no-daemon',*ADP['codex_command']('unused')[2:-1]]
+            launch = [shutil.which(client),'--no-daemon',*ADP['codex_command']('unused')[2:-1]]
+            if tasks == 'all':
+                # The launcher checks the real transport. Substitute the fixture in
+                # the stored copy too, before any native client can read it.
+                path = cfg/'config.toml'
+                content = path.read_text().replace(json.dumps(policy['BRIDGE_ARGS']),json.dumps([*args,'own']))
+                server = tomllib.loads(content)['mcp_servers']['sohub_session']
+                assert server['command']==sys.executable and server['args']==[*args,'own']
+                path.write_text(content)
+            return launch
         cfg = root/'.claude'
         cfg.mkdir()
         (cfg/'.claude.json').write_text(json.dumps({'hasCompletedOnboarding':True,'theme':'dark',
                                                     'lastOnboardingVersion':'2.1.358'}))
-        (cfg/'settings.json').write_text(json.dumps({'permissions':{'deny':['mcp__sohub-session__sohub_peer_send']}}))
+        settings = json.loads(fragment) if tasks=='all' else {'permissions':{}}
+        settings['permissions']['deny'] = ['mcp__sohub-session__sohub_peer_send']
+        (cfg/'settings.json').write_text(json.dumps(settings))
         profile = root/'claude-lead.json'
         profile.write_text(json.dumps(dict(thread=str(uuid.uuid4()), model='sonnet', effort='high')))
         profile.chmod(0o600)
@@ -197,6 +221,18 @@ def start(pane, mux, work):
     raise RuntimeError('Client did not become ready in the fixture')
 
 
+def check_tools(client, tools, complete=False):
+    names = set(runpy.run_path(str(DEV/'mcp-policy.py'))['TOOLS'])
+    allowed = names-{'sohub_peer_send'}
+    if client == 'codex':
+        expected = allowed if complete else {'sohub_plan','sohub_question'}
+        assert set(tools['mcp__sohub_session']) == expected, tools
+        assert set(tools['mcp__other']) == names
+    else:
+        expected = {'mcp__sohub-session__'+v for v in allowed} | {'mcp__other__'+v for v in names}
+        assert set(tools) == expected, tools
+
+
 def probe(client, explicit=False, scope=False, tasks=None):
     with tempfile.TemporaryDirectory(prefix='sohub-mcp-') as name, ThreadingHTTPServer(('127.0.0.1',0),Model) as model:
         root = Path(name)
@@ -213,7 +249,7 @@ def probe(client, explicit=False, scope=False, tasks=None):
         homes = {key:env[key] for key in ('HOME','CLAUDE_CONFIG_DIR','CODEX_HOME')}
         with patch.dict(os.environ,homes), redirect_stderr(diagnostic):
             launch = command(client, root, work, url, explicit, tasks)
-        assert tasks or 'sohub_peer_send' in diagnostic.getvalue()
+        assert tasks in ('stored','launcher') or 'sohub_peer_send' in diagnostic.getvalue()
         assert ('sohub_plan' in diagnostic.getvalue()) == explicit
         assert 'sohub_question' not in diagnostic.getvalue()
         if client == 'claude':
@@ -231,7 +267,11 @@ def probe(client, explicit=False, scope=False, tasks=None):
                 model.task_id = str(uuid.uuid4())
             if scope or tasks:
                 exercise = runpy.run_path(str(HERE.with_name('permission-scope.py')))['exercise']
-                return exercise(client,root,launch,model,mux,start,tasks)
+                exercise(client,root,launch,model,mux,start,tasks)
+                if tasks == 'all':
+                    check_tools(client,model.tools,complete=True)
+                    print(client,'verified stored approvals, restart, explicit denial and unrelated server prompt.')
+                return
             pane = mux('new-session','-dP','-F','#{pane_id}','-x','135','-y','38','exec '+shlex.join(launch))
             calls = root/'calls'
             start(pane, mux, work)
@@ -248,14 +288,7 @@ def probe(client, explicit=False, scope=False, tasks=None):
                 if ('Allow the other MCP server to run tool "sohub_plan"?' in screen
                         or 'other — Sohub Plan Tool:' in screen and 'Do you want to proceed?' in screen):
                     assert calls.read_text().splitlines() == ['own-plan','own-question']
-                    names = set(runpy.run_path(str(DEV/'mcp-policy.py'))['TOOLS'])
-                    allowed = names-{'sohub_peer_send'}
-                    if client == 'codex':
-                        assert set(model.tools['mcp__sohub_session']) == {'sohub_plan','sohub_question'}
-                        assert set(model.tools['mcp__other']) == names
-                    else:
-                        expected = {'mcp__sohub-session__'+v for v in allowed} | {'mcp__other__'+v for v in names}
-                        assert set(model.tools) == expected, model.tools
+                    check_tools(client,model.tools)
                     print(client, 'passed. Plan, question, explicit denial and unrelated server prompt.')
                     return
                 time.sleep(.15)
@@ -268,6 +301,9 @@ def probe(client, explicit=False, scope=False, tasks=None):
 if __name__ == '__main__':
     if sys.argv[1:] in (['own'],['other']):
         fake_bridge(sys.argv[1])
+    elif sys.argv[1:]==['all']:
+        for name in ('codex','claude'):
+            probe(name,tasks='all')
     elif sys.argv[1:]==['tasks','codex']:
         for mode in ('stored','launcher'):
             probe('codex',tasks=mode)

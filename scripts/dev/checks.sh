@@ -128,6 +128,7 @@ case "$action" in
             SOHUB_TEST_CANCEL=choice python3 -IBu tests/bridge.py codex claude
             python3 -IBu tests/mcp-launch.py scope
             python3 -IBu tests/mcp-launch.py tasks codex
+            python3 -IBu tests/mcp-launch.py all
             exit 0
         fi
         python3 -IBu tests/terminal.py codex-incoming claude-incoming

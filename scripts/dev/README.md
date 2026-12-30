@@ -1,5 +1,17 @@
 # Development tools
 
+## Complete session tool profile
+
+An administrator can opt a specific trusted client profile into **all currently reviewed tools** on the local SoHub session bridge. This includes file transfers, agent messages, task claims and updates. Server authorization, a fresh task claim and operator approval for work still apply. The normal launcher stays on the smaller [managed set](#managed-client-permissions).
+
+1. Run `python3 -IB scripts/dev/mcp-policy.py render-all codex` from the permanent installation using the target client account. Use `claude` for Claude Code. This prints an example only. Conflicting local restrictions stop generation. Leave them in place. Never replace settings or merge through a denial.
+2. Check the isolated fragment on standard input with `python3 -IB scripts/dev/mcp-policy.py check-all codex` or the Claude equivalent. Confirm the trusted executable and local bridge path. Do not copy machine-specific paths to other hosts. Use a dedicated profile with no untrusted projects sharing that server name.
+3. After explicit authorization, merge only the reviewed settings in the client profile. For Codex use `config.toml` under the selected Codex home. Keep the full transport and exact per-tool approvals together. For Claude Code merge the exact allow entries in the selected Claude configuration directory's `settings.json` and use the trusted SoHub launcher to bind the server. Keep all other servers and restrictions intact. Avoid wildcards. Save the original settings privately for rollback.
+4. Run `python3 -IB scripts/dev/mcp-policy.py inspect-all codex` or the Claude equivalent from the same installation. This checks stored names, the local inventory and known restriction layers. It cannot verify Claude's live bridge identity, unobserved profiles or managed policies. A partial set is inconclusive. Never loosen a restriction just to obtain a match.
+5. Exit the old process before starting the same conversation again. Reattaching alone preserves previous settings. Verify the server and exact names in the running client, make an authorized read and check again after relaunch. Use the [disposable native exercise](../../docs/clients.md#managed-tool-access) for mutations, refusals and the other server. To roll back, remove only the added entries using the saved settings and verify after restart.
+
+Each inventory change needs a separate review. No command here installs a grant or authorizes a future tool.
+
 ## Managed client permissions
 
 The SoHub supervisor [launcher](adp.py) loads the [reviewed tool set](mcp-policy.py) when it starts a client. Joining a live terminal preserves its configuration. Run `python3 -IB tests/mcp-launch.py` after a client or launcher change with both local clients and tmux installed. It exercises disposable clients with a local model and simulated publication. Check a plan, question, explicit restrictions and another server. Never include a real pairing. See [session tools](../../docs/agent.md#session-tools) for existing sessions.

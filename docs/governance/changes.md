@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 30 December 2026 · Optional complete MCP profile
+
+The operator requested a way to authorize the SoHub session tools as a group. The [administrator procedure](../../scripts/dev/README.md#complete-session-tool-profile) supplements the default launch subset. Earlier guidance describing ordinary prompts still applies without the explicit profile. The [policy test](../../tests/mcp-policy.py) checks file safety and conflicts. The [native exercise](../../tests/mcp-launch.py) checks restart, a denied tool and an unrelated server.
+
 ## 30 December 2026 · User intervention and remote evidence
 
 The operator required both clients to spare users unnecessary steps and distinguish reported effects from verified ones. The [shared procedure](../guides/functional.md#when-to-involve-the-user) applies to new and retained steps through design, development, review and delivery. The [Android decision](../android.md#offering-a-download) supersedes offering a mobile download by default with every packaged delivery. Versioning and signing remain in force. The remote evidence requirement extends existing receipt checks to each affected action.

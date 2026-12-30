@@ -162,31 +162,84 @@ def launch_options(client, argv=None):
     return options
 
 
-def render(client):
+def render(client, complete=False):
+    """Produce an isolated example. Never merge settings or change a client here."""
     check_contract()
     if client == 'codex':
+        if complete:
+            # A stored transport lets the client preserve future per-tool decisions.
+            header = ('[mcp_servers.sohub_session]\ncommand = '+json.dumps(sys.executable)+
+                      '\nargs = '+json.dumps(BRIDGE_ARGS)+'\ntool_timeout_sec = 180\n'+
+                      'enabled_tools = '+json.dumps(TOOLS)+'\n')
+            return header + ''.join('\n[mcp_servers.sohub_session.tools.'+name+']\napproval_mode = "approve"\n'
+                                    for name in TOOLS)
         return ('[mcp_servers.sohub_session]\nenabled_tools = '+json.dumps(APPROVED)+
                 '\ndefault_tools_approval_mode = "approve"\n')
     if client == 'claude':
-        return json.dumps({'permissions':{'allow': ['mcp__sohub-session__'+name for name in APPROVED]}}, indent=2)+'\n'
+        allowed = CLAUDE if complete else ['mcp__sohub-session__'+name for name in APPROVED]
+        return json.dumps({'permissions':{'allow': allowed}}, indent=2)+'\n'
     raise ValueError('Unsupported client')
 
 
-def matches(client, content):
-    expected = render(client)
-    parse = tomllib.loads if client == 'codex' else json.loads
+def matches(client, content, complete=False):
+    expected = render(client, complete)
+    parse = tomllib.loads if client == 'codex' else lambda value: json.loads(value, object_pairs_hook=distinct)
     return parse(content) == parse(expected)
+
+
+def stored(client, layers):
+    """Conservative file evidence only. No inference about unobserved native profiles or processes."""
+    limited = restrictions(client, layers)
+    allowed = set()
+    for layer in layers:
+        if client == 'codex':
+            server = layer.get('mcp_servers', {}).get('sohub_session', {})
+            if server.get('command') != sys.executable or server.get('args') != BRIDGE_ARGS:
+                continue
+            if names(server.get('enabled_tools', [])) != set(TOOLS):
+                continue
+            rules = server.get('tools', {})
+            granted = {name for name in TOOLS if rules.get(name, {}).get('approval_mode') == 'approve'}
+        elif client == 'claude':
+            rules = names(layer.get('permissions', {}).get('allow', []))
+            if any(rule == 'mcp__sohub-session' or (rule.startswith('mcp__sohub-session__')
+                                                   and rule not in CLAUDE) for rule in rules):
+                raise ValueError('Unexpected server-wide rule')
+            granted = {name for name, key in zip(TOOLS, CLAUDE) if key in rules}
+        else:
+            raise ValueError('Unsupported client')
+        # Do not combine partial permissions across layers with different precedence.
+        if len(granted) > len(allowed):
+            allowed = granted
+    return allowed - limited
+
+
+def administrator(action, client):
+    probe()
+    layers = list(settings(client))
+    limited = restrictions(client, layers)
+    if limited:
+        sys.exit('Conflicting or restricted settings for '+', '.join(sorted(limited))+'. No settings changed.')
+    if action == 'render-all':
+        sys.stdout.write(render(client, True))
+    else:
+        missing = set(TOOLS) - stored(client, layers)
+        if missing:
+            sys.exit('Complete local policy not established for '+', '.join(sorted(missing))+'.')
+        print('Stored rules match all '+str(len(TOOLS))+' SoHub names. Verify the running client separately.')
 
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv) != 3 or sys.argv[1] not in ('render','check'):
-            sys.exit('Usage: mcp-policy.py render|check codex|claude. Check reads an isolated fragment from stdin.')
-        if sys.argv[1] == 'render':
+        if len(sys.argv) != 3 or sys.argv[1] not in ('render','check','render-all','check-all','inspect-all'):
+            sys.exit('Usage: mcp-policy.py render|check|render-all|check-all|inspect-all codex|claude.')
+        if sys.argv[1] in ('render-all','inspect-all'):
+            administrator(*sys.argv[1:])
+        elif sys.argv[1] == 'render':
             sys.stdout.write(render(sys.argv[2]))
-        elif not matches(sys.argv[2], sys.stdin.read(65537)):
+        elif not matches(sys.argv[2], sys.stdin.read(65537), sys.argv[1] == 'check-all'):
             sys.exit('Unexpected or incomplete fragment.')
         else:
             print('Exact SoHub fragment. Client application still requires verification.')
-    except (ValueError, SyntaxError, AttributeError, TypeError):
+    except (ValueError, SyntaxError, AttributeError, TypeError, RecursionError, OSError, sp.SubprocessError):
         sys.exit('Cannot verify SoHub policy or contract.')

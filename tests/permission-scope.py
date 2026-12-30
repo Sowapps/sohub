@@ -32,8 +32,9 @@ def exercise(client, root, launch, model, mux, start, tasks=None):
                     time.sleep(.15)
                 raise AssertionError((client,tasks,sequence,receipts(),model.prompts))
             def dialog(frame, name):
-                if tasks:
+                if tasks and not name.startswith('other:'):
                     return ('Allow the sohub_session MCP server to run tool "sohub_'+name+'"?') in frame
+                name = name.removeprefix('other:')
                 return ('Allow the other MCP server to run tool "sohub_'+name+'"?') in frame if client=='codex' else (
                     ('other — Sohub '+name.title()+' Tool:') in frame and 'Do you want to proceed?' in frame)
             prefix = 'own-' if tasks else 'other-'
@@ -73,6 +74,11 @@ def exercise(client, root, launch, model, mux, start, tasks=None):
             mux('kill-session','-t',pane,check=False)
             time.sleep(.4)
 
+    if tasks == 'all':
+        # Two fresh processes, same stored settings, no permission keystrokes.
+        for _ in range(2):
+            step(['tasks','task_update','other:tasks'],[])
+        return
     if tasks:
         # Exact same arguments and prompt. The second call still needs its own decision.
         step(['tasks','tasks'],[(0,'once')])

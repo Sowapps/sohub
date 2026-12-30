@@ -14,6 +14,10 @@ A [remote terminal](../../remote.md) still checks its local pane and native tran
 
 Check the [workstation client](../../../scripts/remote/workstation.py), [enrollment](../../../tests/workstation.py), [lost responses](../../../tests/workstation-exchange.py) and [capability display](../../../tests/access/connection-features.cjs). A client already running may still expose an older tool contract.
 
+## Managed permission profiles
+
+Administrators can prepare the [complete list of session tools](../../../scripts/dev/README.md#complete-session-tool-profile) separately for each client. The default launcher remains limited to the reviewed subset. The [native check](../../../tests/mcp-launch.py) uses a local model and an unrelated tool server.
+
 ## Private dialogues
 
 [Peer access](../../../src/Application/Peers.php) requires a current grant to the selected agent. Discovery, notice, opening a dialogue and an intentional correlated answer are separate. Private activity cannot become an automatic phone reply. A busy client can retrieve older items by page or message ID. A changed grant stops access even to a known identifier. See [agent guidance](../../agent.md), [dialogue tests](../../../tests/access/agents.php) and [notice handling](../../../tests/peer-notices.php).
