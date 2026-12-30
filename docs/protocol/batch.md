@@ -22,6 +22,16 @@ Only the original anchor carries the group acknowledgement, native milestones an
 
 A confirmed absence of input allows individual retry. A crash, incomplete journal or uncertain write cannot authorize another terminal submission. An exact native receipt may settle an uncertain outcome. A proven withdrawal must apply to the entire original handoff. Scoped replies, local keyboard activity and private peer notices keep their existing isolation.
 
+## Reopening a delivered input
+
+The host can request `GET /api/v1/deliveries.original.v1` with `contact_point_id`, `instance` and the outer `message_id`. The hub derives read access from both poll and dispatch permissions. It verifies the current host, session, outbound pairing and sender permissions. The exact attempt must have confirmed transmission. An unfinished handoff, withdrawn member, expired pairing or foreign instance fails the read. The original delivery deadline only limits submission.
+
+The response contains `result.contact_point_id`, `instance`, `recipient_id` (the paired mobile contact) and `messages` in original order. Each item carries `message_id`, `attempt_id`, `channel`, `content` and optional `reply_context`. Only the first ID opens a group. For an original image the host presents its member's attempt and message IDs in `X-SoHub-Attempt` and `X-SoHub-Original` on both ticket and download requests.
+
+Update the hub before the relay. The terminal reader fetches the original on every page, even after the active turn changes. It exposes up to five pages of 4,096 UTF-8 bytes of text. A split item repeats its ID, image references and optional quotation. Typed answers appear on the first fragment only. Local readers negotiate quotations with `references: true` and first-page answers with `structured: true`. Older readers retain their original fields. A fresh reader starts at page 1.
+
+Reading leaves delivery and reply ownership untouched. Activity can report `referenced_message` after the native client received the cue, and `retrieved_message` after the paired reader confirmed every page. Neither receipt alone starts work, submits an answer or authorizes an action. During a reporting outage the relay retains up to 128 distinct IDs per receipt kind in its private checkpoint. Older page cursors also expire after 128 distinct reads. Restart at page 1 to recover any lost cursor.
+
 ## One reply
 
 The body stays independent of media and decisions. A composite describes its existing projections in order using `parts`, currently `["interaction"]` or `["images","interaction"]`. The latter refers to the sender's original attachment in the same transmitted input. The ordered list is extensible through later negotiation. Only one form is active today. A true `caption` identifies an explicit Markdown report, otherwise the text carries a fallback for readers without cards. Neither a quoted image ID nor a second interaction grants access. The canonical plan label includes the displayed key and version.
@@ -33,5 +43,6 @@ An agent answers a group using the first message as `in_reply_to`. On an authori
 - `php tests/access.php --batch` checks dispatch, image ownership, reply references, delivery milestones, a composite plan and exactly one decision.
 
 - `php tests/terminal-batch.php` checks negotiation and fallback, mixed or duplicate members, limits, contention on the last delivery, lost evidence and withdrawal.
+- `python3 -IB tests/terminal.py codex-incoming claude-incoming` interrupts a read and reopens it after driver replacement during a later turn. It also checks quotation splits, photos, typed answers, receipts and refusal after revocation.
 - `python3 -IB tests/terminal.py codex claude` exercises both native clients against the local synthetic model. Five messages including the third one's image produce one ordered input and one correlated reply. Replaying a request or losing reply confirmation cannot produce a second input.
 - The browser bridge keeps a quoted reply between two otherwise compatible messages. It verifies all three messages in order and one correlated reply per actual dispatch, whether the relay discovers them in one poll or several.

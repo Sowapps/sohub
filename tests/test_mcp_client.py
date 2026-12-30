@@ -593,7 +593,7 @@ class TerminalAnswer(unittest.TestCase):
         contact, question, message = (str(uuid.uuid4()) for _ in range(3))
         values = [dict(id='colors',values=['blue','red']),dict(id='note',values=['🟢'*1900+'\n\t"yes"'])]
         row = dict(id=message, text='x'*4096, images=[])
-        head = dict(row, answers=values, in_reply_to=question)
+        head = dict(row, answers=values, in_reply_to=question, reply_context=dict(id=question, excerpt='Pick'))
         args = dict(contact=contact, message_id=message)
         expected = dict(id=message, in_reply_to=question, answers=values)
         requests, acks = [], []
@@ -601,7 +601,8 @@ class TerminalAnswer(unittest.TestCase):
         def relay():
             # Empty first read simulates an older publisher that does not know the selector.
             for page,item in [(1,head),(1,head),(2,row),(1,dict(head,id=question)),(1,dict(head,answers=values*2)),
-                              (1,dict(head,path='/private')),(1,None),(1,row)]:
+                              (1,dict(head,path='/private')),(1,dict(head,reply_context=dict(id=message))),
+                              (1,None),(1,None),(1,row)]:
                 with server.accept()[0] as channel:
                     channel.settimeout(4)
                     with channel.makefile('rb') as stream:
@@ -641,7 +642,7 @@ class TerminalAnswer(unittest.TestCase):
                 tail = invoke('sohub_message',dict(args,page=2))
                 self.assertFalse(tail['isError'])
                 self.assertNotIn('structuredContent',tail)
-                for _ in range(3):
+                for _ in range(4):
                     refused = invoke('sohub_message',args)
                     self.assertTrue(refused['isError'])
                     self.assertNotIn('structuredContent',refused)
@@ -651,9 +652,10 @@ class TerminalAnswer(unittest.TestCase):
                 self.assertNotIn('structuredContent',legacy)
                 self.assertEqual(json.loads(legacy['content'][0]['text'])['messages'],[row])
                 worker.join(timeout=5)
-        self.assertEqual([request.get('structured') for request in requests], [True,True,None,True,True,True,True,None])
+        self.assertEqual([request.get('structured') for request in requests], [True,True,None]+[True]*6+[None])
+        self.assertEqual([request.get('references') for request in requests], [True]*8+[None,None])
         first = (message+'/1\n').encode()
-        self.assertEqual(acks,[first,first,(message+'/2\n').encode(),b'',b'',b'',first])
+        self.assertEqual(acks,[first,first,(message+'/2\n').encode(),b'',b'',b'',b'',first])
 
 
 class TerminalPhoto(unittest.TestCase):

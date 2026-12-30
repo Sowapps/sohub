@@ -175,6 +175,7 @@ final readonly class Registry
                     : match ($operation) {
                     Operation::Devices, Operation::Contacts => new Outcome($this->directory->page($caller, $operation, $input, $web)),
                     Operation::Poll => new Outcome($this->link->poll($caller, $input)),
+                    Operation::Original => new Outcome($this->link->original($caller, $input)),
                     Operation::Dispatch => $this->link->dispatch($caller, $input),
                     Operation::Acknowledge => $this->link->acknowledge($caller, $input),
                     Operation::Send => $this->mailbox->send($caller, $input),

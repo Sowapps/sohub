@@ -175,6 +175,8 @@ final readonly class CurrentAccess implements Access
             && $this->db->run('SELECT 1 FROM launch_access WHERE context_id=? FOR SHARE',[$contextId])->fetchColumn();
         // Derived rights cannot be acquired through a stored grant.
         $permitted = static fn (Operation $op): bool => match (true) {
+            $op === Operation::Original => $host && in_array(Operation::Poll, $rights, true)
+                && in_array(Operation::Dispatch, $rights, true),
             in_array($op, [Operation::React, Operation::Reactions], true) => $reactions,
             $op->launch() => $launch && in_array($op,$rights,true),
             $op->action() && $op->sessionOnly() => $kind === 'session' && in_array(Operation::Send, $rights, true),

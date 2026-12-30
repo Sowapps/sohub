@@ -83,16 +83,46 @@ final class HostSession implements PublisherSession
         return !$this->ended && !$this->closing && time() < $this->until;
     }
 
-    /** Recheck the exact contact, instance and current device grants before a private read. */
-    public function verifyContact(): void
+    /** A fresh host read on each page. Never convert a read into an actionable submission. */
+    public function original(string $message): array
     {
-        $op = Operation::Observe;
+        $op = Operation::Original;
         $response = Json::object($this->host->exchange($op,
-            ['contact_point_id'=>$this->contact, 'instance'=>$this->instance]));
+            ['contact_point_id'=>$this->contact, 'instance'=>$this->instance, 'message_id'=>$message]));
         Contract::received($op, $response);
-        if ($response->result->id !== $this->contact || !$this->observe()) {
-            throw new UnexpectedValueException('Unconfirmed session.');
+        $result = $response->result;
+        if ($result->contact_point_id !== $this->contact || $result->instance !== $this->instance
+            || $result->recipient_id !== $this->recipient || $result->messages[0]->message_id !== $message
+            || !$this->observe()) {
+            throw new UnexpectedValueException('Unconfirmed delivery.');
         }
+        $rows = $images = $attempts = [];
+        $bytes = 0;
+        foreach ($result->messages as $part) {
+            $id = $part->message_id;
+            $body = $part->content;
+            Contract::text($body->text);
+            $parent = $part->reply_context ?? null;
+            $bytes += strlen($body->text);
+            if ($bytes > 16384 || isset($rows[$id]) || isset($attempts[$part->attempt_id])
+                || !in_array($part->channel,['web','phone'],true) || $part->channel !== $result->messages[0]->channel
+                || ($parent->id ?? null) === $id) throw new UnexpectedValueException('Invalid original group.');
+            $attempts[$part->attempt_id] = true;
+            $row = ['id'=>$id, 'text'=>$body->text, 'images'=>$body->images ?? []];
+            if ($parent) $row['reply_context'] = $parent;
+            if (isset($body->answers)) {
+                if (count($result->messages) !== 1 || !$parent || $row['images']) {
+                    throw new UnexpectedValueException('Invalid original answer.');
+                }
+                $row += ['in_reply_to'=>$parent->id,'answers'=>$body->answers];
+            }
+            foreach ($row['images'] as $image) {
+                if (count($images) >= 4 || isset($images[$image])) throw new UnexpectedValueException('Invalid original image.');
+                $images[$image] = [$part->attempt_id, $id];
+            }
+            $rows[$id] = $row;
+        }
+        return ['pages'=>IncomingPages::split($rows),'images'=>$images];
     }
 
     // After recovery is armed an inconclusive probe must not retire the

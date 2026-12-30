@@ -167,7 +167,8 @@ final class LocalPublisher
                 return;
             }
             $structured = ($data->structured ?? false) === true && ($data->page ?? null) === 1;
-            if (isset($data->message_id, $data->process) && count((array) $data) === ($structured ? 5 : 4) && $this->incoming) {
+            $references = ($data->references ?? false) === true && isset($data->page);
+            if (isset($data->message_id, $data->process) && count((array) $data) === 4 + $structured + $references && $this->incoming) {
                 $id = $data->message_id;
                 if (!is_string($id) || !Uuid::isValid($id) || (string)Uuid::fromString($id) !== $id
                     || !is_array($data->process) || !$this->reader || !LocalPeer::paired($client, $this->reader)) return;
@@ -181,9 +182,10 @@ final class LocalPublisher
                 $page = $data->page ?? null;
                 if (!is_int($page)) return;
                 $this->incoming->readMessage($data->contact, $id, $data->process, $page,
-                    function (array $messages, int $pages) use ($client, $id, $page, $structured): bool {
+                    function (array $messages, int $pages) use ($client, $id, $page, $structured, $references): bool {
                         // Older local readers require exactly id, text and images on each row.
                         if (!$structured) unset($messages[0]['answers'], $messages[0]['in_reply_to']);
+                        if (!$references) foreach (array_keys($messages) as $index) unset($messages[$index]['reply_context']);
                         $body = json_encode(compact('id', 'page', 'pages', 'messages'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n";
                         if (!$this->session->observe() || @fwrite($client, $body) !== strlen($body)) return false;
                         // The caller must parse the complete response and recheck its process before acknowledging.

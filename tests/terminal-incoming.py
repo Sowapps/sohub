@@ -48,7 +48,11 @@ def exercise(client, root, server, adapter, check):
     def read(**changes):
         return bridge('sohub_message', dict(args, **changes))
 
-    for kind in ('single', 'group', 'answer'):
+    def receipts():
+        command('receipts')
+        return json.loads(adapter.stdout.readline()) or {}
+
+    for kind in ('interrupted', 'single', 'group', 'answer'):
         server.release.clear()
         server.accepted.clear()
         command(kind)
@@ -60,7 +64,7 @@ def exercise(client, root, server, adapter, check):
             assert read(path='/tmp')['isError'] and read(message_id='invalid')['isError']
             assert read(page=True)['isError'] and read(page=0)['isError']
             assert read(contact=str(uuid.uuid4()))['isError']
-            if kind == 'single':
+            if kind == 'interrupted':
                 assert read()['isError']
             mask = os.umask(0o077)
             try:
@@ -72,7 +76,19 @@ def exercise(client, root, server, adapter, check):
             # A complete inline answer does not need a tool read to prove receipt.
             status = 'started' if kind == 'answer' else 'absent'
             check('incoming-status', status)
+            if kind != 'answer':
+                assert receipts() == dict(referenced_message=message_id)
+                assert not receipts()
             command('listen')
+            if kind == 'single':
+                # The replacement has no pending entry or page cursor for the earlier turn.
+                assert read(message_id=interrupted, page=2)['isError']
+                for page in range(1, 5):
+                    restored = read(message_id=interrupted, page=page)
+                    assert not restored['isError'] and json.loads(restored['content'][0]['text'])['id'] == interrupted
+                assert receipts() == dict(retrieved_message=interrupted)
+                check('incoming-status', 'absent')
+                command('listen')
             assert read(message_id=str(uuid.uuid4()))['isError']
             # A different process before the reply must never see the returned text or acknowledge it.
             responses = iter([binding, binding, None])
@@ -87,6 +103,14 @@ def exercise(client, root, server, adapter, check):
             answer = json.loads(result['content'][0]['text'])
             rows = answer['messages']
             assert answer['id'] == rows[0]['id'] == message_id and '/tmp/' not in str(answer)
+            if kind == 'interrupted':
+                interrupted = message_id
+                assert not receipts()
+                server.release.set()
+                time.sleep(1.2)
+                check('answer', 'sent')
+                check('ready', 'yes')
+                continue
             if kind == 'answer':
                 question, = references
                 assert result['structuredContent'] == dict(id=message_id, in_reply_to=question,
@@ -104,9 +128,11 @@ def exercise(client, root, server, adapter, check):
                 assert answer['pages'] == 3 and [row['text'] for row in rows] == ['/private\n'+'é\t'*1362+'!']
                 second, = json.loads(read(page=2)['content'][0]['text'])['messages']
                 assert second['text'] == 'b'*4095 and second['id'] != message_id
+                assert second['reply_context']['excerpt'] == 'Earlier question'
                 assert read(message_id=second['id'])['isError']
                 tail = json.loads(read(page=3)['content'][0]['text'])['messages']
                 assert tail[0]['id'] == second['id']
+                assert tail[0]['reply_context'] == second['reply_context']
                 assert [row['text'] for row in tail] == ['🔔', 'Part 3', 'Part 4', 'Part 5']
                 assert [len(row['images']) for row in tail] == [0, 1, 0, 0]
                 photo = dict(contact=contact, reply=message_id, image_id=tail[1]['images'][0])
@@ -123,16 +149,17 @@ def exercise(client, root, server, adapter, check):
                 command('listen')
             assert read() == result
             check('incoming-status', 'started')
+            assert receipts() == dict(started_message=message_id, retrieved_message=message_id)
             server.release.set()
             time.sleep(1.2)
             check('answer', 'sent')
             check('ready', 'yes')
             command('listen')
-            assert read()['isError']
+            assert read() == result
             if kind == 'group':
-                assert bridge('sohub_photo', photo)['isError']
+                assert bridge('sohub_photo', photo)['content'] == [block]
             check('incoming-status', 'absent')
-    print(client, 'complete active text, ordered captions, revoked access, pin loss, checkpoint and cleanup passed')
+    print(client, 'interrupted and late reads, ordered quotes, photos, revoked access, pin loss and checkpoint passed')
 
     # One complete call from the real foreground process through the native stdio server and private socket.
     server.release.clear()

@@ -253,8 +253,8 @@ def saved_captures(endpoint, verified, contact, process, request, image):
     raise ValueError()
 
 
-def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True):
-    """Read only the active envelope. Keep the socket until the complete response has passed the second pin check."""
+def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True, references=True):
+    """Keep the socket until the original has passed the second pin check."""
     ledger, contact, client, pin = binding
     pid = int(pin[5])
     process = [pid, LINKS['proc'](pid)[21]]
@@ -271,6 +271,8 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
     if saved:
         return saved_captures(endpoint, verified, contact, process, message_id, image_id)
     selector = dict(page=page) if image_id is None else dict(image_id=image_id)
+    if image_id is None and references:
+        selector['references'] = True
     if page == 1 and structured:
         selector['structured'] = True
     wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, **selector)).encode()+b'\n'
@@ -280,9 +282,9 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
         channel.sendall(wire)
         with channel.makefile('rb') as reply:
             line = reply.readline(131073)
-        if not line and 'structured' in selector and verified():
-            # A pre-upgrade publisher closes on an unknown selector. Retry only an empty first-page read.
-            return incoming(binding, check, receipt, message_id, page, structured=False)
+        if not line and ('references' in selector or 'structured' in selector) and verified():
+            # A pre-upgrade publisher closes on an unknown selector. Never retry a partial result.
+            return incoming(binding, check, receipt, message_id, page, structured=references, references=False)
         if not line.endswith(b'\n') or len(line) > 131072:
             raise ValueError()
         if image_id is not None:
@@ -303,6 +305,15 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
         seen = set()
         for item in items:
             fields = {'id', 'text', 'images'}
+            if isinstance(item, dict) and 'reply_context' in item:
+                context = item['reply_context']
+                if ('references' not in selector or not isinstance(context, dict) or set(context) - {'id', 'excerpt'}
+                        or EXCHANGE['identifier'](context.get('id')) == item.get('id')
+                        or item.get('in_reply_to', context['id']) != context['id']):
+                    raise ValueError()
+                if 'excerpt' in context:
+                    EXCHANGE['line'](context['excerpt'], 73)
+                fields.add('reply_context')
             if isinstance(item, dict) and 'answers' in item:
                 if 'structured' not in selector or len(items) != 1 or item.get('images') != []:
                     raise ValueError()

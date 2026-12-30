@@ -38,6 +38,7 @@ enum Operation: string
     case Register = 'sessions.register.v1';
     case End = 'sessions.end.v1';
     case Poll = 'deliveries.poll.v1';
+    case Original = 'deliveries.original.v1';
     case Dispatch = 'deliveries.dispatch.v1';
     case Acknowledge = 'deliveries.ack.v1';
 
@@ -80,7 +81,8 @@ enum Operation: string
 
     public function hostOnly(): bool
     {
-        return in_array($this, [self::Activity, self::Observe, self::Publish, self::Register, self::End, self::Poll, self::Dispatch, self::Acknowledge], true);
+        return in_array($this, [self::Activity, self::Observe, self::Publish, self::Register, self::End,
+            self::Poll, self::Original, self::Dispatch, self::Acknowledge], true);
     }
 
     // Reachable only with the credential of a registered session, never granted or delegated.

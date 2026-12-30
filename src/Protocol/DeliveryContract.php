@@ -10,9 +10,13 @@ final class DeliveryContract
     private const array UUID = ['type' => 'string', 'format' => 'uuid'];
     private const array TIME = ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'];
     private const array REVISION = ['type' => 'integer', 'minimum' => 1];
+    private const array ROUTING = ['instance'=>self::UUID, 'contact_point_id'=>self::UUID];
 
     public static function input(Operation $op): array
     {
+        if ($op === Operation::Original) {
+            return self::object(self::ROUTING + ['message_id'=>self::UUID]);
+        }
         if ($op === Operation::Poll) {
             return self::object([
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
@@ -37,7 +41,7 @@ final class DeliveryContract
     public static function output(Operation $op): array
     {
         $delivery = ['id' => self::UUID, 'revision' => self::REVISION];
-        $routing = ['instance' => self::UUID, 'contact_point_id' => self::UUID];
+        $routing = self::ROUTING;
         if ($op === Operation::Poll) {
             $summary = $delivery + $routing + ['expires_at' => self::TIME];
             $item = self::object($summary + ['native_queue'=>['const'=>true], 'guide_at' => self::TIME,
@@ -49,14 +53,24 @@ final class DeliveryContract
         }
         $reference = $delivery + ['attempt_id' => self::UUID];
         $result = $reference + ['state' => ['type' => 'string']];
-        if ($op === Operation::Dispatch) {
-            $fields = $routing + [
-                'message_id' => self::UUID, 'channel' => ['type' => 'string'],
-                'operation' => ['const' => 'messages.send'], 'version' => ['const' => 1],
-                'submit_before' => self::TIME,
-                'content' => Operation::Send->input()['properties']['input']['properties']['content'],
+        if ($op === Operation::Dispatch || $op === Operation::Original) {
+            $message = [
+                'message_id'=>self::UUID, 'channel'=>['type'=>'string'],
+                'content'=>Operation::Send->input()['properties']['input']['properties']['content'],
             ];
             $reply = self::object(['id'=>self::UUID, 'excerpt'=>['type'=>'string','maxLength'=>73]], ['id']);
+            if ($op === Operation::Original) {
+                $member = $message + ['attempt_id'=>self::UUID];
+                return self::object(['result'=>self::object($routing + [
+                    'recipient_id'=>self::UUID,
+                    'messages'=>['type'=>'array','minItems'=>1,'maxItems'=>5,
+                        'items'=>self::object($member + ['reply_context'=>$reply],array_keys($member))],
+                ])]);
+            }
+            $fields = $routing + $message + [
+                'operation' => ['const' => 'messages.send'], 'version' => ['const' => 1],
+                'submit_before' => self::TIME,
+            ];
             $member = $reference + $fields;
             $following = ['type'=>'array', 'minItems'=>1, 'maxItems'=>4,
                 'items'=>self::object($member + ['reply_context'=>$reply], array_keys($member))];
