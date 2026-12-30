@@ -1,5 +1,5 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
-# Read-only plans
+# Read-only plans and start choices
 
 Use `sohub_plan` with `plan.preview` to share a plan for discussion without
 asking the recipient to approve it. The value explains why GO is unavailable.
@@ -67,6 +67,8 @@ GO remains recorded against its original message.
 
 ## Checks
 
+The [decision tests](../../tests/access/plan.php) cover the immediate and later alternatives and their refusal cases. The [mobile review](../../tests/access/review-plan.cjs) verifies each choice through interruption and recovery.
+
 Run `php tests/access.php --forms` in the isolated PostgreSQL test environment
 for delivery, read-only projections, replacement races and a subsequent
 single valid GO. Run `python3 -IB tests/test_mcp_client.py OneShot`,
@@ -88,3 +90,18 @@ intended local session can receive the wake-up, deduplicate it and cancel it.
 A client feature flag or a cloud automation without the local conversation
 does not prove this. With no verified route the operator can still request a
 separate live proposal at the desired time.
+
+## Optional night decision
+
+An authorized author may add `"night_start": "23:00"` on an active proposal. This is the only supported value. It is incompatible with `preview` and `schedule_unavailable`. The [terminal and channel adapters](../../scripts/remote/exchange.py) then set `options` on the single `decision` field to exactly `["GO","GON"]`, in that order. The server validates both the offer and the answer against the original card. Option text alone on a legacy plan never enables GON.
+
+| Answer | Meaning for the original proposal |
+| --- | --- |
+| `GO` | Approve an immediate start under the existing project rules |
+| `GON` | Approve a start at 23:00 on the evening of the decision, subject to the holder verifying the date, exact scope and wake route |
+
+Use the ordinary answer envelope. A night choice for version 2 of SEARCH has `in_reply_to` equal to that proposal's message ID, `answers` equal to `[{"id":"decision","values":["GON"]}]` and canonical text `Plan SEARCH · version 2: "GON"`. The same expiry, one-answer and replacement checks cover both values. Neither a second decision nor a mixed answer is valid. Check an uncertain send using its original request ID.
+
+GON closes the question. It creates no immediate operation, reservation, timer or task in the hub. The holder checks the [night workflow](../../AGENTS.md#night-plan-shortcuts) independently. An ambiguous date, a missed time or an unavailable route never changes GON into GO. No automatic rollover to the following day.
+
+Deploy server and web support before the publishing adapters. Older servers reject the new field. An older reader may offer only immediate GO. Check the actual tool schema and route before publication. If the requested choice cannot be represented, leave the proposal unsent and explain the limitation. Never remove the field silently.

@@ -164,5 +164,5 @@ const messageTree = (() => {
         }
         if (!current) enlarged?.sheet.close();
     }
-    return {view,reconcile};
+    return {view,reconcile,drawing,hasIcon:name=>icons.has(name)};
 })();

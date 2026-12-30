@@ -278,4 +278,79 @@ module.exports = async function reviewPlan(context,base) {
         assert.deepEqual(errors,[]);
         console.log('Five recent messages, off-page plan, expired questions and lost GO receipt passed');
     } finally { release?.(); await page.close(); }
+    await startChoice(context,base);
 };
+
+// Two mutually exclusive decisions. Neither can be replayed after an uncertain send.
+async function startChoice(context,base) {
+    const page=await context.newPage(), writes=[], checks=[], errors=[];
+    page.setDefaultTimeout(7500);
+    page.on('pageerror',error=>errors.push(error.message));
+    const point={id:crypto.randomUUID(),name:'Plan studio',capabilities:['text.receive.v1']};
+    function offer(version,extra={},options=['GO','GON']) {
+        const key='Start'+version, plan={key,version,title:key,progress:'50 %',duration:'15 min',
+            lots:[{name:'Review',result:'Findings',duration:'15 min'}],...extra};
+        return {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:new Date().toISOString(),
+            question_until:new Date(Date.now()+3600000).toISOString(),deliveries:[{state:'received'}],
+            content:{text:key,form:[{id:'decision',label:'Plan '+key+' · version '+version,
+                kind:'single',required:true,options,plan}]}};
+    }
+    const night=offer(1,{night_start:'23:00'}),now=offer(2,{night_start:'23:00'}),legacy=offer(3);
+    const rows=[night,now,legacy,offer(4,{night_start:'23:00',preview:'Read'}),offer(5,{night_start:'23:00'},['GO'])];
+    let release;
+    await page.route(base+'/app/v1/**',async route=>{
+        const request=route.request(), url=new URL(request.url());
+        let result={items:[]};
+        if (url.pathname.endsWith('contacts.list.v1')) result.items=[point];
+        if (url.pathname.endsWith('messages.list.v1')) result.items=rows;
+        if (url.pathname.endsWith('messages.send.v1')) {
+            writes.push(request.postDataJSON());
+            await new Promise(resolve=>{release=resolve;});
+            return route.abort();
+        }
+        if (url.pathname.endsWith('messages.get.v1')) {
+            const intent=writes.at(-1);
+            checks.push(url.searchParams.get('original_request_id'));
+            result={...intent.input,id:crypto.randomUUID(),contact_point_id:point.id,
+                deliveries:[{state:'recorded'}],created_at:new Date().toISOString()};
+        }
+        return route.fulfill({json:{result}});
+    });
+    try {
+        await page.setViewportSize({width:320,height:680});
+        await page.goto(base+'/app/');
+        await page.locator('#rows button').first().click();
+        await page.waitForFunction(()=>active.initialized);
+        const cards=page.locator('#history .planCard');
+        const card=n=>cards.filter({hasText:'Start'+n});
+        await card(1).waitFor();
+        assert.equal(await cards.count(),3);
+        assert.deepEqual(await card(3).locator('.questionSend').allTextContents(),['GO']);
+        for (const [row,value,n] of [[night,'GON',1],[now,'GO',2]]) {
+            const current=card(n);
+            assert.deepEqual(await current.locator('.questionSend').allTextContents(),[copy.planNow,copy.planNight]);
+            assert(await current.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+            const selected=current.getByRole('button',{name:n===1?copy.planNight:copy.planNow,exact:true});
+            const sent=page.waitForRequest(request=>request.url().includes('messages.send.v1'));
+            await selected.tap();
+            await sent;
+            assert.equal(await current.locator('.questionSend:disabled').count(),2);
+            await current.locator('.questionSend').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
+            assert.equal(writes.length,n);
+            assert.equal(writes.at(-1).input.in_reply_to,row.id);
+            assert.deepEqual(writes.at(-1).input.content.answers,[{id:'decision',values:[value]}]);
+            assert.equal(writes.at(-1).input.content.text,'Plan Start'+n+' · version '+n+': '+JSON.stringify(value));
+            if (n===1) await current.getByText(copy.planNightPending,{exact:true}).waitFor();
+            release();
+            await current.locator('.questionCheck:visible').waitFor();
+            assert.equal(await current.locator('.questionSend:visible').count(),0);
+            await current.locator('.questionCheck').click();
+            await current.getByText(n===1?copy.planNightSent:copy.planApproved,{exact:true}).waitFor();
+            assert.equal(await current.locator('.questionSend:disabled').count(),2);
+            assert.equal(writes.length,n);
+            assert.deepEqual(checks,writes.map(write=>write.request_id));
+            if (n===1) assert.equal(await page.evaluate(()=>!!active.ongoing),false);
+        }
+        assert.deepEqual(errors,[]);
+    } finally { release?.(); await page.close(); }
+}

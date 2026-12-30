@@ -7,12 +7,15 @@ use Sowapps\SoHub\Protocol\Operation;
 // Simulate the supervisor's Plan de nuit action with a disposable session.
 // Each new reader recovers from the server with only the recorded task ID.
 (function () use ($f,$intent,$call,$tool,$session,$point,$dispatchTask,$publishPreview,$deliverPreviews,$text) {
-    $night = ['key'=>'night-plan','version'=>1,'title'=>'Night plan','description'=>'Read only','cancellable'=>true];
+    $night = ['key'=>'night-plan','version'=>1,'title'=>'Night plan','description'=>'Read only','cancellable'=>true,
+        'icon'=>'moon','display'=>'icon_text'];
     $action = $call(Operation::Declare,$night,202,bearer:$session);
     $lookup = $point+['action_id'=>$action['id']];
     $start = fn ($revision) => $call(Operation::Execute,$lookup+['version'=>1],202,revision:$revision);
     $read = fn ($id) => $tool($session,Operation::Tasks,['task_id'=>$id])['structuredContent']['result']['items'][0];
     $select = fn () => $call(Operation::Actions,$lookup);
+    $f->check($call(Operation::Actions,$point)['actions'][0]['icon']==='moon' && $select()['actions'][0]['display']==='icon_text',
+        'Direct action presentation survives discovery and selection');
     $claim = fn ($id) => ['task_id'=>$id,'state'=>'running'];
     $lost = $start(1);
     $dispatchTask($lost);
@@ -55,6 +58,21 @@ use Sowapps\SoHub\Protocol\Operation;
     $shown = $select()['preview'];
     $f->check($shown['message_id']===$preview['id'] && $shown['task_id']===$id && $select()['preview']===$shown
         && $read($id)['revision']===3 && !isset($read($id)['claimed']), 'Repeated preview reads cannot approve or claim');
-    $call(Operation::Declare,['key'=>'night-plan','version'=>2,'withdraw'=>true],202,bearer:$session);
+    $next = $start(3);
+    $pending = $select();
+    $f->check($pending['items']===[$next] && $pending['preview_task']['id']===$id && $pending['preview']===$shown,
+        'Pending update leaves the earlier dated preview separate');
+    $dispatchTask($next);
+    $call(Operation::UpdateTask,['task_id'=>$next['id'],'state'=>'failed','result'=>'Permission unavailable'],
+        202,bearer:$session,revision:1);
+    $failed = $select();
+    $f->check($failed['items'][0]['state']==='failed' && $failed['preview']===$shown
+        && !isset($call(Operation::Actions,$point+['task_id'=>$next['id']])['preview']),
+        'A failed task cannot inherit a preview');
+    $call(Operation::Actions,$lookup,404,'limited');
+    $call(Operation::Declare,['version'=>2,'display'=>'icon']+$night,202,bearer:$session);
+    $f->check(!isset($select()['preview']) && $select()['actions'][0]['display']==='icon','New version starts without a preview');
+    $call(Operation::Declare,['key'=>'night-plan','version'=>3,'withdraw'=>true],202,bearer:$session);
+    $call(Operation::Actions,$lookup,404);
     echo "Night preview task refusal, claim loss, independent selection and read-only recovery passed.\n";
 })();

@@ -1,5 +1,13 @@
 # Interface guide
 
+## [One decision with two start times](night-r5.html#choice)
+
+Name the time on each alternative when a decision can take effect now or later. Give each a full touch target. Keep the primary action's existing meaning. Lock all alternatives together as soon as one is sent. Identify the selected option while sending and in its receipt. Never show a scheduling confirmation based on transmission alone. A read-only preview cannot offer a start time.
+
+## [Direct session actions](actions-r5.html#menu)
+
+Open a named offer directly from the menu that contains it. Give an icon-only button the same accessible name and tooltip as its labelled counterpart. Keep familiar controls in place during discovery. Never open a sheet with only Close. A background change must not turn a pending tap into a different action. Recheck the exact selection before revealing details. Keep the latest attempt and any earlier verified result separately dated.
+
 ## [Choosing a version](guides-r5.html#guides)
 
 Name the destination and show the retained version beside the offer. Keep the decision with the recipient. Hide actions already satisfied or denied and let someone decline an update without losing the previous version. Replace uncertain actions with a check of the stored choice.

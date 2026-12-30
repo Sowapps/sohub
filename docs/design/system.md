@@ -1,5 +1,13 @@
 # Visual system · proposal
 
+## [Start choice](night-r5.html#choice)
+
+Use the existing full-width GO button followed by a full-width outlined night button. Keep at least 44 px of height per button. Give the primary button an explicit immediate label only when the second button is available. Use a single live status and one receipt lookup for both choices. Keep closed cards legible with disabled controls.
+
+## [Direct offers](actions-r5.html#menu)
+
+Use the existing media sheet and 48 px rows. Group adjacent icon-only offers into wrapping 48 px square buttons, with the same accent drawing as the labelled rows. Wrap long titles inside the available width. Keep task history on a separate row. Omit empty groups and place verification feedback in the action sheet's live status. Use muted timestamps for the last request and preview.
+
 ## [Device guides](guides-r5.html#guides)
 
 Reuse the device row action and settings dialog. Keep the device name, scope and one live result above a stack of disclosure rows. Each summary pairs the module with a wrapping version line. Show plain text on the floor surface. Keep the adoption button filled and refusal, withdrawal and verification outlined. Allow each 44 px control to wrap onto its own line.

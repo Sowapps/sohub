@@ -28,6 +28,12 @@ final class ActionContract
         return ['title'=>self::TITLE,'description'=>self::DETAIL,'cancellable'=>['type'=>'boolean']];
     }
 
+    private static function presentation(): array
+    {
+        return ['icon'=>['type'=>'string','enum'=>MessageTree::ICONS],
+            'display'=>['type'=>'string','enum'=>['icon','icon_text']]];
+    }
+
     public static function notice(): array
     {
         return self::object(['id'=>self::UUID,'title'=>self::TITLE,'version'=>self::REVISION,'expires_at'=>self::TIME,
@@ -46,7 +52,7 @@ final class ActionContract
         }
         $input = match ($op) {
             Operation::Declare => self::object(['key'=>self::KEY,'version'=>self::REVISION,'withdraw'=>['const'=>true],
-                'form'=>Form::schema()] + self::description(), ['key','version']),
+                'form'=>Form::schema()] + self::description() + self::presentation(), ['key','version']),
             Operation::Execute => self::object($target + ['action_id'=>self::UUID,'version'=>self::REVISION] + $answers,
                 ['contact_point_id','action_id','version']),
             Operation::Respond => self::object($target + $task + ['cancel'=>['const'=>true]] + $answers,
@@ -79,10 +85,10 @@ final class ActionContract
             ];
             $result = self::object([
                 'actions'=>['type'=>'array','maxItems'=>32,
-                    'items'=>self::object($descriptor + ['form'=>Form::schema()],array_keys($descriptor))],
+                    'items'=>self::object($descriptor + self::presentation() + ['form'=>Form::schema()],array_keys($descriptor))],
                 'items'=>['type'=>'array','maxItems'=>25,'items'=>self::object($task,array_keys($summary))],
                 'next_cursor'=>self::UUID,
-            ] + ($op === Operation::Actions ? ['preview'=>self::object([
+            ] + ($op === Operation::Actions ? ['preview_task'=>self::object($summary),'preview'=>self::object([
                 'task_id'=>self::UUID,'message_id'=>self::UUID,'created_at'=>self::TIME,'form'=>Form::schema(),
             ])] : []), ['actions','items']);
         }
@@ -101,7 +107,8 @@ final class ActionContract
             if (!preg_match('/^[a-z][a-z0-9_-]*$/D',$input->key)) throw Fault::invalid();
             if (isset($input->withdraw)) {
                 if (count((array)$input) !== 3) throw Fault::invalid();
-            } elseif (!isset($input->title,$input->description,$input->cancellable)) {
+            } elseif (!isset($input->title,$input->description,$input->cancellable)
+                || (($input->display ?? null) === 'icon' && !isset($input->icon))) {
                 throw Fault::invalid();
             }
         }

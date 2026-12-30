@@ -68,6 +68,7 @@ PLAN = {
         'key': text('Stable plan key.'), 'version': {'type': 'integer'}, 'title': text('Plan title.'),
         'objective': {'type': 'string'}, 'duration': text('Total estimate.'), 'progress': text('Progress.'),
         'preview': EXCHANGE['PLAN_PREVIEW'],
+        'night_start': EXCHANGE['PLAN_NIGHT_START'],
         'schedule_unavailable': EXCHANGE['PLAN_UNAVAILABLE'],
         'lots': {'type': 'array', 'minItems': 1, 'items': {
             'type': 'object', 'properties': {**{key: {'type': 'string'} for key in ('name', 'result', 'duration')},
@@ -335,6 +336,7 @@ def activity_status():
         'sohub_post.operation: ' + (', '.join(operation) or 'absent'),
         'sohub_plan.plan.lots[].style: ' + (', '.join(styles) or 'absent'),
         'sohub_plan.plan.preview: ' + plan.get('preview', {}).get('description', 'absent'),
+        'sohub_plan.plan.night_start: ' + plan.get('night_start', {}).get('description', 'absent'),
     ]
     if {'state', 'label', 'percent'} <= operation.keys():
         details.append(EXCHANGE['OPERATION_GUIDE'])

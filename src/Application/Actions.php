@@ -74,20 +74,33 @@ final readonly class Actions
                 // A waiting or withdrawn phone input cannot be recovered through a second channel.
                 $detail = false;
             }
-            if (!$agent && $task['data']['state'] === 'completed' && $task['current']
-                && ($detail || isset($query->action_id))
-                && in_array(Operation::Message,$caller->operations,true)
-                && ($message = $this->store->previewMessage($pair,$task['id']))) {
-                // A reference alone grants nothing. Reuse normal message visibility.
-                $view = $this->mailbox->get($caller,(object)['message_id'=>$message]);
-                if (isset($view['content']->form[0]->plan->preview)) {
-                    $out['preview'] = ['task_id'=>$task['id'],'message_id'=>$message,
-                        'created_at'=>$view['created_at'],'form'=>$view['content']->form];
-                }
+            if (!$agent && ($detail || isset($selected)) && $task['current']
+                && in_array(Operation::Message,$caller->operations,true)) {
+                $out += $this->preview($caller,$pair,$task,$selected ?? null);
             }
             $out['items'][] = self::summary($task) + ($detail ? $task['data'] : [])
                 + ($agent && $detail ? ['message_id'=>$task['message_id']] : []);
         }
+        return $out;
+    }
+
+    private function preview(Context $caller, array $pair, array $latest, ?array $action): array
+    {
+        $task = $latest;
+        if ($latest['data']['state'] !== 'completed') {
+            // Only an action read may recover an earlier completion. Never
+            // attribute an old result to a pending request or a failed attempt.
+            if (!$action) return [];
+            $task = $this->store->tasks($pair,cursor:$latest['id'],action:$action,completed:true)[0] ?? null;
+            if (!$task || !$task['current']) return [];
+        }
+        $message = $this->store->previewMessage($pair,$task['id']);
+        if (!$message) return [];
+        $view = $this->mailbox->get($caller,(object)['message_id'=>$message]);
+        if (!isset($view['content']->form[0]->plan->preview)) return [];
+        $out = ['preview'=>['task_id'=>$task['id'],'message_id'=>$message,
+            'created_at'=>$view['created_at'],'form'=>$view['content']->form]];
+        if ($task['id'] !== $latest['id']) $out['preview_task'] = self::summary($task);
         return $out;
     }
 

@@ -23,6 +23,8 @@
 .questionCard :is(.questionSend, .questionCheck) { width: 100%; min-height: 44px; margin: 0; border-radius: 10px }
 .questionCard .questionSend { background: var(--accent); color: var(--card); white-space: normal; overflow-wrap: anywhere }
 .questionCard .questionSend:not(:disabled):hover { background: var(--strong) }
+.questionCard .nightDecision { color:var(--accent); background:transparent; border:1px solid currentColor }
+.questionCard .nightDecision:not(:disabled):hover { color:var(--card) }
 .questionCard .questionCheck { background: var(--card); border: 1px solid var(--accent); color: var(--accent) }
 .questionCard .questionCheck:not(:disabled):hover { background: var(--soft) }
 .questionCard [aria-disabled=true] { opacity: .6; cursor: default }

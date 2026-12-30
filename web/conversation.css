@@ -196,6 +196,10 @@
 #mediaDialog .modeSwitch[aria-checked=true] svg { fill:currentColor }
 #mediaDialog p { font-size: .875rem; padding: 10px 14px; color: var(--muted) }
 #mediaDialog button:last-child { justify-content: center; color: var(--accent) }
+#mediaDialog .agentShortcut { text-align:start; overflow-wrap:anywhere }
+#mediaDialog .agentShortcut svg { width:24px; height:24px; flex:none }
+#mediaDialog .agentIcons { display:flex; flex-wrap:wrap }
+#mediaDialog .agentIcons .agentShortcut { width:48px; height:48px; padding:0; justify-content:center }
 #mediaDialog:has(img) { width: fit-content }
 #mediaDialog img { display: block; max-width: 100%; max-height: 72dvh; object-fit: contain }
 @media (max-width: 600px) {

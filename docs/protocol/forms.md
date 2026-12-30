@@ -21,9 +21,9 @@ The button submits the single option and any other validated answers, linked by 
 
 ## Work plan and GO
 
-A plan is a question with exactly one field. Its `id` is `decision`, its `kind` is `single`, it is required and its only new option is `GO`. The field also carries `plan`: `key`, `version`, `title`, optional `objective`, `duration`, `progress` and 1 to 12 `lots` (`name`, `result`, `duration`). Every value is a single line of text. A client without the card shows the message text, which repeats the plan.
+A plan is a question with exactly one required `single` field named `decision`. The field carries `plan` with `key`, `version`, `title`, optional `objective`, `duration`, `progress` and 1 to 12 `lots` (`name`, `result`, `duration`). A client without the card shows the message text, which repeats the plan.
 
-New clients generate `["GO"]`. A historical plan may still list additional answers after GO. Keep historical replies readable, render only GO and reject any new non-GO plan answer. Ordinary choice questions still require at least two options. Upgrade the receiver and web view before the publisher. Older validators require two choices and can reject a single-option plan.
+By default clients generate `["GO"]`. GO is immediate. A historical plan may list additional answers after GO. Keep historical replies readable, render only GO and reject any new non-GO answer without an [explicit night offer](plans.md#optional-night-decision). Ordinary choice questions still require at least two options. Upgrade the receiver and web view before the publisher. Older validators require two choices and can reject a single-option plan.
 
 GO is the ordinary answer to that question, so it is accepted once, from the approving device, before `question_until`. The server also refuses it with `409 plan_set_aside` when the session has sent another plan with the same `key`. Ordinary messages sent meanwhile leave the approval open. The answer proves the person's choice for that version. It grants no permission, and the agent still checks its own scope. See `tests/access/plan.php`.
 

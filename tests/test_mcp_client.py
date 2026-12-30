@@ -137,6 +137,7 @@ class Dispatch(unittest.TestCase):
             self.assertIn('sohub_post.operation: state, title, label, percent, lot', details)
             self.assertIn('sohub_plan.plan.lots[].style: regular, opening', details)
             self.assertIn('read-only preview', details)
+            self.assertIn('GON answer for tonight at 23:00', details)
             self.assertIn('reason and next action', details)
             del post['operation']['properties']['label']
             lot['style']['enum'] = ['regular']
@@ -144,11 +145,12 @@ class Dispatch(unittest.TestCase):
             self.assertIn('sohub_post.operation: state, title, percent', details)
             self.assertNotIn('label', details)
             self.assertNotIn('opening', details)
-            del post['operation'], lot['style'], plan['preview']
+            del post['operation'], lot['style'], plan['preview'], plan['night_start']
             details = invoke('sohub_status', {})['content'][0]['text']
             self.assertIn('sohub_post.operation: absent', details)
             self.assertIn('sohub_plan.plan.lots[].style: absent', details)
             self.assertIn('sohub_plan.plan.preview: absent', details)
+            self.assertIn('sohub_plan.plan.night_start: absent', details)
             self.assertNotIn('reason and next action', details)
             del tools['sohub_post'], tools['sohub_plan']
             self.assertEqual(details, invoke('sohub_status', {})['content'][0]['text'])
@@ -236,6 +238,15 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(spontaneous,dict(legacy,caption=True,text='**Report**'))
         self.assertEqual(complete,dict(spontaneous,reply=source,images=[image]))
         self.assertEqual(complete['text'], '**Report**')
+        with patch.dict(bridge, run=capture):
+            night = dict(plan, night_start='23:00')
+            self.assertFalse(invoke('sohub_plan',route(plan=night,reply=source))['isError'])
+            self.assertEqual(seen[-1]['form'][0]['options'], ['GO','GON'])
+            self.assertEqual(seen[-1]['form'][0]['plan'], night)
+            self.assertEqual(seen[-1]['reply'], source)
+            for invalid in [dict(night,preview='Read'),dict(plan,night_start='22:30'),dict(plan,night_start=True)]:
+                self.assertTrue(invoke('sohub_plan',route(plan=invalid,reply=source))['isError'])
+            self.assertEqual(len(seen),5)
         for extra in ({'reply':'bad'}, {'images':[image]}, {'reply':source,'images':[image,image]},
                       {'reply':source,'images':['/tmp/example.png']}, {'message':' '}, {'target':source}):
             with self.assertRaises(ValueError):

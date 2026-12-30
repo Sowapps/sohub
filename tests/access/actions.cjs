@@ -12,6 +12,8 @@ module.exports = async function actions(context,base) {
         session_until:new Date(Date.now()+3600000).toISOString()};
     const entry = {id:crypto.randomUUID(), key:'report', title:'Rapport', description:'Période',
         cancellable:true, version:3, revision:8};
+    const compact = {...entry,id:crypto.randomUUID(),key:'night-plan',title:'Plan de nuit',icon:'moon',display:'icon'};
+    const invalid = {...entry,id:crypto.randomUUID(),title:'Invalid',icon:'<svg>'};
     const schema = [{id:'subject',label:'Sujet',kind:'text',required:true}];
     const task = {id:crypto.randomUUID(), action_id:entry.id, key:entry.key, title:entry.title,
         cancellable:true, version:entry.version, revision:1, state:'recorded', created_at:new Date().toISOString()};
@@ -20,7 +22,7 @@ module.exports = async function actions(context,base) {
     const notice = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:task.created_at,content:{type:'text',version:1,text:'Internal notification'},
         deliveries:[{state:'received'}]};
-    let interrupted = false, declared = true;
+    let interrupted = false, declared = true, revoked = false, hold;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op = url.pathname.split('/').pop();
         const result = {items:[]};
@@ -34,9 +36,14 @@ module.exports = async function actions(context,base) {
         if (op==='actions.list.v1') {
             if (interrupted) return route.abort();
             assert.equal(url.searchParams.get('contact_point_id'),point.id);
-            result.actions=declared ? [entry] : [];
-            if (url.searchParams.has('action_id')) result.actions=[selected];
+            result.actions=declared ? [entry,compact,invalid] : [];
+            if (url.searchParams.has('action_id')) {
+                // A revoked contact is hidden. HTTP 403 would end the entire app session.
+                if (revoked) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
+                result.actions=[url.searchParams.get('action_id')===compact.id ? compact : selected];
+            }
             else if (started) result.items=[task];
+            if (!url.searchParams.has('action_id') && hold) await hold;
             if (paged && !url.searchParams.has('task_id') && !url.searchParams.has('cursor')) {
                 result.items=Array.from({length:15},(_,index)=>({...task,id:crypto.randomUUID(),title:'Autre '+index}));
                 result.next_cursor='next';
@@ -104,19 +111,69 @@ module.exports = async function actions(context,base) {
         const panel = page.locator('#agentActions');
         const button = name => panel.getByRole('button',{name,exact:true});
         const action = panel.getByRole('button',{name:/Rapport · v3/}).first();
-        const open = async()=>{
+        const menu=page.locator('#mediaDialog');
+        const open = async(name)=>{
             await page.locator('#attach').click();
-            await page.locator('#mediaDialog').getByRole('button',{name:t.agentActions,exact:true}).click();
+            await menu.getByRole('button',{name,exact:true}).click();
         };
+        await page.waitForFunction(()=>SoHubActions.snapshot(active)?.actions.length===2);
+        assert.deepEqual(await page.evaluate(()=>{
+            const visit=active.visit, id=active.point.id;
+            const check=()=>!!SoHubActions.snapshot(active);
+            active.visit=Symbol();
+            const same=check();
+            active.point.id=crypto.randomUUID();
+            const replaced=check();
+            active.point.id=id;
+            active.visit=visit;
+            return [same,replaced,check()];
+        }),[true,false,true]);
+        await page.evaluate(()=>{
+            active.point.capabilities.push('image.receive.v1');
+            controls();
+        });
+        let release;
+        hold=new Promise(resolve=>{release=resolve;});
+        await page.locator('#attach').click();
+        await menu.getByRole('button',{name:t.gallery,exact:true}).waitFor();
+        await menu.getByRole('button',{name:t.camera,exact:true}).waitFor();
+        const icon=menu.getByRole('button',{name:compact.title,exact:true});
+        assert.equal(await icon.innerText(),'');
+        assert.equal(await icon.getAttribute('title'),compact.title);
+        assert.equal(await icon.locator('svg').count(),1);
+        assert.equal(await menu.getByText(entry.title,{exact:true}).count(),1);
+        assert.equal(await menu.getByText(t.agentActions,{exact:true}).count(),0);
+        const box=await icon.boundingBox();
+        assert(box.width>=44 && box.height>=44);
+        await icon.focus();
+        hold=null;
+        release();
+        await page.evaluate(()=>SoHubActions.menu(active));
+        assert.deepEqual(await icon.boundingBox(),box);
+        assert(await icon.evaluate(node=>document.activeElement===node));
+        await icon.click();
+        await panel.getByText('Plan de nuit · v3').waitFor();
+        await button(t.drawerBack).click();
+        await panel.waitFor({state:'hidden'});
+        await page.evaluate(()=>{
+            active.point.capabilities=active.point.capabilities.filter(value=>value!=='image.receive.v1');
+            controls();
+        });
+        revoked=true;
+        await open(entry.title);
+        await panel.getByText(t.actionRefused).waitFor();
+        assert.equal(await panel.locator('.questionSend').count(),0);
+        revoked=false;
+        await button(t.drawerBack).click();
+        await page.waitForFunction(()=>SoHubActions.snapshot(active)?.actions.length===2);
         declared = false;
         await page.locator('#attach').click();
         await page.locator('#mediaDialog').waitFor({state:'hidden'});
         assert(await page.locator('#attach').isHidden());
         declared = true;
         await page.evaluate(async()=>{ await SoHubActions.menu(active,true); controls(); });
-        await open();
         selected.version++;
-        await action.click();
+        await open(entry.title);
         await panel.getByText(t.actionRefused).waitFor();
         assert.equal(writes.length,0);
         selected.version--;
@@ -129,6 +186,7 @@ module.exports = async function actions(context,base) {
         assert.equal(writes.length,0);
         await button(t.actionRequest).evaluate(el=>{el.click();el.click();});
         await panel.getByText(t.taskRecorded,{exact:false}).waitFor();
+        await panel.getByText(t.taskAwaitingClaim).waitFor();
         assert.equal(writes.length,1);
         await button(t.drawerBack).click();
         await panel.locator('input').waitFor();
@@ -138,7 +196,7 @@ module.exports = async function actions(context,base) {
         task.state='question';
         task.revision=3;
         task.form=[{...schema[0],id:'detail',label:'Détail'}];
-        await open();
+        await open(t.taskHistory);
         await panel.getByRole('button',{name:new RegExp(t.taskQuestion)}).click();
         for (const width of [320,390,1280]) {
             await page.setViewportSize({width,height:710});
