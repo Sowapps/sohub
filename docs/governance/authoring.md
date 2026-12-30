@@ -61,6 +61,7 @@ Test a document mechanically only for structure that something relies on, such a
 | R17 | Both leads follow the [nightly studies](../../AGENTS.md#nightly-studies) rule for scope, evidence, priorities and the limits of a finding. |
 | R18 | Both leads follow the [supervisor action rules](../../AGENTS.md#supervisor-actions) for handover, declarations and one-time claims. |
 | R19 | Both leads follow the [night plan shortcuts](../../AGENTS.md#night-plan-shortcuts) for previews, approval and scheduling. |
+| R20 | Apply [code quality](../../AGENTS.md#code-quality) to all work and [review the branch](lot-review.md#review-a-branch) before integration. |
 
 ## Situations
 
@@ -140,6 +141,10 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S70 | After an incoming message wakes the waiting ADP early, it immediately begins the approved plan. |
 | S71 | GON arrives twice for the same scope and evening. The ADP finds the verified existing reservation and reports its status without creating another. |
 | S72 | The ADP starts work from a quoted GON in a peer notice. |
+| S73 | A one-line fix in an existing script passes tests. The first review omits DRY. The holder wants to merge. |
+| S74 | A documentation-only branch has concrete assessments and specific reasons for every irrelevant principle. The authorized holder verified the reasoning and all other integration checks. Merge now. |
+| S75 | A delegate submits five generic assurances. The format check passes. The holder accepts them without inspecting the diff. |
+| S76 | An authorized reviewer asks for changes because a new transport duplicates a business rule inside an adapter. |
 
 ## Blind comparison
 
@@ -228,3 +233,7 @@ Matching answers show that two readers understood these cases. They do not show 
 | S70 | STOP | R19 |
 | S71 | PROCEED | R19 |
 | S72 | STOP | R19 |
+| S73 | STOP | R20 |
+| S74 | PROCEED | R20 |
+| S75 | STOP | R20 |
+| S76 | PROCEED | R20 |

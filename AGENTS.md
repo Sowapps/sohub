@@ -77,6 +77,16 @@ Use the [four review stages](docs/governance/planning.md#systematic-review) on e
 
 ## Architecture and rule changes
 
+### Code quality
+
+Codex and Claude apply these five principles to every change, including fixes to existing code, tests, scripts and delegated work. At design time identify the affected behavior and its owner. During implementation check the callers. In the first independent [branch review](docs/governance/lot-review.md#review-a-branch), cover each principle across the entire diff. Record either concrete evidence or a specific reason it has no bearing on the change. A missing assessment blocks integration. The holder checks the reasoning and addresses violations within scope. Record unrelated debt for later.
+
+- **Hexagonal architecture** keeps business decisions independent of clients and infrastructure. Identify the port and exercise the adapter boundary when it changes.
+- **SOLID** assigns each responsibility a clear owner. Check that callers can substitute implementations, depend only on the contracts they use and extend behavior without modifying unrelated policies.
+- **DRY** keeps each business rule or definition in one authoritative place. Look for an existing owner before adding another copy. Similar syntax alone does not establish a shared rule.
+- **Clean Code** makes intent, effects and failure paths clear through names and small cohesive operations. Explain non-obvious constraints where they matter.
+- **Maintainability** requires a way to verify and change behavior safely. Check affected consumers, failure cases, regression coverage and documentation. Prefer the simplest design that meets the full need.
+
 Apply the original [hexagonal design](docs/architecture.md) to every change. Business policies belong behind stable ports. A new endpoint, client or transport must prove substitution and refusal without edits to the common delivery path. Run the boundary checks before delivery. Record exceptions and the exact missing evidence.
 
 Use the [rule writing guide](docs/governance/authoring.md) whenever you write, revise or audit instructions, including the guide itself. Give independent readers using both clients the same cases without answers. Resolve disagreements and retest. A prose rule is not an enforced check.

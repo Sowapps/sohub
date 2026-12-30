@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import subprocess as sp
 
+PRINCIPLES = ('hexagonal', 'solid', 'dry', 'clean_code', 'maintainability')
+
 
 def git(*args):
     return sp.check_output(['git', *args], text=True)
@@ -20,6 +22,18 @@ def unique(items):
     return result
 
 
+def check_principles(assessments):
+    """Require a traceable assessment. The holder judges its relevance."""
+    if not isinstance(assessments, dict) or set(assessments) != set(PRINCIPLES):
+        raise ValueError('Check coverage of principles')
+    for name, assessment in assessments.items():
+        if not isinstance(assessment, dict) or set(assessment) not in ({'evidence'}, {'reason'}):
+            raise ValueError(f'Provide evidence or an exclusion reason for {name}')
+        value = next(iter(assessment.values()))
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f'Missing assessment for {name}')
+
+
 def compare(report, base, head, paths, criteria):
     if (not isinstance(report, dict) or report.get('base') != base or report.get('head') != head
             or report.get('verdict') != 'ACCEPT'):
@@ -29,6 +43,7 @@ def compare(report, base, head, paths, criteria):
         if (not expected or not isinstance(actual, dict) or set(actual) != set(expected)
                 or not all(isinstance(value, str) and value.strip() for value in actual.values())):
             raise ValueError('Check coverage of ' + section)
+    check_principles(report.get('principles'))
 
 
 def main():

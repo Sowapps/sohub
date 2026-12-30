@@ -24,7 +24,14 @@ with tempfile.TemporaryDirectory() as directory:
     base = git('rev-parse', 'HEAD')
     git('mv', 'old', 'new')
     git('commit', '-qm', 'Change')
-    data = dict(base=base, head=git('rev-parse', 'HEAD'), verdict='ACCEPT',
+    principles = {
+        'hexagonal': {'reason': 'No business rule or port changes in the rename'},
+        'solid': {'reason': 'The file has no implementation contract'},
+        'dry': {'evidence': 'The old file was removed in the same commit'},
+        'clean_code': {'evidence': 'The new name matches the consumer'},
+        'maintainability': {'evidence': 'No remaining references to the old path'},
+    }
+    data = dict(base=base, head=git('rev-parse', 'HEAD'), verdict='ACCEPT', principles=principles,
                 criteria={'journey': 'case 1'}, files={'old': 'removal', 'new': 'replacement'})
     scope, report = root/'scope', root/'report'
     scope.write_text(json.dumps({'criteria': [{'journey': 'test'}]}))
@@ -37,6 +44,13 @@ with tempfile.TemporaryDirectory() as directory:
             raise AssertionError(result)
 
     test(0)
+    test(1, principles=None)
+    test(1, principles={**principles, 'extra': {'evidence': 'unexpected'}})
+    for name in principles:
+        test(1, principles={k: v for k, v in principles.items() if k != name})
+    for invalid in [None, 'OK', {}, {'reason': ' '}, {'evidence': False}, {'pass': True},
+                    {'evidence': 'test', 'reason': 'unrelated'}]:
+        test(1, principles={**principles, 'dry': invalid})
     test(1, lot=0)
     test(1, criteria={})
     test(1, files={'new': 'replacement'})

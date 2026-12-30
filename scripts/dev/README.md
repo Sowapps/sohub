@@ -80,6 +80,8 @@ Run `python3 -IB scripts/dev/renewal.py codex` or `python3 -IB scripts/dev/renew
 
 Use the [common practice](../../docs/governance/lot-review.md). In the clean lot checkout run `python3 -IB scripts/dev/branch-review.py BASE SCOPE LOT REPORT` with the full integration base SHA, private approved scope JSON, one-based lot number and a private JSON coverage record. The record contains `base`, `head`, `verdict` and two maps named `files` and `criteria`. Each exact path and each approved criterion must have a nonempty evidence reference. Preserve findings and limitations in the linked review. Compare to the original instructions yourself. The check covers the initial review of committed HEAD. After corrections keep separate follow-up evidence. Run `python3 -IB tests/branch-review.py` for positive and refusal cases.
 
+Include a third map, `principles`, for the [shared code quality rules](../../AGENTS.md#code-quality). Use exactly `hexagonal`, `solid`, `dry`, `clean_code` and `maintainability`. For each key provide one object such as `{"evidence":"tests/branch-review.py rejects a missing principle"}` or `{"reason":"This spelling change touches no runtime boundary"}`. Update older report templates before use. The command rejects missing or malformed assessments. The holder checks whether each statement is true and sufficient.
+
 ### Private peer notices
 
 Run `bash scripts/dev/checks.sh peers` in the candidate checkout. A temporary database checks pair access and bounded request receipts. An isolated Codex and Claude exercise checks the actual private turn boundary with a loopback model. Keep the queue observation separate from entry retrieval. No production service or private conversation is involved.

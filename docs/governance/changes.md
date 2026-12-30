@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 30 December 2026 · Code quality across clients
+
+The operator reaffirmed five existing design principles after finding that some survived only as informal practice. Previously a review could cover all files and criteria while omitting a principle. The [shared rule](../../AGENTS.md#code-quality) now applies to both clients and all changes. The [branch review check](../../scripts/dev/README.md#branch-review) requires an assessment for each principle. Run `python3 -IB tests/branch-review.py` and compare situations S73–S76 in the [writing guide](authoring.md). The holder evaluates the substance even when the report passes the format check.
+
+When a decision applies across lots, trace it from its private source to the shared rule, the review step and a counterexample before closing the lot. During handover, check that both clients reach that rule. A private note alone cannot carry a standing decision.
+
 ## 29 December 2026 · A single approval for the night
 
 The operator clarified that [GON](../../AGENTS.md#night-plan-shortcuts) both approves the presented night scope and sets a single 23:00 start. This supersedes the requirement for a separate prior GO. Both supervisors apply the same meaning. The [waiting procedure](planning.md#overnight-work) distinguishes a live turn from a persistent scheduler. The first live sleep exercise resumed after an intervening message with one start. Check S64–S72 in [the blind comparison](authoring.md) and verify that neither duplicate delivery nor early wake creates another execution.
