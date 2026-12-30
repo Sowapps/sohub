@@ -95,6 +95,11 @@ try {
         return;
     }
     require __DIR__.'/access/replies.php';
+    if (in_array('--reception', $argv, true)) {
+        require __DIR__.'/access/reception.php';
+        echo "Reception checks passed: $f->checks\n";
+        return;
+    }
     if (in_array('--actions', $argv, true)) {
         require __DIR__.'/access/actions.php';
         echo "Agent action checks passed: $f->checks\n";

@@ -60,6 +60,10 @@ final class TerminalTransport implements DeliveryTransport
             }
             $result = ['id'=>$first['id'], 'revision'=>3, 'attempt_id'=>$first['attempt_id'], 'state'=>'transmitted'];
         }
+        if (isset($parameters['reception'])) {
+            $result['reception'] = ['contact_point_id'=>$parameters['reception'], 'instance'=>$first['instance'],
+                'settings'=>Sowapps\SoHub\Protocol\ReceptionPolicy::defaults()];
+        }
         $response['result'] = $result;
         Contract::output($operation, $response);
         return json_encode($response, JSON_THROW_ON_ERROR);

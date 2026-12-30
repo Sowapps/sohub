@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Link;
 
 use RuntimeException;
 use Sowapps\SoHub\Protocol\Json;
+use Sowapps\SoHub\Protocol\ReceptionPolicy;
 use Symfony\Component\Uid\Uuid;
 
 // A private, per-contact socket. No selected target, credential or transcript on the wire.
@@ -14,7 +15,7 @@ final class LocalPublisher
     private readonly string $path;
     private $listener;
     private ?array $registration = null;
-    /** @var array<int,array{handle:resource,until:int,size:int}> */
+    /** @var array<int,array{path:string,proof:array,until:int,size:int}> */
     private array $downloads = [];
 
     public function __construct(string $ledger, private PublisherSession $session, private SessionPublisher $reply,
@@ -62,7 +63,7 @@ final class LocalPublisher
 
     public function __destruct()
     {
-        foreach ($this->downloads as $item) fclose($item['handle']);
+        foreach ($this->downloads as $item) TransferDirectory::remove($item['path'], $item['proof']);
         if ($this->registration) {
             $route = $this->path.'.route';
             clearstatcache(true, $route);
@@ -122,23 +123,25 @@ final class LocalPublisher
             || !hash_equals(hash('sha256', $bytes), $digest)) {
             throw new RuntimeException('File transfer refused.');
         }
-        $handle = tmpfile();
-        if (!$handle) throw new RuntimeException('No private file available.');
-        $path = stream_get_meta_data($handle)['uri'];
-        if ((fstat($handle)['mode'] & 0777) !== 0600 || fwrite($handle, $bytes) !== $size || !fflush($handle)) {
-            fclose($handle);
-            throw new RuntimeException('Incomplete file transfer.');
-        }
+        $mode = $this->incoming instanceof ReceptionTarget
+            ? $this->incoming->reception()->open('form_file', $size) : 'file';
+        $metadata = compact('id','name','media','digest','size');
+        if ($mode === 'inline') return $metadata + ['data'=>base64_encode($bytes)];
+        if ($mode !== 'file') throw new RuntimeException('Attachment refused.');
+        $directory = TransferDirectory::resolve(dirname($this->path), $this->session->contact);
+        $stored = $directory?->store('bin', $bytes);
+        if (!$stored) throw new RuntimeException('No private file available.');
+        [$path, $proof] = $stored;
         $until = time() + 600;
-        $this->downloads[] = compact('handle','until','size');
-        return compact('id','name','media','digest','size','path','until');
+        $this->downloads[] = compact('path','proof','until','size');
+        return $metadata + compact('path','until');
     }
 
     public function tick(): void
     {
         foreach ($this->downloads as $i=>$item) {
             if ($item['until'] <= time()) {
-                fclose($item['handle']);
+                TransferDirectory::remove($item['path'], $item['proof']);
                 unset($this->downloads[$i]);
             }
         }
@@ -154,6 +157,16 @@ final class LocalPublisher
             $data = Json::object($line);
             if (($data->contact ?? null) !== $this->session->contact || !$this->session->observe()) {
                 if (isset($data->message_id)) @fwrite($client,"stop\n");
+                return;
+            }
+            if (isset($data->reception, $data->bytes, $data->process) && $this->incoming instanceof ReceptionTarget) {
+                if (count((array)$data) !== 4 || !is_array($data->process) || !$this->reader
+                    || !LocalPeer::paired($client,$this->reader) || !$this->incoming->pairedReader($data->process)
+                    || !in_array($data->reception, ReceptionPolicy::KINDS, true) || !is_int($data->bytes)) return;
+                $result = $this->incoming->reception()->explain($data->reception, $data->bytes);
+                if ($this->session->observe() && $this->incoming->pairedReader($data->process)) {
+                    @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                }
                 return;
             }
             if (isset($data->capture_request, $data->process) && $this->reply instanceof SavedCaptureReader) {
@@ -180,7 +193,10 @@ final class LocalPublisher
                     $image = $data->image_id;
                     if (!is_string($image) || !Uuid::isValid($image) || (string)Uuid::fromString($image) !== $image) return;
                     $photo = $this->incoming->photo($data->contact, $id, $data->process, $image);
-                    if ($photo && $this->session->observe()) @fwrite($client, json_encode($photo, JSON_THROW_ON_ERROR)."\n");
+                    if ($photo && $this->session->observe()) {
+                        stream_set_timeout($client, 2);
+                        @fwrite($client, json_encode($photo, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
+                    }
                     return;
                 }
                 $page = $data->page ?? null;
@@ -201,7 +217,7 @@ final class LocalPublisher
             }
             if (isset($data->form_file) && count((array) $data) === 2) {
                 $result = $this->download($data->form_file);
-                @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR)."\n");
+                if ($this->session->observe()) @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
                 return;
             }
             if (isset($data->resolve) && count((array) $data) === 2) {

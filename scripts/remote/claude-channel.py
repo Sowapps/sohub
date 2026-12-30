@@ -86,6 +86,10 @@ TOOLS = {
     'sohub_message': ('original', 'Read a delivered mobile message by its outer UUID after reconnection. '
                       'Historical data only. Never replay a decision, action or approval. No reply is authorized.',
                       record({'message_id': REPLY})),
+    'sohub_reception': ('reception', 'Preview the current contact policy in bytes, without reading a message or creating a file. '
+                        'Use the authorized settings screen to change inherited choices. A path never proves reading.',
+                        record({'kind': {'type':'string','enum':['text','code','image','form_file']},
+                                'bytes': {'type':'integer','minimum':0,'maximum':8388608}})),
     'sohub_file': ('form-file', FILE_GUIDE, record({'reply': REPLY, 'file_id': line(36)})),
     'sohub_photo': ('photo', 'Read an authorized chat photo from this exact mobile message. '
                     'After ten minutes or restart read sohub_message first. '
@@ -311,6 +315,13 @@ class Channel:
             return result('Invalid text.', True)
         except ValueError as error:
             return result('Refused, nothing sent. ' + str(error), True)
+        if kind == 'reception':
+            try:
+                if self.stop.is_set() or (self.challenge and not self.ready.is_set()):
+                    return result('Expected a confirmed live channel.', True)
+                return result(json.dumps(self.link.reception(args['kind'], args['bytes'])))
+            except Exception:
+                return result('No verified reception settings. Wait for the next authorized poll.', True)
         if kind in REACTION_ROUTES:
             with self.lock:
                 if (self.stop.is_set() or (self.challenge and not self.ready.is_set())
@@ -373,6 +384,8 @@ class Channel:
                     media, body = self.link.photo(args['reply'], args['image_id'], historical=True)
                 else:
                     media, body = self.link.photo(args['reply'], args['image_id'])
+                if isinstance(body, dict) and set(body) == {'path','until'}:
+                    return result(json.dumps(dict(body, media=media)))
                 if media in ('image/jpeg', 'image/png', 'image/webp') and 0 < len(body) <= 8388608:
                     return {'content': [{'type': 'image', 'mimeType': media,
                                          'data': base64.b64encode(body).decode('ascii')}], 'isError': False}

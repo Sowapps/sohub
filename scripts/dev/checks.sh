@@ -161,7 +161,9 @@ case "$action" in
     recovery)
         # A shared entry point for the same scenarios used in full acceptance.
         # Each fixture creates its own schema or private provider.
-        for scenario in batch activity images forms agents offers; do
+        php tests/terminal-reception.php
+        python3 -IB tests/reception.py
+        for scenario in reception batch activity images forms agents offers; do
             php tests/access.php "--$scenario"
         done
         python3 -IB tests/form-files-r27.py

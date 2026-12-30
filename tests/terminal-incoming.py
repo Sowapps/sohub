@@ -104,6 +104,26 @@ def exercise(client, root, server, adapter, check):
                 assert read()['isError']
                 assert receipts() == dict(started_message=message_id)
                 command('listen')
+            if kind == 'single':
+                simulate = dict(contact=contact, kind='code', bytes=42)
+                assert read(page=4)['isError']
+                command('foreign')
+                command('listen')
+                assert bridge('sohub_reception', simulate)['isError'] and read()['isError']
+                command('refuse')
+                command('listen')
+                assert read()['isError']
+                command('file')
+                command('listen')
+                decision = json.loads(bridge('sohub_reception', simulate)['content'][0]['text'])
+                assert decision['key'] == 'text' and decision['mode'] == 'file'
+                for page in range(1, 5):
+                    fragment, = json.loads(read(page=page)['content'][0]['text'])['messages']
+                    assert 'text' not in fragment and Path(fragment['file']['path']).read_bytes() == b'x'*4096
+                assert not receipts()
+                check('incoming-status', 'absent')
+                command('auto')
+                command('listen')
             result = read()
             assert not result['isError'], result
             answer = json.loads(result['content'][0]['text'])
@@ -126,7 +146,6 @@ def exercise(client, root, server, adapter, check):
                 assert read(message_id=question)['isError']
             elif kind == 'single':
                 assert answer['pages'] == 4 and rows == [dict(id=message_id, text='x'*4096, images=[])]
-                assert read(page=4)['isError']
                 for page in range(2, 5):
                     check('incoming-status', 'absent')
                     command('listen')
@@ -150,6 +169,17 @@ def exercise(client, root, server, adapter, check):
                 assert block['type'] == 'image' and block['mimeType'] == 'image/png'
                 assert b64decode(block['data'], validate=True) == Path('web/icon-192.png').read_bytes()
                 assert set(block) == {'type', 'mimeType', 'data'}
+                command('inline')
+                command('listen')
+                assert bridge('sohub_photo', photo)['content'] == [block]
+                command('file')
+                command('listen')
+                descriptor = json.loads(bridge('sohub_photo', photo)['content'][0]['text'])
+                assert Path(descriptor['path']).read_bytes() == Path('web/icon-192.png').read_bytes()
+                command('refuse')
+                command('listen')
+                assert bridge('sohub_photo', photo)['isError']
+                command('auto')
                 command('revoked')
                 assert bridge('sohub_photo', photo)['isError']
                 check('incoming-status', 'started')

@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # One MCP for Claude Code on the workstation
 
+The [reception policy](protocol/reception.md) travels with each authorized poll. For a custom file destination, place a private file named `CONTACT_UUID.transfer` (mode 0600) in the channel state directory. Use one canonical absolute directory or a child relative to that state directory, owned by the channel user with mode 0700. Without this file the default is /tmp. A bad selection fails closed. Text, pictures and form files use the same local destination. Temporary paths expire after ten minutes or on orderly shutdown. Never rely on automatic deletion after a crash.
+
+The channel offers text directly by default. Attachments have an explicit reader. A file result has a path and expiry, historical file-backed text has a `text_file` object, inline form bytes use base64 up to 65536 bytes, and pictures use the image tool. A reference uses the original message or attachment UUID. After restart request the original before opening its attachments. The channel cannot prove that a model read a notification or opened a file.
+
 Use an approved interactive [Claude Code channel](https://code.claude.com/docs/en/channels). One local Python process implements the stdio MCP server, polls SoHub over outbound HTTPS and publishes linked replies, questions and plans. No PHP, additional daemon, tmux access, inbound port or phone key transfer. Use this adapter on one authorized conversation only. No automatic terminal fallback.
 
 Keep this channel as the sole delivery path after sleep or an update. The optional [Linux and WSL terminal setup](remote.md) uses a separate registration and cannot take over this contact. It refuses a prepared direct Claude channel in the same home. If the channel is unavailable, preserve its files and check [recovery](#after-sleep-or-a-lost-response) before sending anything again.

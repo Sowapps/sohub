@@ -27,7 +27,7 @@ final class Services
             $access,
             new DirectoryQuery($db),
             $messages = self::mailbox($db, $images),
-            new HostLink($db, $access, $bus),
+            new HostLink($db, $access, $bus, $reception = new ReceptionChoices($db)),
             $db,
             new OrganizationAudit($db, $auditKeys),
             new ManagedAccess($db, $messages, $images),
@@ -35,6 +35,7 @@ final class Services
             new Actions(new AgentActions($db,$access),$messages),
             new DeviceReport(new PersonalDevices($db)),
             new \Sowapps\SoHub\Application\FolderRuns(new RunJournal($db)),
+            $reception,
         );
     }
 }

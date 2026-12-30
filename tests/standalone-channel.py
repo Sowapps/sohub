@@ -133,7 +133,7 @@ def exercise(child, directory):
     lot = tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['lots']['items']
     assert tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['preview']['maxLength'] == 240
     assert lot['properties']['style']['enum'] == ['regular', 'opening']
-    assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file', 'sohub_message',
+    assert set(tools) == {'sohub_post', 'sohub_question', 'sohub_plan', 'sohub_file', 'sohub_message', 'sohub_reception',
                           'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_peers', 'sohub_peer_send',
                           'sohub_photo', 'sohub_resolve', 'sohub_reactions', 'sohub_react'}
     for source in (PHONE, OTHER, PEER):

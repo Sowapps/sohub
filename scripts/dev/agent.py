@@ -200,23 +200,48 @@ def photo_fields(pairs):
     return fields
 
 
-def photo_content(answer, message_id, image_id):
-    """Only the pinned relay supplies a path. Return the checked bytes without any local metadata."""
-    if (not isinstance(answer, dict) or set(answer) != {'id', 'image_id', 'path', 'digest'}
-            or answer['id'] != message_id or answer['image_id'] != image_id or not isinstance(answer['path'], str)):
-        raise ValueError()
-    path = Path(answer['path'])
-    media = {'.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp'}.get(path.suffix.lower())
-    if not media or not path.is_absolute():
+def checked_file(path, digest, maximum):
+    """Only the pinned relay supplies a path. Never follow a substituted leaf."""
+    if not isinstance(path, str) or not Path(path).is_absolute():
         raise ValueError()
     with open(path, 'rb', opener=lambda name, flags: os.open(name, flags | os.O_NONBLOCK | os.O_NOFOLLOW)) as source:
         info = os.fstat(source.fileno())
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600
-                or info.st_nlink != 1 or not 0 < info.st_size <= 8388608):
+                or info.st_nlink != 1 or not 0 < info.st_size <= maximum):
             raise ValueError()
         body = source.read(info.st_size + 1)
-    if len(body) != info.st_size or hashlib.sha256(body).hexdigest() != answer['digest']:
+    if len(body) != info.st_size or hashlib.sha256(body).hexdigest() != digest:
         raise ValueError()
+    return body
+
+
+def checked_data(answer, maximum):
+    if not isinstance(answer['data'], str):
+        raise ValueError()
+    body = base64.b64decode(answer['data'], validate=True)
+    if not 0 < len(body) <= maximum or hashlib.sha256(body).hexdigest() != answer['digest']:
+        raise ValueError()
+    return body
+
+
+def photo_content(answer, message_id, image_id):
+    """A legacy path is internal. Only a file explicitly selected by the relay may be shown."""
+    if (not isinstance(answer, dict) or answer.get('id') != message_id or answer.get('image_id') != image_id):
+        raise ValueError()
+    fields = {'id', 'image_id', 'digest'}
+    if set(answer) == fields | {'data', 'extension'}:
+        body = checked_data(answer, 8388608)
+        extension = answer['extension']
+    elif set(answer) == fields | {'path'} or (set(answer) == fields | {'path', 'mode'} and answer['mode'] == 'file'):
+        body = checked_file(answer['path'], answer['digest'], 8388608)
+        extension = Path(answer['path']).suffix.lower()[1:]
+    else:
+        raise ValueError()
+    media = {'png':'image/png', 'jpg':'image/jpeg', 'jpeg':'image/jpeg', 'webp':'image/webp'}.get(extension)
+    if not media:
+        raise ValueError()
+    if answer.get('mode') == 'file':
+        return json.dumps(answer)
     return json.dumps(dict(mimeType=media, data=base64.b64encode(body).decode('ascii')))
 
 
@@ -270,7 +295,8 @@ def saved_captures(endpoint, verified, contact, process, request, image):
     raise ValueError()
 
 
-def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True, references=True):
+def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, saved=False, structured=True,
+             references=True, simulation=None):
     """Keep the socket until the original has passed the second pin check."""
     ledger, contact, client, pin = binding
     pid = int(pin[5])
@@ -283,18 +309,30 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
         selector['references'] = True
     if page == 1 and structured:
         selector['structured'] = True
-    wire = json.dumps(dict(contact=contact, message_id=message_id, process=process, **selector)).encode()+b'\n'
+    if simulation:
+        selector = dict(reception=simulation[0], bytes=simulation[1])
+    else:
+        selector['message_id'] = message_id
+    wire = json.dumps(dict(contact=contact, process=process, **selector)).encode()+b'\n'
     with socket.socket(socket.AF_UNIX) as channel:
         channel.settimeout(15)
         channel.connect(str(endpoint))
         channel.sendall(wire)
         with channel.makefile('rb') as reply:
-            line = reply.readline(131073)
+            maximum = 11200000 if image_id is not None else 131072
+            line = reply.readline(maximum + 1)
         if not line and ('references' in selector or 'structured' in selector) and verified():
             # A pre-upgrade publisher closes on an unknown selector. Never retry a partial result.
             return incoming(binding, check, receipt, message_id, page, structured=references, references=False)
-        if not line.endswith(b'\n') or len(line) > 131072:
+        if not line.endswith(b'\n') or len(line) > maximum:
             raise ValueError()
+        if simulation:
+            answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
+            if (not isinstance(answer, dict) or set(answer) != {'kind','bytes','limit','key','requested','mode','supported'}
+                    or (answer['kind'], answer['bytes']) != simulation or not verified()):
+                raise ValueError()
+            print(json.dumps(answer), flush=True)
+            return 0
         if image_id is not None:
             answer = json.loads(line.decode(), object_pairs_hook=photo_fields)
             output = photo_content(answer, message_id, image_id)
@@ -312,7 +350,17 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
             raise ValueError()
         seen = set()
         for item in items:
-            fields = {'id', 'text', 'images'}
+            fields = {'id', 'images'}
+            if isinstance(item, dict) and 'file' in item:
+                file = item['file']
+                if not isinstance(file, dict) or set(file) != {'path', 'digest'}:
+                    raise ValueError()
+                checked_file(file['path'], file['digest'], 4096)
+                fields.add('file')
+            elif isinstance(item, dict) and isinstance(item.get('text'), str) and item['text']:
+                fields.add('text')
+            else:
+                raise ValueError()
             if isinstance(item, dict) and 'reply_context' in item:
                 context = item['reply_context']
                 if ('references' not in selector or not isinstance(context, dict) or set(context) - {'id', 'excerpt'}
@@ -328,13 +376,12 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
                 EXCHANGE['form_answer'](message_id, item.get('in_reply_to'), item['answers'])
                 fields |= {'in_reply_to', 'answers'}
             if (not isinstance(item, dict) or set(item) != fields
-                    or EXCHANGE['identifier'](item['id']) in seen or not isinstance(item['text'], str)
-                    or not item['text'] or not isinstance(item['images'], list)):
+                    or EXCHANGE['identifier'](item['id']) in seen or not isinstance(item['images'], list)):
                 raise ValueError()
             seen.add(item['id'])
             for image in item['images']:
                 EXCHANGE['identifier'](image)
-        if ((page == 1 and items[0]['id'] != message_id) or sum(len(item['text'].encode()) for item in items) > 4096
+        if ((page == 1 and items[0]['id'] != message_id) or sum(len(item.get('text','').encode()) for item in items) > 4096
                 or sum(len(item['images']) for item in items) > 4 or not verified()):
             raise ValueError()
         print(json.dumps(answer, ensure_ascii=False), flush=True)
@@ -385,6 +432,8 @@ def exchange(ledger, contact, wire, expected, resolved=None, download=None, task
         EXCHANGE['task_receipt'](*task_call,answer)
         print(json.dumps(answer,ensure_ascii=False))
         return 0
+    if download and isinstance(answer, dict) and 'data' in answer:
+        expected = {'id','name','media','digest','size','data'}
     if not isinstance(answer,dict) or set(answer)!=expected:
         raise ValueError()
     if resolved and (answer['id']!=resolved['message_id'] or answer['resolution']!=resolved['resolution']):
@@ -392,11 +441,11 @@ def exchange(ledger, contact, wire, expected, resolved=None, download=None, task
     if 'id' in expected:
         LINKS['uuid_of'](answer['id'])
     if download:
-        file_id, binding = download
-        if answer['id'] != file_id or resolve() != binding:
+        file_id, verified = download
+        if answer['id'] != file_id or not verified():
             raise ValueError()
-        info = LINKS['owned'](Path(answer['path']), stat.S_ISREG, 0o600)
-        if info.st_nlink != 1 or info.st_size != answer['size'] or not 0 < info.st_size <= 8388608:
+        body = checked_data(answer, 65536) if 'data' in answer else checked_file(answer['path'], answer['digest'], 8388608)
+        if len(body) != answer['size'] or not verified():
             raise ValueError()
     print(json.dumps(answer,ensure_ascii=False))
     return 0
@@ -444,6 +493,8 @@ def main(args):
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
         return 0
+    if MCP and not channel and len(args) == 4 and args[:2] == ['reception', contact]:
+        return incoming((ledger,contact,client,pin), check, receipt, None, simulation=(args[2], int(args[3])))
     if MCP and not channel and len(args) == 4 and args[:2] == ['message', contact] and args[3] in ('1','2','3','4','5'):
         return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]), int(args[3]))
     if MCP and not channel and len(args) == 4 and args[:2] == ['captures', contact]:
@@ -455,13 +506,10 @@ def main(args):
                         image_id=EXCHANGE['identifier'](args[3]))
     if len(args) == 3 and args[:2] == ['form-file',contact]:
         file_id = EXCHANGE['identifier'](args[2])
-        LINKS['owned'](check,stat.S_ISREG,0o600)
-        binding = (ledger,contact,client,pin)
-        if json.loads(check.read_text()) != receipt or resolve() != binding:
-            raise ValueError()
+        _, verified = private_reader((ledger,contact,client,pin), check, receipt)
         wire = json.dumps(dict(contact=contact, form_file=file_id)).encode()+b'\n'
         return exchange(ledger, contact, wire, {'id','name','media','digest','size','path','until'},
-                        download=(file_id, binding))
+                        download=(file_id, verified))
     if args == ['peers',contact]:
         data = json.loads(sys.stdin.buffer.read(512))
         _, verified = private_reader((ledger,contact,client,pin), check, receipt)

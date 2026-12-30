@@ -15,7 +15,7 @@ import tomllib
 MOBILE_READS = ('sohub_message', 'sohub_photo', 'sohub_captures')
 APPROVED = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
                    'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send', *MOBILE_READS))
-TOOLS = sorted([*APPROVED, 'sohub_file', 'sohub_declare', 'sohub_tasks', 'sohub_task_update',
+TOOLS = sorted([*APPROVED, 'sohub_reception', 'sohub_file', 'sohub_declare', 'sohub_tasks', 'sohub_task_update',
                 'sohub_reactions', 'sohub_react'])
 CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
 ROOT = Path(__file__).resolve().parents[2]

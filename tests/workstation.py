@@ -527,6 +527,8 @@ def pictures(root):
     link = Workstation(root, gateway)
     try:
         link.refresh()
+        link.settings = dict(image_limit=8388608, image='auto')
+        link.call = Mock()
         link.collect(message, attempt, [image], time.time()+30)
         link.exchange.state['replies'] = [message]
         check(link.photo(message, image) == ('image/png', data))

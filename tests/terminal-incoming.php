@@ -110,6 +110,17 @@ switch (trim($line)) {
         $references = $formAnswer ? [$last->parent] : $last->images;
         echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$references], JSON_THROW_ON_ERROR)."\n";
         break;
+    case 'incoming-file':
+    case 'incoming-inline':
+    case 'incoming-refuse':
+    case 'incoming-auto':
+    case 'incoming-foreign':
+        $mode = substr(trim($line), strlen('incoming-'));
+        $prompt->configureReception(['contact_point_id'=>$session->contact,
+            'instance'=>$mode === 'foreign' ? $session->contact : $session->instance,
+            'settings'=>['text'=>$mode === 'foreign' ? 'auto' : $mode, 'text_limit'=>16384,
+                'image'=>$mode === 'foreign' ? 'auto' : $mode] + Sowapps\SoHub\Protocol\ReceptionPolicy::defaults()]);
+        break;
     case 'incoming-revoked':
     case 'incoming-outage':
     case 'incoming-listen':
