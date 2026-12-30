@@ -35,6 +35,8 @@ try {
     $nextPurge = time() + 60;
     $drafts = new Sowapps\SoHub\Infrastructure\TerminalDraft($db);
     $drafts->purge();
+    $permissions = new Sowapps\SoHub\Infrastructure\TerminalPermission($db);
+    $permissions->purge();
     $captures = new Sowapps\SoHub\Infrastructure\TerminalImage($db);
     $captures->purge();
     $nextCapturePurge = time() + 5;
@@ -48,6 +50,7 @@ try {
             if (time() >= $nextCapturePurge) {
                 $captures->purge();
                 $drafts->purge();
+                $permissions->purge();
                 $nextCapturePurge = time() + 5;
             }
             if (time() >= $nextPurge) {

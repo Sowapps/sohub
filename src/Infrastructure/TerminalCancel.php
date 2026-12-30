@@ -46,6 +46,10 @@ final readonly class TerminalCancel implements CancelRequests
                     resume_supported=excluded.resume_supported,
                     announced_at=clock_timestamp(), draft_supported=excluded.draft_supported, link=excluded.link, client=excluded.client,
                     auto_supported=excluded.auto_supported, host_id=excluded.host_id, instance_id=excluded.instance_id,
+                    generation=CASE WHEN t.link=excluded.link AND t.client=excluded.client
+                        AND t.instance_id=excluded.instance_id AND t.host_id=excluded.host_id
+                        AND t.announced_at>clock_timestamp()-interval '10 seconds'
+                        THEN t.generation ELSE excluded.generation END,
                     challenge=CASE WHEN t.link=excluded.link AND t.client=excluded.client
                         AND t.resume_supported=excluded.resume_supported
                         AND t.instance_id=excluded.instance_id AND t.host_id=excluded.host_id

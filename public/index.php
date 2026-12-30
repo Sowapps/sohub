@@ -23,7 +23,7 @@ use Sowapps\SoHub\Infrastructure\Realtime;
 use Sowapps\SoHub\Infrastructure\Services;
 use Sowapps\SoHub\Infrastructure\TerminalImage;
 use Sowapps\SoHub\Infrastructure\SavedCaptures as CaptureStore;
-use Sowapps\SoHub\Infrastructure\{TerminalCancel, TerminalDraft};
+use Sowapps\SoHub\Infrastructure\{TerminalCancel, TerminalDraft, TerminalPermission};
 use Sowapps\SoHub\Infrastructure\LocalEnrollment;
 use Sowapps\SoHub\Infrastructure\LocalAgents;
 use Sowapps\SoHub\Application\FolderAgents;
@@ -101,8 +101,10 @@ function handleRequest(Request $request): Response
         }
         $cancels = new TerminalCancel($db);
         $drafts = new TerminalDraft($db);
-        if (str_starts_with($path, '/api/v1/terminal-cancel/') || str_starts_with($path, '/api/v1/terminal-draft/')) {
-            return (new TerminalControls($registry, new BearerIdentity($db), 'api', $cancels, $drafts))->handle($request);
+        if (str_starts_with($path, '/api/v1/terminal-cancel/') || str_starts_with($path, '/api/v1/terminal-draft/')
+            || str_starts_with($path, '/api/v1/terminal-permission/')) {
+            return (new TerminalControls($registry, new BearerIdentity($db), 'api', $cancels, $drafts,
+                new TerminalPermission($db)))->handle($request);
         }
         return (new Api($registry, new BearerIdentity($db), images: new TerminalImage($db), cancels: $cancels, drafts: $drafts))->handle($request);
     }
@@ -122,8 +124,10 @@ function handleRequest(Request $request): Response
     if (str_starts_with($path, '/app/terminal-image/')) {
         return (new TerminalImages($db, $browser, 'web'))->handle($request);
     }
-    if (str_starts_with($path, '/app/terminal-cancel/') || str_starts_with($path, '/app/terminal-draft/')) {
-        return (new TerminalControls($registry, $browser, 'web', new TerminalCancel($db), new TerminalDraft($db)))->handle($request);
+    if (str_starts_with($path, '/app/terminal-cancel/') || str_starts_with($path, '/app/terminal-draft/')
+        || str_starts_with($path, '/app/terminal-permission/')) {
+        return (new TerminalControls($registry, $browser, 'web', new TerminalCancel($db), new TerminalDraft($db),
+            new TerminalPermission($db)))->handle($request);
     }
     $web = new Web($registry, $browser, $hub, WebPush::configured($db), $account, Realtime::subscriptions(),
         new LocalEnrollment($registry), new FolderAgents(new LocalAgents($db)), new CaptureStore($db));

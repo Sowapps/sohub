@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http;
 
-use Sowapps\SoHub\Application\{CancelRequests, DraftRequests, Registry};
+use Sowapps\SoHub\Application\{CancelRequests, DraftRequests, PermissionPrompt, PermissionRequests, Registry};
 use Sowapps\SoHub\Protocol\{Fault, Json};
 use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
 use Symfony\Component\Uid\Uuid;
@@ -17,11 +17,47 @@ final readonly class TerminalControls
     ];
 
     public function __construct(private Registry $registry, private IdentityProvider $identity,
-        private string $channel, private CancelRequests $actions, private ?DraftRequests $drafts = null) {}
+        private string $channel, private CancelRequests $actions, private ?DraftRequests $drafts = null,
+        private ?PermissionRequests $permissions = null) {}
 
     private static function uuid(mixed $value): bool
     {
         return is_string($value) && strlen($value) === 36 && Uuid::isValid($value);
+    }
+
+    private function permission(Request $request, string $id, string $key, bool $web): Response
+    {
+        $result = str_starts_with($key, 'result/');
+        if ($result) $key = substr($key, 7);
+        if (!$this->permissions || !self::uuid($key) || $request->server->get('QUERY_STRING','') !== '') {
+            throw Fault::invalid();
+        }
+        $raw = RequestBody::read($request);
+        $method = $request->getRealMethod();
+        if ($web && $method === 'GET' && $raw === '') {
+            $data = $result ? ['state'=>$this->permissions->result($id, $key)]
+                : ['prompt'=>$this->permissions->inspect($id, $key)];
+            return new JsonResponse($data, 200, self::HEADERS);
+        }
+        if ($method !== 'POST' || $request->getContentTypeFormat() !== 'json') throw Fault::invalid();
+        $body = (array) Json::object($raw);
+        if (count($body) !== 2) throw Fault::invalid();
+        if ($web) {
+            if ($result || !self::uuid($body['prompt'] ?? null) || !is_int($body['choice'] ?? null)
+                || $body['choice'] < 1 || $body['choice'] > 9) throw Fault::invalid();
+            $ticket = $this->permissions->choose($id, $key, $body['prompt'], $body['choice']);
+            return new JsonResponse(['ticket'=>$ticket, 'state'=>'pending'], 202, self::HEADERS);
+        }
+        if (!self::uuid($body['link'] ?? null)) throw Fault::invalid();
+        if ($result) {
+            if (!in_array($body['state'] ?? null, ['answered','failed','unknown'], true)) throw Fault::invalid();
+            $this->permissions->report($id, $key, $body['link'], $body['state']);
+            return new JsonResponse(['ok'=>true], 200, self::HEADERS);
+        }
+        if (!array_key_exists('prompt', $body)) throw Fault::invalid();
+        $prompt = $body['prompt'] === null ? null : PermissionPrompt::read($body['prompt']);
+        $decision = $this->permissions->poll($id, $key, $body['link'], $prompt);
+        return new JsonResponse(['decision'=>$decision], 200, self::HEADERS);
     }
 
     private function draft(Request $request, string $id, string $key, bool $web): Response
@@ -62,6 +98,10 @@ final readonly class TerminalControls
                 throw Fault::denied();
             }
             $this->registry->admit($id);
+            $prefix = $web ? '/app/terminal-permission/' : '/api/v1/terminal-permission/';
+            if (str_starts_with($request->getPathInfo(), $prefix)) {
+                return $this->permission($request, $id, substr($request->getPathInfo(), strlen($prefix)), $web);
+            }
             $prefix = $web ? '/app/terminal-draft/' : '/api/v1/terminal-draft/';
             if (str_starts_with($request->getPathInfo(), $prefix)) {
                 return $this->draft($request, $id, substr($request->getPathInfo(), strlen($prefix)), $web);

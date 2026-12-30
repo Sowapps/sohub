@@ -53,6 +53,7 @@ use Symfony\Component\HttpFoundation\Request;
     $grant('other', Operation::Configure);
     $request($contact, status: 404, actor: 'other');
     $request($contact, status: 403, overrides: ['HTTP_X_SOHUB_VIEW'=>$f->id('other')]);
+    require __DIR__.'/permission.php';
     require __DIR__.'/draft.php';
     require __DIR__.'/resume.php';
     $poll();
