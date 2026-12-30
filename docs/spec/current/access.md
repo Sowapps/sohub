@@ -16,4 +16,4 @@ Check [MCP](../../../tests/mcp.php), [token restrictions](../../../tests/access/
 
 ## Personal data
 
-Account controls include password changes, recovery, export and erasure. Organization audit records and retention follow the [personal data boundaries](../../protocol/personal-data.md). Compare the [personal controls](../../../web/personal.js), [audit checks](../../../tests/audit.php) and [account tests](../../../tests/account.php). Removing a device invalidates its dependent access. Restoring a database has its own [recovery boundary](services.md).
+Account controls include password changes, recovery, export and closure. Closure cuts access. Erasure requires a separate private installation operation after retention review. Organization audit records and retention follow the [personal data boundaries](../../protocol/personal-data.md). Compare the [personal controls](../../../web/personal.js), [audit checks](../../../tests/audit.php) and [account tests](../../../tests/account.php). Removing a device invalidates its dependent access. Restoring a database has its own [recovery boundary](services.md).
