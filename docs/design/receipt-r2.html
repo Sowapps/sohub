@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Suivi d’un message long</title>
+<style>
+:root{font:100%/1.45 system-ui,sans-serif;--surface:#fff;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#142732;--floor:#0b1821;--ink:#eaf6ff;--accent:#7dceff}}
+*{box-sizing:border-box}body{max-width:420px;min-height:100dvh;margin:0 auto;border-top:4px solid var(--accent);background:var(--surface);padding:16px}
+h1,h2{font-size:1.05rem;margin:.5rem 0}article{padding:10px 14px;background:var(--floor);border-radius:16px 16px 4px 16px;margin:12px 0 16px 6%}
+small{display:block;color:var(--accent);text-align:right;margin-top:.4rem}section{border-top:1px solid var(--accent);padding-block:10px}dl{font-size:.875rem}
+dt{font-weight:600}dd{margin:0 0 .75rem;overflow-wrap:anywhere}button{font:inherit;color:var(--accent);background:transparent;min-height:44px;width:100%;border:1px solid currentColor;border-radius:10px}
+</style>
+<h1>Remise du même message</h1>
+<article id="message">Voici mes retours sur le dossier…<small>✓ Référence reçue · Lecture à confirmer</small></article>
+<article>Voici mes retours sur le dossier…<small>✓ Texte récupéré</small></article>
+<article>Voici mes retours sur le dossier…<small>✓✓ Traitement commencé</small></article>
+<section><h2>Informations du premier état</h2><dl>
+<dt>Référence reçue</dt><dd>12 h 32 min 09 s</dd>
+<dt>Récupération du texte</dt><dd>Le client peut retrouver le texte avec cet identifiant. Inutile de renvoyer le message.</dd>
+<dt>Identifiant</dt><dd id="ref">7d8cb31a-f7dd-42e5-84b0-6a962a04315b</dd></dl>
+<button>Copier l’identifiant</button></section>
+<section><h2>Dans un envoi groupé</h2><dl>
+<dt>Référence du groupe</dt><dd id="group">02d9fbd9-f516-436d-b050-3b1c6598f7af</dd></dl>
+<button>Copier la référence du groupe</button></section>
+<script>
+for(const button of document.querySelectorAll('button'))button.onclick=async function(){
+ const ref=this.closest('section').querySelector('dd[id]');
+ try{await navigator.clipboard.writeText(ref.textContent);this.textContent='Copié'}
+ catch{window.getSelection().selectAllChildren(ref)}
+};
+</script></html>

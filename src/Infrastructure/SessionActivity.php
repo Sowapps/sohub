@@ -56,6 +56,14 @@ final class SessionActivity
             throw Fault::invalid();
         }
         $fingerprint = $messages ? hash('sha256',json_encode($withheld ? [$queue,$started,$withheld] : [$queue,$started], JSON_THROW_ON_ERROR)) : null;
+        // A text receipt is independent of the queue and native work milestones.
+        // Keep the previous fingerprint for clients without this extension.
+        $reference = $data->referenced_message ?? null;
+        $retrieved = $data->retrieved_message ?? null;
+        if ($reference || $retrieved) {
+            $fingerprint = hash('sha256',json_encode([$fingerprint,$reference,$retrieved], JSON_THROW_ON_ERROR));
+            $messages = array_unique(array_map('strtolower', array_filter([...$messages,$reference,$retrieved])));
+        }
         $point = $db->run(<<<'SQL'
             SELECT p.capabilities FROM host_binding b
             JOIN contact_point p ON p.id=b.target_id AND p.instance_id=b.instance_id
@@ -113,14 +121,16 @@ final class SessionActivity
         }
         if ($row) SessionWindow::succeeded($db, $id);
         if ($row && $messages) {
-            // A linked reply can mark an input received before its native turn
-            // ends. Validate that reference as usual, but only propagate new
-            // milestones from a still-transmitted anchor.
+            // A delivery can be acknowledged before a late text read. Only a
+            // still-transmitted anchor can acquire new queue or start evidence.
             $members = self::BATCH_MEMBERS;
             $count = $db->run(<<<SQL
                 WITH validated AS (
                     SELECT d.id, d.state, (m.id IS NOT DISTINCT FROM ?::uuid) AS started,
-                        (m.id IS NOT DISTINCT FROM ?::uuid) AS withheld
+                        (m.id IS NOT DISTINCT FROM ?::uuid) AS withheld,
+                        (m.id IS NOT DISTINCT FROM ?::uuid) AS referenced,
+                        (m.id IS NOT DISTINCT FROM ?::uuid) AS retrieved,
+                        (m.id IN (SELECT value::uuid FROM jsonb_array_elements_text(?::jsonb))) AS queued
                     FROM delivery d JOIN message m ON m.id=d.message_id AND m.organization_id=d.organization_id
                     JOIN delivery_attempt a ON a.delivery_id=d.id AND a.outcome='transmitted'
                     WHERE m.target_id=? AND m.target_instance_id=? AND m.organization_id=?
@@ -129,21 +139,30 @@ final class SessionActivity
                         AND d.state IN ('transmitted','received') AND m.observed_as IS NULL
                     FOR UPDATE OF d
                 ), eligible AS (
-                    SELECT id, started, withheld FROM validated WHERE state='transmitted'
+                    SELECT id, started AND state='transmitted' AS started,
+                        withheld AND state='transmitted' AS withheld, referenced, retrieved,
+                        queued AND state='transmitted' AS queued FROM validated
                 ), recipients AS (
                     SELECT * FROM eligible
                     UNION ALL
-                    SELECT b.member_delivery, e.started, e.withheld
+                    SELECT b.member_delivery, e.started, e.withheld, e.referenced, e.retrieved, e.queued
                     FROM eligible e JOIN ($members) b ON b.head_delivery=e.id
                 ), marked AS (
                     UPDATE delivery d SET
-                        queued_at=CASE WHEN NOT e.started AND NOT e.withheld THEN clock_timestamp() ELSE d.queued_at END,
-                        started_at=CASE WHEN e.started THEN clock_timestamp() ELSE d.started_at END,
-                        withheld_at=CASE WHEN e.withheld THEN clock_timestamp() END
-                    FROM recipients e WHERE e.id=d.id AND d.state='transmitted' AND d.withheld_at IS NULL
-                        AND (e.withheld OR (d.started_at IS NULL AND (e.started OR d.queued_at IS NULL)))
+                        referenced_at=CASE WHEN e.referenced THEN COALESCE(d.referenced_at,clock_timestamp()) ELSE d.referenced_at END,
+                        retrieved_at=CASE WHEN e.retrieved THEN COALESCE(d.retrieved_at,clock_timestamp()) ELSE d.retrieved_at END,
+                        queued_at=CASE WHEN e.queued AND d.started_at IS NULL AND d.withheld_at IS NULL
+                            THEN COALESCE(d.queued_at,clock_timestamp()) ELSE d.queued_at END,
+                        started_at=CASE WHEN e.started AND d.withheld_at IS NULL
+                            THEN COALESCE(d.started_at,clock_timestamp()) ELSE d.started_at END,
+                        withheld_at=CASE WHEN e.withheld THEN COALESCE(d.withheld_at,clock_timestamp()) ELSE d.withheld_at END
+                    FROM recipients e WHERE e.id=d.id AND d.state IN ('transmitted','received')
+                        AND ((e.referenced AND d.referenced_at IS NULL) OR (e.retrieved AND d.retrieved_at IS NULL)
+                            OR (d.withheld_at IS NULL AND (e.withheld
+                                OR (d.started_at IS NULL AND (e.started OR (e.queued AND d.queued_at IS NULL))))))
                 ) SELECT count(*) FROM validated
-                SQL, [$started,$withheld,$id,$data->instance,$host->organization,json_encode($messages,JSON_THROW_ON_ERROR),
+                SQL, [$started,$withheld,$reference,$retrieved,json_encode($queue,JSON_THROW_ON_ERROR),
+                    $id,$data->instance,$host->organization,json_encode(array_values($messages),JSON_THROW_ON_ERROR),
                     $host->id])->fetchColumn();
             if ((int)$count !== count($messages)) throw Fault::hidden();
         }

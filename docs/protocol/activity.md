@@ -1,5 +1,15 @@
 # Observing an agent
 
+## Text delivery evidence
+
+After observing the reference in the native client, a relay can report the outer UUID as `referenced_message`. After returning all ordered text pages to the paired reader, it can report `retrieved_message`. These optional fields of `sessions.activity.v1` may overlap each other and the native milestones. Only a transmitted attempt on the exact binding can anchor a sample. A reference to an unrelated delivery or a batch member rejects the whole sample.
+
+History keeps each first observation as `referenced_at` and `retrieved_at`. An interrupted read has no completion time. These observations confirm transport only. They neither prove model understanding, attachment download or actual work nor change a decision. A separate `started_at` still requires the native start evidence below. A correlated reply keeps precedence. Clients without the extension provide no such evidence.
+
+All members of the original transmitted group share the observations. For an indirect delivery, details retain the individual ID and offer the head ID as `group_reference` on other members. Use the head ID for recovery, otherwise use the original message ID. Never submit the message again to test recovery.
+
+## Availability
+
 Use `SOHUB_SESSION_ACTIVITY=1` on an approved link. The server and project are display labels configured on the host. A browser cannot choose a process, read an editor, change a permission or resolve a filesystem path. Use the [profile controller](../links.md) for additional links.
 
 The enrolled host writes `sessions.activity.v1` for one current contact and its exact instance. Use the usual request UUID and deadline. Example input with synthetic values below.

@@ -1,5 +1,11 @@
 # Visual system · proposal
 
+## [Text delivery](receipt-r2.html#message)
+
+Keep the existing single check and one short status for a reference or a full text receipt. Reserve two checks for a start observation. Use the existing message information sheet, timestamp pairs and copy control. Place a brief explanation inside that sheet while retrieval remains unconfirmed. Keep chat geometry, theme tokens and notification policy unchanged.
+
+For a batch member, put its group reference and a separate copy action in details. Keep the individual ID and existing copy action intact.
+
 ## [Sending GO](approval-r1.html#decision)
 
 Keep the full-width 44 px decision button in its original slot while sending. Use a disabled button with a visible pending label and a live status. If the result is uncertain, use the same slot for the outlined receipt lookup. Keep the warning beside it. A confirmed GO has an inert button and a success status.

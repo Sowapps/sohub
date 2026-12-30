@@ -291,6 +291,8 @@ enum Operation: string
                 $fields['original_request_id'] = $uuid;
                 $fields['task'] = ActionContract::notice();
                 $fields['transmitted_at'] = $time;
+                $fields['referenced_at'] = $fields['retrieved_at'] = $time;
+                $fields['group_reference'] = $uuid;
                 $fields['steer_reason'] = ['enum'=>['editor','queue','unsupported','unconfirmed']];
                 $fields['queued_at'] = $fields['started_at'] = $fields['withheld_at'] = $fields['withdrawn_at'] = $fields['forced_at'] = $fields['placed_at'] = $time;
                 $fields['answered'] = ['const'=>true];

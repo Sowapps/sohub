@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Following a long message](receipt-r2.html#message)
+
+The sender needs to tell a reference from a complete text transfer and actual processing. Use the existing message line. Its details retain each observed timestamp and explain recovery with the original identifier. Opening details and copying that identifier can never repeat the request.
+
 ## [One-tap approval](approval-r1.html#decision)
 
 Tap GO once on the current proposal. The same control immediately shows that the decision is being sent. If connectivity fails after submission, check the original receipt in place. Only a matching receipt or confirmed history settles the decision. Acceptance does not imply execution.

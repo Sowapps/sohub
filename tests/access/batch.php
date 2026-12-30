@@ -83,11 +83,16 @@ $proof = $acknowledge($head,'transmitted',$ackId);
 $f->check($proof===$acknowledge($head,'transmitted',$ackId) && !$imageAccess($group[2]['attempt_id']),
     'One idempotent acknowledgement closes every image grant');
 $signal(['queued_messages'=>[$ids[1]]],9,404);
-$signal(['queued_messages'=>[$ids[0]]],8);
+$signal(['referenced_message'=>$ids[1]],8,404);
+$signal(['retrieved_message'=>$ids[1]],8,404);
+$signal(['referenced_message'=>$ids[0],'queued_messages'=>[$ids[0]]],8);
 $queued = $history();
-$signal(['started_message'=>$ids[0]],7);
+$signal(['started_message'=>$ids[0],'retrieved_message'=>$ids[0]],7);
 $started = $history();
 foreach ($ids as $id) {
+    $f->check(isset($queued[$id]['referenced_at'],$started[$id]['retrieved_at'])
+        && !isset($queued[$id]['retrieved_at']) && ($queued[$id]['group_reference']??null)===($id===$ids[0]?null:$ids[0]),
+        'The delivered group has one recovery reference and independent receipt phases');
     $f->check(isset($queued[$id]['transmitted_at'],$queued[$id]['queued_at'],$started[$id]['started_at'])
         && !isset($queued[$id]['started_at']) && !isset($started[$id]['answered'])
         && $started[$id]['deliveries'][0]['state']==='transmitted','Queue and start are independent per message');

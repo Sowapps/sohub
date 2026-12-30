@@ -84,15 +84,19 @@ $f->check(array_column($call(Operation::History,$filter)['items'],null,'id')[$le
 $queue = ['client'=>'codex','queued_messages'=>[$left['id']]];
 $start = ['client'=>'codex','started_message'=>$left['id']];
 $report('working',7,404,$queue);
+$report('working',7,404,['referenced_message'=>$left['id']]);
 $simulate($left,$f->id('live.run'),$key);
 $report('working',7,400,$queue+$start);
 $latest = fn () => array_column($call(Operation::History,$filter)['items'],null,'id')[$left['id']];
 $priorSample = $see();
 $report('idle',7,404,['queued_messages'=>[$left['id'],$right['id']]]+$queue+$answeredInput);
 $f->check($see()===$priorSample && !isset($latest()['queued_at']),'A foreign reference rolls back the entire report');
-$report('working',7,200,$queue+$answeredInput);
+$report('working',7,404,['retrieved_message'=>$right['id']]+$queue);
+$report('working',7,200,['referenced_message'=>$left['id']]+$queue+$answeredInput);
 $f->check($see()['observed_at']>$priorSample['observed_at'],'Repeated reports of the same turn keep presence fresh');
 $queued = $latest();
+$f->check(isset($queued['referenced_at']) && !isset($queued['retrieved_at']) && !isset($queued['group_reference']),
+    'A reference is not proof of the complete text');
 $f->check(isset($queued['queued_at']) && !isset($queued['started_at']) && !isset($queued['answered']),
     'Queue does not imply processing');
 $f->sql("UPDATE contact_point SET capabilities=capabilities || '[\"turn.steer.v1\"]'::jsonb WHERE id=?",[$contact]);
@@ -105,13 +109,15 @@ $f->check(!isset($before['steer_message']) && ($after['steer_message']??null)===
     'Signal a queued input only to an opted-in host, without a second dispatch');
 $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$otherHost['credential'])['steer_message']),
     'Queue signals stay on the original binding');
-$report('working',6,200,['queued_messages'=>[$message['id']]]+$start);
+$report('working',6,200,['queued_messages'=>[$message['id']],'retrieved_message'=>$left['id']]+$start);
 $received = array_column($call(Operation::History,$filter)['items'],null,'id')[$message['id']];
 $f->check($received['answered'] && !isset($received['started_at']) && !isset($received['queued_at']),
     'Only live milestones in a mixed sample take effect');
 $f->check(!isset($call(Operation::Poll, ['hub_queue'=>$contact], bearer:$key)['steer_message']),
     'Starting ends a queue intervention');
 $began = $latest();
+$f->check(isset($began['retrieved_at']) && $began['referenced_at']===$queued['referenced_at'],
+    'Retrieval can accompany a confirmed native start');
 $f->check(isset($began['started_at']) && $began['queued_at']===$queued['queued_at']
     && $began['deliveries'][0]['state']==='transmitted','Start does not imply a reply');
 $report('working',5,200,$queue);
@@ -123,7 +129,9 @@ $report('working',4,200,$withheld);
 $held = $latest();
 $f->check(isset($held['withheld_at']) && !isset($held['answered']) && $held['started_at']===$began['started_at']
     && $held['deliveries'][0]['state']==='transmitted','Mixed input keeps the reply on the host');
-$report('idle',3,200,$withheld);
+$report('idle',3,200,$withheld+['retrieved_message'=>$left['id'],'referenced_message'=>$left['id']]);
+$f->check($latest()['retrieved_at']===$began['retrieved_at'] && $latest()['referenced_at']===$queued['referenced_at'],
+    'Repeated receipt after local intervention preserves each first observation');
 $f->check($latest()['withheld_at']===$held['withheld_at'], 'The first local intervention time is stable');
 // An independent client reports only evidence on its own registered instance.
 $alternate = ['contact_point_id'=>$otherContact,'instance'=>$f->id('another.run'),'client'=>'External runner'];

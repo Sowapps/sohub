@@ -244,6 +244,23 @@ module.exports = async function settings(context,base) {
         await page.locator('.messageTitle button').tap();
         assert(!evidence.includes(copy.separateExplanation));
         const saved=history[0];
+        const group='f5a36dc3-415c-4454-b56a-6b4cec41e66e';
+        history[0]={...saved,answered:false,queued_at:null,started_at:null,received_at:null,
+            referenced_at:'2026-12-24T11:12:09Z',group_reference:group,deliveries:[{state:'transmitted'}]};
+        await page.evaluate(()=>syncHistory());
+        await page.getByText(copy.referenceOnly,{exact:true}).waitFor();
+        assert.equal(await page.locator('.receiptMark').innerText(),'✓');
+        await page.locator('.bubbleOptions').tap();
+        await page.getByText(copy.messageInfo,{exact:true}).tap();
+        assert((await page.locator('#messageOptions dl').innerText()).includes(group));
+        await page.getByText(copy.groupRecoveryHelp,{exact:true}).waitFor();
+        await page.getByText(copy.copyGroupReference,{exact:true}).waitFor();
+        await page.locator('.messageTitle button').tap();
+        history[0].retrieved_at='2026-12-24T11:12:11Z';
+        await page.evaluate(()=>syncHistory());
+        await page.getByText(copy.textRetrieved,{exact:true}).waitFor();
+        assert.equal(await page.locator('.receiptMark').innerText(),'✓');
+        assert.equal(await page.getByText(copy.clientStarted,{exact:true}).count(),0);
         history[0]={...saved,answered:false,content:{...saved.content,timing:'steer'},
             started_at:null,received_at:null,deliveries:[{state:'transmitted'}]};
         await page.evaluate(()=>syncHistory());

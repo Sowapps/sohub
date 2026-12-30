@@ -237,6 +237,8 @@ function deliveryLabel(item, chat) {
     }
     if (item.state !== 'transmitted') return fallback;
     if (item.startedAt) return t.clientStarted;
+    if (item.retrievedAt) return t.textRetrieved;
+    if (item.referencedAt) return t.referenceOnly;
     if (separate) return t.separateQueued;
     if (guide) return t.guideSent;
     if (item.queuedAt) return t.clientQueue;
@@ -360,6 +362,7 @@ function historyRows(chat,result,head) {
             steerReason:item.steer_reason, resolution:item.resolution, reactions:item.reactions,
             queuedAt:item.queued_at, startedAt:item.started_at, withheldAt:item.withheld_at, withdrawnAt:item.withdrawn_at, forcedAt:item.forced_at, placedAt:item.placed_at, expiresAt:item.expires_at, answers:!!item.content?.answers, answered:item.answered,
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
+            referencedAt:item.referenced_at, retrievedAt:item.retrieved_at, groupReference:item.group_reference,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
             dictation:item.content?.dictation,
             operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
@@ -554,9 +557,10 @@ function renderChat() {
             const line = byline(item, active);
             if (item.direction==='outgoing' && !item.observed && !item.withheldAt && !item.withdrawnAt
                 && ['transmitted','received','read'].includes(item.state)
-                && (item.startedAt || item.queuedAt || item.receivedAt || item.state!=='transmitted')) {
+                && (item.startedAt || item.queuedAt || item.referencedAt || item.retrievedAt || item.receivedAt || item.state!=='transmitted')) {
                 const mark = element('span',item.startedAt ? '✓✓' : '✓','receiptMark');
-                mark.title = item.startedAt ? t.clientStarted : t.confirmedAt;
+                mark.title = item.startedAt ? t.clientStarted : item.retrievedAt ? t.textRetrieved
+                    : item.referencedAt ? t.referenceReceived : t.confirmedAt;
                 mark.setAttribute('role','img');
                 mark.setAttribute('aria-label',mark.title);
                 line.append(' ',mark);

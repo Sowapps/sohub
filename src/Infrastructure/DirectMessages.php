@@ -421,6 +421,11 @@ final readonly class DirectMessages implements Mailbox
                      WHERE a.contact_id=m.target_id AND a.instance_id=m.target_instance_id AND a.steer_blocked_message=m.id
                         AND a.observed_at>statement_timestamp()-interval '15 seconds') END AS steer_reason,
                 to_char(proof.queued_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS queued_at,
+                to_char(proof.referenced_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS referenced_at,
+                to_char(proof.retrieved_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS retrieved_at,
+                CASE WHEN m.source_id=s.source AND proof.referenced_at IS NOT NULL THEN (
+                    SELECT b.head_message FROM ($members) b WHERE b.member_delivery=d.id
+                ) END AS group_reference,
                 to_char(proof.withheld_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS withheld_at,
                 to_char(proof.started_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS started_at,
                 to_char(m.withdrawn_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS withdrawn_at,
@@ -548,7 +553,8 @@ final readonly class DirectMessages implements Mailbox
             }
             if (isset($row['steer_reason'])) $item['steer_reason']=$row['steer_reason'];
             if ($row['answered'] || $row['batch_answered']) $item['answered'] = true;
-            foreach (['transmitted_at','queued_at','started_at','withheld_at','withdrawn_at','forced_at','placed_at','received_at'] as $timestamp) {
+            if (isset($row['group_reference'])) $item['group_reference']=$row['group_reference'];
+            foreach (['transmitted_at','queued_at','referenced_at','retrieved_at','started_at','withheld_at','withdrawn_at','forced_at','placed_at','received_at'] as $timestamp) {
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
             if ($row['unopened']) $item['unopened'] = true;

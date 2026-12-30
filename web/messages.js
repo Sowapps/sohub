@@ -402,6 +402,8 @@ const messageView = (() => {
             if (item.acceptedAt) add(t.registeredAt,date(item.acceptedAt));
             if (item.transmittedAt) add(t.submittedAt,date(item.transmittedAt));
             if (item.queuedAt) add(t.clientQueue,date(item.queuedAt));
+            if (item.referencedAt) add(t.referenceReceived,date(item.referencedAt));
+            if (item.retrievedAt) add(t.textRetrieved,date(item.retrievedAt));
             if (item.startedAt) add(t.clientStarted,date(item.startedAt));
             if (item.withheldAt) add(t.replyWithheld,date(item.withheldAt));
             if (item.forcedAt) add(t.forced,date(item.forcedAt));
@@ -413,19 +415,25 @@ const messageView = (() => {
                 else if (item.state==='recorded' && (item.timing==='steer' || item.forcedAt)
                     && chat.point.activity?.client?.toLowerCase()==='codex') add(t.guide,t.interruptionPending);
             }
+            const incomplete = !incoming && item.referencedAt && !item.retrievedAt
+                && !item.observed && !item.withdrawnAt && !item.withheldAt && !item.answered && !item.startedAt;
+            if (incomplete && !item.earlier) add(t.textRecovery,item.groupReference ? t.groupRecoveryHelp : t.textRecoveryHelp);
             add(t.messageId,item.id);
+            if (item.groupReference) add(t.groupReference,item.groupReference);
             touch.fillSheet(dialog,heading,info);
-            action(t.copyId,async()=>{
-                try { await navigator.clipboard.writeText(item.id); dialog.close(); touch.say(t.copied); }
+            const copyReference = (label,id) => action(label,async()=>{
+                try { await navigator.clipboard.writeText(id); dialog.close(); touch.say(t.copied); }
                 catch {
                     const field = element('textarea','');
-                    field.value = item.id;
+                    field.value = id;
                     field.readOnly = true;
-                    field.setAttribute('aria-label',t.copyId);
+                    field.setAttribute('aria-label',label);
                     touch.fillSheet(dialog,heading,field);
                     field.select();
                 }
             },'copy');
+            copyReference(t.copyId,item.id);
+            if (item.groupReference) copyReference(t.copyGroupReference,item.groupReference);
             if (dialog.style.top) dialog.style.top = Math.max(8,Math.min(parseFloat(dialog.style.top),innerHeight-dialog.offsetHeight-8))+'px';
             close.focus({preventScroll:true});
         }

@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Partial delivery](receipt-r2.html#message)
+
+Give each claim its own evidence. Receipt of a pointer, complete text retrieval and work beginning are distinct. A reply still takes precedence. Keep an unconfirmed read recoverable through the message identifier in details. Protect the original request from accidental resubmission. Never infer a read from elapsed time, message size or an open conversation.
+
 ## [Approving the displayed revision](approval-r1.html#decision)
 
 Preserve the active tap across history refreshes while the same proposal remains valid. Activate only on a completed tap, click or keyboard action. Dragging, cancellation, a preview and a superseded revision cannot approve a plan. Give immediate feedback inside the button and lock the decision before waiting for a receipt. After a lost response, offer verification of that request only.
