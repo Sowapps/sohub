@@ -92,18 +92,24 @@ final readonly class SubmissionRequest
         $images = array_merge($this->images, ...array_column($this->following, 'images'));
         if ($paths !== null && count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
         $origins = [];
+        $parents = [];
         if ($this->following) {
             foreach ([$this, ...$this->following] as $part) {
                 if ($part->dictation) $origins[$part->message] = $part->dictation;
+                if ($part->parent) $parents[$part->message] = $part->parent;
             }
         }
+        // A cue must work with existing paged readers. Key by the original message ID
+        // because a single message can span several pages. Never quote the head for the group.
         $cue = new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel,
-            'Read the full mobile text via sohub_message with message_id='.$this->message
-            .' and the contact from sohub_status after sohub_route. Read every page. Reply once. For older tools see the agent guide.'
-            .($paths === null ? ' Use sohub_photo with the outer UUID and each returned image ID.' : '')
+            'Read all pages via sohub_message with message_id='.$this->message
+            .' and contact from sohub_status after sohub_route. Reply once. Older tools: see agent guide.'
+            .($paths === null ? ' Use sohub_photo with outer UUID and each image ID.' : '')
+            .($parents ? ' Quoted IDs by message: '.json_encode($parents, JSON_THROW_ON_ERROR) : '')
             .($origins ? ' Dictation by message: '.json_encode($origins, JSON_THROW_ON_ERROR) : ''),
-            $this->deadline, $paths === null ? [] : $images, $this->guideAt, $this->parent, $this->excerpt,
+            $this->deadline, $paths === null ? [] : $images, $this->guideAt,
+            $this->following ? null : $this->parent, $this->following ? null : $this->excerpt,
             nativeQueue: $this->nativeQueue, dictation: $this->following ? null : $this->dictation);
         return $paths ? $cue->withPaths($paths) : $cue;
     }
@@ -128,8 +134,13 @@ final readonly class SubmissionRequest
             if ($part->images || $part->attempt !== $original->attempt || $part->message !== $original->message) {
                 throw new \LogicException('Mismatched native input.');
             }
-            $items[] = ['id'=>$part->message, 'text'=>$part->text]
+            $item = ['id'=>$part->message, 'text'=>$part->text]
                 + ($original->dictation ? ['dictation'=>$original->dictation] : []);
+            if ($original->parent) {
+                $item['reply_context'] = ['id'=>$original->parent];
+                if ($original->excerpt !== null) $item['reply_context']['excerpt'] = $original->excerpt;
+            }
+            $items[] = $item;
         }
         $text = 'Ordered mobile messages, reply once: '.json_encode($items,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -138,7 +149,8 @@ final readonly class SubmissionRequest
     }
 
     // Called only on an authenticated response to the original dispatch.
-    public static function fromDispatch(array $payload, string $requestId, ?int $guideAt = null, bool $batch = false): ?self
+    public static function fromDispatch(array $payload, string $requestId, ?int $guideAt = null,
+        bool $batch = false, bool $batchReplies = false): ?self
     {
         Contract::received(Operation::Dispatch, $payload);
         $result = (object) $payload['result'];
@@ -159,7 +171,8 @@ final readonly class SubmissionRequest
             foreach ([$first, ...$result->following] as $index => $item) {
                 $part = (array) $item;
                 $body = (array) ($part['content'] ?? []);
-                if (isset($part['state']) || array_key_exists('following', $part) || isset($part['reply_context'])
+                if (isset($part['state']) || array_key_exists('following', $part)
+                    || (!$batchReplies && isset($part['reply_context']))
                     || isset($body['form']) || isset($body['answers']) || !is_string($body['text'] ?? null)
                     || preg_match('/\bgo\b/iu', $body['text'])
                     || ($body['timing'] ?? null) !== ($first['content']['timing'] ?? null)
@@ -186,9 +199,10 @@ final readonly class SubmissionRequest
         // A person can force a message between the poll and this response. It is then guidance from now.
         $guideAt = ($content->timing ?? null) === 'steer' ? $guideAt ?? time() : null;
         $reference = (object) ($result->reply_context ?? []);
+        if (($reference->id ?? null) === $result->message_id) return null;
         $answers = null;
         if (isset($content->answers)) {
-            if (!isset($reference->id) || $reference->id === $result->message_id
+            if (!isset($reference->id)
                 || !in_array($result->channel, ['web','phone'], true)
                 || (isset($content->timing) && $content->timing !== 'steer') || strlen($content->text) > 8192) return null;
             // Only dispatch may overlay effective steer timing on an already validated answer.

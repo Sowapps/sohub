@@ -327,9 +327,49 @@ module.exports = async function guided(context, base) {
         const buttons=race.locator('#history .planCard[data-state=open] .questionSend');
         await buttons.first().waitFor();
         await race.waitForFunction(()=>active.initialized);
+        const finger=await race.context().newCDPSession(race);
+        const gesture=(type,point)=>finger.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+        const press=async ()=>{
+            await buttons.last().scrollIntoViewIfNeeded();
+            const box=await buttons.last().boundingBox();
+            const point={x:box.x+box.width/2,y:box.y+box.height/2};
+            await gesture('touchStart',point);
+            return point;
+        };
+        await press();
+        await gesture('touchCancel');
+        const start=await press();
+        await gesture('touchMove',{...start,x:start.x+24});
+        await gesture('touchMove',start);
+        await gesture('touchEnd');
+        // The second finger lands and lifts outside the button while the first
+        // remains still. The button itself sees only the first start and end.
+        await buttons.last().evaluate(button=>{
+            const box=button.getBoundingClientRect();
+            const first=new Touch({identifier:1,target:button,clientX:box.left+box.width/2,clientY:box.top+box.height/2});
+            const second=new Touch({identifier:2,target:document.body,clientX:5,clientY:5});
+            const dispatch=(type,changed,touches)=>changed.target.dispatchEvent(new TouchEvent(type,
+                {bubbles:true,cancelable:true,touches,changedTouches:[changed]}));
+            for (const simultaneous of [false,true]) {
+                dispatch('touchstart',first,[first]);
+                dispatch('touchstart',second,[first,second]);
+                dispatch('touchend',second,simultaneous?[]:[first]);
+                dispatch('touchend',first,[]);
+            }
+            dispatch('touchstart',first,[first]);
+            window.dispatchEvent(new Event('blur'));
+            dispatch('touchend',first,[]);
+        });
+        assert.equal(await race.evaluate(()=>!!active.formPending),false);
+        assert.equal(await buttons.last().innerText(),'GO');
+        assert.equal(holds.size,0);
         const send=async ()=>{
             const sent=race.waitForRequest(req=>req.url().includes('messages.send'));
-            await buttons.last().click();
+            await press();
+            await race.evaluate(()=>renderChat());
+            await gesture('touchEnd');
+            assert.equal(await buttons.last().innerText(),require('../../web/locales/fr.json').pending);
+            assert(await buttons.last().isDisabled());
             return (await sent).postDataJSON().input.in_reply_to;
         };
         assert.equal(await send(),earlier.id);

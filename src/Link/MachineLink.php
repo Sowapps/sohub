@@ -91,13 +91,15 @@ final readonly class MachineLink
             if ($native) $request['input']['native_queue'] = true;
             $batch = ($entry['batch_limit'] ?? null) === 5 && $binding->acceptsBatch($entry['id']);
             if ($batch) $request['input']['batch_limit'] = 5;
+            $batchReplies = $batch && ($entry['batch_replies'] ?? false);
+            if ($batchReplies) $request['input']['batch_replies'] = true;
             try {
                 $payload = $this->call(Operation::Dispatch, $request);
             } catch (LinkOutdated) {
                 // Withdrawn or forced since the poll. Nothing was handed over: the next poll tells the new state.
                 continue;
             }
-            $submission = SubmissionRequest::fromDispatch($payload, $request['request_id'], $guideAt, $batch);
+            $submission = SubmissionRequest::fromDispatch($payload, $request['request_id'], $guideAt, $batch, $batchReplies);
             if (!$submission || $submission->nativeQueue !== $native || $submission->delivery !== $entry['id'] || $submission->instance !== $entry['instance']
                 || $submission->contact !== $entry['contact_point_id'] || $submission->deadline > $deadline
                 || ($steer && $submission->message !== $steer) || $submission->revision !== 1 + $entry['revision']) {

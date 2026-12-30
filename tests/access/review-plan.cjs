@@ -11,7 +11,8 @@ module.exports = async function reviewPlan(context,base) {
     const point={id:crypto.randomUUID(),name:'Review studio',capabilities:['text.receive.v1']};
     const other={...point,id:crypto.randomUUID(),name:'Other studio'};
     let hold, release, recorded=false, envelope, unopened=false;
-    const receipts=[];
+    const receipts=[], lookups=[];
+    let decision;
     const rows=Array.from({length:50},(_,i)=>({id:crypto.randomUUID(),contact_point_id:point.id,
         direction:'incoming',created_at:new Date(Date.now()-i*60000).toISOString(),
         content:{text:'Update '+i+' '+ 'Text '.repeat(60)},deliveries:[{state:'received'}]}));
@@ -41,10 +42,17 @@ module.exports = async function reviewPlan(context,base) {
             return route.abort();
         }
         if (request.method()!=='GET') {
-            writes.push(request.postDataJSON().input);
+            decision=request.postDataJSON();
+            writes.push(decision.input);
             return route.abort(); // Lost response must never result in a second GO.
         }
         let result={items:[]};
+        if (url.pathname.endsWith('messages.get.v1') && p.has('original_request_id')) {
+            lookups.push(p.get('original_request_id'));
+            if (lookups.length===1) return route.fulfill({status:404,json:{error:{code:'not_found'}}});
+            result={...decision.input,id:crypto.randomUUID(),contact_point_id:point.id,
+                deliveries:[{state:'recorded'}],created_at:new Date().toISOString()};
+        }
         if (url.pathname.endsWith('messages.get.v1') && p.get('message_id')===plan.id) result=plan;
         if (url.pathname.endsWith('contacts.list.v1')) result.items=[point,other];
         if (url.pathname.endsWith('messages.list.v1')) {
@@ -104,7 +112,11 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(await log.locator('article').count(),5);
         assert.deepEqual(writes,[]);
         await shortcut.tap();
-        await detail.getByRole('button',{name:'GO',exact:true}).tap();
+        const approve=detail.getByRole('button',{name:'GO',exact:true});
+        // After a swipe Chromium can omit the synthetic click. The completed tap still counts.
+        await approve.evaluate(node=>node.addEventListener('click',event=>event.stopImmediatePropagation(),
+            {capture:true,once:true}));
+        await approve.tap();
         await detail.locator('[data-state=unconfirmed]').waitFor();
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
@@ -118,6 +130,15 @@ module.exports = async function reviewPlan(context,base) {
         assert.equal(writes[0].in_reply_to,plan.id);
         assert.deepEqual(writes[0].content.answers,[{id:'decision',values:['GO']}]);
         assert(history.slice(2).every(([start,size])=>!start && size===5));
+        const verify=detail.locator('.questionCheck');
+        await verify.tap();
+        await detail.getByText(copy.noProof,{exact:true}).waitFor();
+        assert(await detail.locator('.questionSend').isHidden());
+        await verify.tap();
+        await detail.getByText(copy.planApproved,{exact:true}).waitFor();
+        assert.deepEqual(lookups,[decision.request_id,decision.request_id]);
+        assert.equal(writes.length,1);
+        assert(await detail.locator('.questionSend').isDisabled());
 
         // A fresh visit cannot revive an expired decision. Opening the list
         // and its detail is still possible and sends no new message.

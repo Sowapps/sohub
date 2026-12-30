@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Envoyer un GO</title>
+<style>
+:root{font:100%/1.45 system-ui,sans-serif;--surface:#fff;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;--warn:#925009;--ok:#156543;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#142732;--floor:#0b1821;--ink:#eaf6ff;--accent:#7dceff;--warn:#ffd990;--ok:#82deb0}}
+*{box-sizing:border-box}body{max-width:420px;min-height:100dvh;margin:0 auto;border-top:4px solid var(--accent);background:var(--surface);padding:0 14px 20px}
+header,section,label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+h1{font-size:1.125rem;margin:0}article{padding:14px;background:var(--floor);border-radius:16px}
+h2{font-size:1.0625rem;margin:.5rem 0}p{margin:.5rem 0 1rem;font-size:.9375rem}
+section{padding:10px;background:var(--surface);border-radius:10px}small,output{display:block;font-size:.875rem}
+button{font:inherit;font-weight:bold;min-height:44px;border-radius:10px;background:var(--accent);color:var(--surface);width:100%;border:0}
+button:disabled{background:var(--surface);color:var(--ink)}button.check{background:var(--surface);border:1px solid var(--accent);color:var(--accent)}
+output{margin-top:8px;font-weight:600;min-height:1.45em}output.warn{color:var(--warn)}output.ok{color:var(--ok)}
+footer{margin-top:1.5rem}label{justify-content:start}a{color:var(--accent)}
+</style>
+<body>
+<header><h1>Atelier · Codex</h1></header>
+<article id="decision">
+<small>Plan proposé</small>
+<h2>Retrouver les messages cités</h2>
+<p>Lire les réponses dans l’ordre avec leur contexte.</p>
+<section><div><small>Durée</small><strong>20 min</strong></div><div><small>Progression</small><strong>60 % → 70 %</strong></div></section>
+<h2>Envoi groupé</h2>
+<p>La session reçoit chaque réponse avec sa propre citation.</p>
+<button id="go">GO</button>
+<button id="check" class="check" hidden>Vérifier cet envoi</button>
+<output id="receipt"></output>
+</article>
+<footer><small>Simulation locale</small>
+<label><input id="loss" type="checkbox" checked>Simuler une réponse perdue</label>
+<a href="approval-r1.html#decision" onclick="location.reload();return false">Recommencer</a></footer>
+<script>
+const go=document.querySelector('#go'), check=document.querySelector('#check'), receipt=document.querySelector('#receipt');
+function confirmed(){
+    check.hidden=true;
+    go.hidden=false;
+    go.textContent='GO';
+    receipt.textContent='GO envoyé';
+    receipt.className='ok';
+}
+go.onclick=()=>{
+    go.disabled=true;
+    const loss=document.querySelector('#loss');
+    loss.disabled=true;
+    go.textContent=receipt.textContent='Envoi…';
+    setTimeout(()=>{
+        if(!loss.checked) return confirmed();
+        go.hidden=true;
+        check.hidden=false;
+        receipt.className='warn';
+        receipt.textContent='Réponse non confirmée. Vérifie son état et ne la renvoie pas.';
+    },1200);
+};
+check.onclick=confirmed;
+</script>
+</body></html>

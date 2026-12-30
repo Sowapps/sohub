@@ -260,7 +260,12 @@ const questionBoard = (() => {
 
     function wire(state) {
         const { node } = state;
-        state.send.addEventListener('click', () => submit(state));
+        if (state.item.form[0].plan) {
+            touch.tap(state.send, () => {
+                if (active === state.chat && !document.hidden && state.send.isConnected
+                    && registry.get(active)?.get(state.id) === state) void submit(state);
+            });
+        } else state.send.addEventListener('click', () => submit(state));
         state.check.addEventListener('click', () => verify(state));
         node.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && !event.ctrlKey && !event.altKey
@@ -350,7 +355,12 @@ const questionBoard = (() => {
         // A completed decision stays legible, with every native control inert.
         if (node.disabled !== closed) node.disabled = closed;
         state.send.hidden = !closed && (m !== 'open' || !!state.form && !state.form.ready());
-        if (state.send.disabled !== closed) state.send.disabled = closed;
+        const approving = !!state.item.form[0].plan && state.sending && !closed;
+        if (state.send.disabled !== (closed || approving)) state.send.disabled = closed || approving;
+        if (state.item.form[0].plan) {
+            const label = approving ? copy('pending') : 'GO';
+            if (state.send.textContent !== label) state.send.textContent = label;
+        }
         if (state.send.hidden || closed) state.jump?.remove();
         set(state.send, 'aria-disabled', String(locked || !navigator.onLine));
         state.check.hidden = !(m === 'unconfirmed' && rights.includes('messages.get'));

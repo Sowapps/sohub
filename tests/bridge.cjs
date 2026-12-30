@@ -527,6 +527,7 @@ async function sharing(phone, lines) {
             await phone.waitForFunction(()=>document.querySelector('#interrupt[data-mode=native]:not([data-pending]):enabled'));
             // Hold a private turn until three transmissions are proven in the hub.
             const barrier = e.TEST_LEDGER+'/../held';
+            const replies=[];
             await local('Private browser barrier');
             for (let i=0; i<80 && !fs.existsSync(barrier); ++i) await phone.waitForTimeout(100);
             assert(fs.existsSync(barrier));
@@ -543,7 +544,7 @@ async function sharing(phone, lines) {
                 console.log('Busy sample before burst · highest usage, capacity, reset seconds', budget());
                 const tapped=[];
                 for (const text of batch) {
-                    // A reply in the middle must keep all three native turns separate.
+                    // Whichever poll claims the middle message, only it quotes Guided result.
                     if (text==='queue 1') {
                         await result.locator('.bubbleOptions').click();
                         await click(phone, copy.reply);
@@ -573,12 +574,16 @@ async function sharing(phone, lines) {
                 assert(ids.every(id=>/^[0-9a-f-]{36}$/.test(id)) && new Set(ids).size===3);
                 // Synthetic environment only. Use database precision, never rounded UI labels.
                 const timings=execFileSync('psql',['-XAtq','-v','ON_ERROR_STOP=1','-c',
-                    "SELECT round(extract(epoch from m.created_at)*1000),round(extract(epoch from d.queued_at)*1000),round(extract(epoch from e.observed_at)*1000) "+
+                    "SELECT round(extract(epoch from m.created_at)*1000),round(extract(epoch from d.queued_at)*1000),round(extract(epoch from e.observed_at)*1000),a.batch_head IS NULL "+
                     "FROM message m JOIN delivery d ON d.message_id=m.id JOIN delivery_attempt a ON a.delivery_id=d.id "+
                     "JOIN delivery_evidence e ON e.attempt_id=a.id AND e.evidence='transmitted' WHERE d.started_at IS NULL AND "+
                     "m.id IN ('"+ids.join("','")+"') ORDER BY m.created_at,m.id"],{encoding:'utf8'}).trim().split('\n')
-                    .map(line=>line.split('|').map(Number));
+                    .map(line=>line.split('|').map((field,index)=>index===3 ? field==='t' : Number(field)));
                 assert.equal(timings.length,3);
+                for (const [i,row] of timings.entries()) {
+                    if (row[3]) replies.push({text:['Photos received','Reply to queue 1','Reply to queue 2'][i],ids:[]});
+                    replies.at(-1).ids.push(ids[i]);
+                }
                 assert(timings.every(([accepted,native,submitted],i)=>accepted>=tapped[i] && submitted>=accepted && native>=accepted));
                 console.log('Busy batch ms to hub / submission / native queue report',JSON.stringify(
                     timings.map(([accepted,native,submitted],i)=>[accepted-tapped[i],submitted-tapped[i],native-tapped[i]])));
@@ -595,8 +600,13 @@ async function sharing(phone, lines) {
                     console.log('Replaced the driver with all three messages still queued');
                 }
             } finally { fs.rmSync(barrier,{force:true}); }
-            for (const [i,text] of ['Photos received','Reply to queue 1','Reply to queue 2'].entries()) {
-                await articles.nth(16+i).filter({hasText:text}).waitFor();
+            for (const [i,{text,ids}] of replies.entries()) {
+                const answer=articles.nth(16+i).filter({hasText:text});
+                await answer.waitFor();
+                assert.deepEqual(await phone.evaluate(index=>{
+                    const row=active.history[index];
+                    return row.replySources ?? [row.replyTo];
+                },16+i),ids);
                 await expectStatus(lines, 'Reply confirmed.');
             }
             assert.equal(await draft.evaluate(node=>node.value),'Unrelated text');

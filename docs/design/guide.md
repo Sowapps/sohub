@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Approving the displayed revision](approval-r1.html#decision)
+
+Preserve the active tap across history refreshes while the same proposal remains valid. Activate only on a completed tap, click or keyboard action. Dragging, cancellation, a preview and a superseded revision cannot approve a plan. Give immediate feedback inside the button and lock the decision before waiting for a receipt. After a lost response, offer verification of that request only.
+
 ## [Answering a terminal permission](permission-r38.html#permission)
 
 Show the exact request and all native labels, including any scope or command prefix, before a response. Keep terminal text inert and separate from the controls. Open without a default. Only the explicit send action transmits the selected choice. Lock the choices on submission or a changed request. Distinguish a queued response, confirmed delivery, refusal and an uncertain result. Never resend automatically.

@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Sending GO](approval-r1.html#decision)
+
+Keep the full-width 44 px decision button in its original slot while sending. Use a disabled button with a visible pending label and a live status. If the result is uncertain, use the same slot for the outlined receipt lookup. Keep the warning beside it. A confirmed GO has an inert button and a success status.
+
 ## [Terminal permission](permission-r38.html#permission)
 
 Use the first position in the Interactions drawer. Put literal terminal text on the inset surface in wrapping monospace. Keep each complete radio label in a single tappable row at least 44 px tall. Leave a line of status at the send control. A fresh read takes at least one row. A background check preserves the content, selection and focus while the same request remains valid.

@@ -147,7 +147,16 @@ const touch = (() => {
     const waiting = new Set();
     const lift = () => { down = 0; for (const go of waiting) go(); waiting.clear(); };
     const still = () => down && performance.now()-down < 10000 ? new Promise(resolve => { waiting.add(resolve); setTimeout(resolve,10000); }) : Promise.resolve();
-    document.addEventListener('touchstart', event => { if (event.target.closest?.('#rows')) down = performance.now(); },{capture:true,passive:true});
+    // A second finger can land and lift outside the original control. Invalidate
+    // its tap in capture phase, even when the target stops propagation.
+    let touchSequence = 0;
+    const interruptTap = () => { touchSequence++; };
+    document.addEventListener('visibilitychange', interruptTap);
+    window.addEventListener('blur', interruptTap);
+    document.addEventListener('touchstart', event => {
+        interruptTap();
+        if (event.target.closest?.('#rows')) down = performance.now();
+    }, {capture:true,passive:true});
     for (const name of ['touchend','touchcancel']) window.addEventListener(name,event => { if (!event.touches.length) setTimeout(lift,0); },{capture:true,passive:true});
 
     // Long press, right click or the menu key. The touch that opened the menu never activates the item itself.
@@ -328,11 +337,41 @@ const touch = (() => {
         const chat = document.querySelector('#conversation');
         if (chat) hold(chat,'.imageRail button:first-child, #history .imageRail button',node => attachments.options(node));
     });
+    // Android may omit the synthetic click immediately after scrolling. Consume
+    // a completed stationary tap once. Keyboard and mouse retain native clicks.
+    function tap(button, activate) {
+        let hit;
+        const moved = at => !at || at.identifier !== hit.start.identifier ||
+            Math.hypot(at.clientX - hit.start.clientX, at.clientY - hit.start.clientY) > 10;
+        button.addEventListener('click', activate);
+        button.addEventListener('touchstart', event => {
+            hit = event.touches.length === 1 && active && !button.disabled
+                ? {start:event.touches[0], chat:active, visit:active.visit, sequence:touchSequence} : null;
+        }, {passive:true});
+        button.addEventListener('touchmove', event => {
+            if (hit && (event.touches.length !== 1 || moved(event.touches[0]))) hit.moved = true;
+        }, {passive:true});
+        for (const name of ['pointercancel','contextmenu','touchcancel']) {
+            button.addEventListener(name, () => { hit = null; });
+        }
+        button.addEventListener('touchend', event => {
+            const end = event.changedTouches[0];
+            const valid = hit && hit.sequence === touchSequence && !hit.moved && !event.touches.length && !moved(end)
+                && active === hit.chat && active.visit === hit.visit
+                && !document.hidden && !button.disabled && button.isConnected
+                && button.contains(document.elementFromPoint(end.clientX,end.clientY));
+            hit = null;
+            if (!event.cancelable || event.defaultPrevented) return;
+            event.preventDefault();
+            if (valid) activate();
+        }, {passive:false});
+    }
+
     function sessionEdge(event) {
         const gap = event.clientX - document.querySelector('#history').getBoundingClientRect().left;
         return view === 'contacts' && innerWidth < 860 && event.clientX >= 24 && gap >= 24 && gap <= 56
             && !(window.visualViewport?.scale > 1.01)
             && !event.target.closest('a,button,input,textarea,select,summary,pre,table,.tableWrap,img,.questionCard,.imageRail');
     }
-    return {sessionEdge,say,menu,fillSheet,hold,icon,path,copy,still,held:() => !!down};
+    return {sessionEdge,say,menu,fillSheet,hold,tap,icon,path,copy,still,held:() => !!down};
 })();

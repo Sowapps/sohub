@@ -28,9 +28,10 @@ $send = fn (string $body, array $extras=[]) => $call(Operation::Send,[
 $history = fn () => array_column($call(Operation::History,
     ['contact_point_id'=>$target,'sessions'=>'continuous'])['items'], null, 'id');
 $poll = fn () => $call(Operation::Poll,[],bearer:$key)['items'];
-$claim = fn (array $sent, ?string $request=null, int $status=202, ?int $limit=5) =>
+$claim = fn (array $sent, ?string $request=null, int $status=202, ?int $limit=5, bool $replies=false) =>
     $call(Operation::Dispatch, ['delivery_id'=>$sent['deliveries'][0]['id'],'instance'=>$instance]
-        + ($limit===null ? [] : ['batch_limit'=>$limit]),$status,bearer:$key,request:$request,
+        + ($limit===null ? [] : ['batch_limit'=>$limit]) + ($replies ? ['batch_replies'=>true] : []),
+        $status,bearer:$key,request:$request,
         revision:$sent['deliveries'][0]['revision']);
 $acknowledge = fn (array $attempt, string $evidence, ?string $request=null, int $status=200) =>
     $call(Operation::Acknowledge, ['delivery_id'=>$attempt['id'],'attempt_id'=>$attempt['attempt_id'],'evidence'=>$evidence],
@@ -49,7 +50,8 @@ $ids = array_column($sent,'id');
 $approval = $send('Plan 1 · Go!');
 $after = $send('After approval');
 $offer = $poll();
-$f->check(count($offer)===1 && $offer[0]['batch_limit']===5 && $offer[0]['id']===$sent[0]['deliveries'][0]['id'],
+$f->check(count($offer)===1 && $offer[0]['batch_limit']===5 && $offer[0]['batch_replies']===true
+    && $offer[0]['id']===$sent[0]['deliveries'][0]['id'],
     'One ordered stream advertises optional grouping');
 $dispatch = $f->id('batch.dispatch');
 $head = $claim($sent[0],$dispatch);
@@ -132,6 +134,27 @@ $signal(['withheld_message'=>$tail['id']],5);
 $state = $history();
 $f->check(isset($state[$tail['id']]['withheld_at']) && !isset($state[$second['id']]['withheld_at']),
     'A deferred attempt can never propagate a later individual milestone');
+$second['deliveries'][0]['revision'] = $poll()[0]['revision'];
+$acknowledge($claim($second),'transmitted');
+$legacy = $send('Legacy boundary');
+$cited = $call(Operation::Send,['in_reply_to'=>$replyId,'content'=>$text('Concerning your reply')],202);
+$middle = $send('Unquoted');
+$last = $call(Operation::Send,['in_reply_to'=>$ids[1],'content'=>$text('Another detail')],202);
+$legacyHead = $claim($legacy);
+$f->check(!isset($legacyHead['following']), 'An older batch client stops before a quote');
+$acknowledge($legacyHead,'transmitted');
+$token = $f->id('batch.citations');
+$quoted = $claim($cited,$token,replies:true);
+$f->check($quoted['reply_context']===['id'=>$replyId,'excerpt'=>'One answer']
+    && array_column($quoted['following'],'message_id')===[$middle['id'],$last['id']]
+    && !isset($quoted['following'][0]['reply_context'])
+    && $quoted['following'][1]['reply_context']===['id'=>$ids[1],'excerpt'=>'Batch 2'],
+    'Server-supplied contexts stay with their own messages across an unquoted member');
+$claim($cited,$token,409);
+$recovered = $claim($cited,$token,200,replies:true);
+$f->check($recovered['attempt_id']===$quoted['attempt_id'] && !isset($recovered['content'])
+    && !isset($recovered['following']) && !isset($recovered['reply_context']), 'Replay cannot expose or resubmit quotes');
+$acknowledge($quoted,'transmitted');
 $plan = ['key'=>'AT','version'=>2,'title'=>'One decision','progress'=>'0 → 100%','duration'=>'30 min',
     'lots'=>[['name'=>'Check','result'=>'One turn','duration'=>'30 min']]];
 $form = [['id'=>'decision','kind'=>'single','label'=>'Plan AT · version 2','required'=>true,'options'=>['GO','Review'],'plan'=>$plan]];
@@ -163,7 +186,10 @@ $f->check(!isset($preview()['literal']) && $preview()['text']==='**Report**', 'A
 $f->check($card['content']==$content && $card['in_reply_to']===$ids[0] && $card['reply_sources']===$ids,
     'The combined response cites all members and carries only one body');
 $decision = ['in_reply_to'=>$planId,'content'=>$text('Plan AT · version 2: "GO"')+['answers'=>[['id'=>'decision','values'=>['GO']]]]];
-$call(Operation::Send,$decision,202);
+$decisionKey = $f->id('batch.decision');
+$accepted = $call(Operation::Send,$decision,202,request:$decisionKey);
+$f->check($call(Operation::Send,$decision,200,request:$decisionKey)['id']===$accepted['id'],
+    'Recovering a lost GO receipt cannot create a second decision');
 $f->check($preview()['literal']===true && $preview()['text']==='GO · One decision · v2', 'The matching GO preview uses the received title and revision');
 $call(Operation::Send,$decision,409);
 $item=['label'=>'Get Android','url'=>'https://example.test/a.apk','kind'=>'download'];

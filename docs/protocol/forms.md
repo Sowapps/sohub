@@ -27,6 +27,8 @@ New clients generate `["GO"]`. A historical plan may still list additional answe
 
 GO is the ordinary answer to that question, so it is accepted once, from the approving device, before `question_until`. The server also refuses it with `409 plan_set_aside` when the session has sent another plan with the same `key`. Ordinary messages sent meanwhile leave the approval open. The answer proves the person's choice for that version. It grants no permission, and the agent still checks its own scope. See `tests/access/plan.php`.
 
+A completed stationary tap submits GO even if the mobile client omits the click after scrolling. The disabled button shows the pending state immediately. A missing send response leaves the decision locked. Verification reads the original request by ID, including on repeated checks. A missing receipt leaves the result uncertain. See the [touch cases](../../tests/access/guided.cjs) and [receipt recovery](../../tests/access/review-plan.cjs).
+
 ## Question: `content.form`
 
 The session sends it as an explicit outbound message: `input.target` is the receiving browser's contact point and there is no `in_reply_to`.

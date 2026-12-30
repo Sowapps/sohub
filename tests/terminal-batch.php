@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{BatchPrompt, DeliveryTransport, LocalDelivery, MachineLink, Submission, SubmissionRequest};
+use Sowapps\SoHub\Link\{AgentClient, BatchPrompt, DeliveryTransport, LocalDelivery, MachineLink, Submission, SubmissionRequest, TmuxEditor};
 use Sowapps\SoHub\Link\{CancelChannel, Cancellation, CancelTarget, ResumeTarget};
 use Sowapps\SoHub\Protocol\{Contract, Json, Operation};
 use Symfony\Component\Uid\Uuid;
@@ -29,6 +29,7 @@ final class TerminalTransport implements DeliveryTransport
 {
     public array $dispatch;
     public bool $advertised = true;
+    public bool $quotes = false;
     public array $order = [];
     public array $input = [];
     public ?int $attemptAt = null;
@@ -45,7 +46,8 @@ final class TerminalTransport implements DeliveryTransport
             $result = ['items'=>[[
                 'id'=>$first['id'], 'revision'=>1, 'instance'=>$first['instance'], 'contact_point_id'=>$first['contact_point_id'],
                 'expires_at'=>$first['submit_before'],
-            ] + ($this->advertised ? ['batch_limit'=>5] : []) + (isset($first['content']['timing'])
+            ] + ($this->advertised ? ['batch_limit'=>5] : []) + ($this->quotes ? ['batch_replies'=>true] : [])
+                + (isset($first['content']['timing'])
                 ? ['guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$first['message_id']] : [])]];
         } elseif ($operation === Operation::Dispatch) {
             $this->attemptAt = hrtime(true);
@@ -72,8 +74,8 @@ $check = static function (bool $ok, string $what): void {
 $contact = (string) Uuid::v7();
 $instance = (string) Uuid::v7();
 $fixture = fn () => terminalBatch($contact,$instance);
-$parse = static fn ($wire, bool $enabled=true) =>
-    SubmissionRequest::fromDispatch($wire, $wire['request_id'], batch: $enabled);
+$parse = static fn ($wire, bool $enabled=true, bool $quotes=false) =>
+    SubmissionRequest::fromDispatch($wire, $wire['request_id'], batch: $enabled, batchReplies: $quotes);
 $original = $fixture();
 $check(!$parse($original,false), 'The host must explicitly request a group');
 $check(count($parse($original)->following) === 4, 'Five messages fit');
@@ -86,6 +88,42 @@ $check(substr_count($combined->text,'"dictation":"mixed"')===1 && $combined->dic
     'Only the marked part of the batch carries the dictation hint');
 $check(str_contains($voice->withMessageCue([])->text,$voice->following[0]->message),
     'A multi-page cue identifies the exact dictated message');
+$quoted = $original;
+$firstQuote = ['id'=>(string) Uuid::v7(), 'excerpt'=>"It's quoted"];
+$thirdQuote = ['id'=>(string) Uuid::v7()];
+$quoted['result']['reply_context'] = $firstQuote;
+$quoted['result']['following'][1]['reply_context'] = $thirdQuote;
+$check(!$parse($quoted), 'A host must opt in to grouped replies');
+$request = $parse($quoted, quotes:true);
+$resolved = [$request, ...$request->following];
+$resolved[2] = $resolved[2]->withPaths(['/tmp/example.png']);
+$combined = $request->combined($resolved);
+$items = json_decode(explode(': ', $combined->text, 2)[1], true, flags: JSON_THROW_ON_ERROR);
+$check(!$combined->parent && $items[0]['reply_context']===$firstQuote && !isset($items[1]['reply_context'])
+    && $items[2]['reply_context']===$thirdQuote && str_contains($items[2]['text'],'/tmp/example.png')
+    && array_column($items, 'id')===array_column($resolved,'message'), 'Only the actual members carry quotes');
+$check(substr_count(TmuxEditor::bashLine($request->message,$combined->text), "'")===2,
+    'Quoted data stays inside a single shell argument');
+$malformed = $quoted;
+$malformed['result']['following'][1]['reply_context']['excerpt'] = "text\ncommand";
+$check(!$parse($malformed, quotes:true), 'A follower cannot carry a multiline excerpt');
+$malformed['result']['following'][1]['reply_context'] = ['id'=>$resolved[2]->message];
+$check(!$parse($malformed, quotes:true), 'A follower cannot quote itself');
+$dense = $quoted;
+$parents = [];
+$head = &$dense['result'];
+foreach ([$head['message_id'], ...array_column($head['following'],'message_id')] as $i=>$id) {
+    if (!$i) $part = &$head;
+    else $part = &$head['following'][$i-1];
+    $part['content']['dictation'] = 'dictated';
+    $part['reply_context'] = ['id'=>$parents[$id]=(string) Uuid::v7()];
+    unset($part);
+}
+unset($head);
+$cue = $parse($dense, quotes:true)->withMessageCue(null);
+$check(!$cue->parent && str_contains($cue->text,json_encode($parents, JSON_THROW_ON_ERROR))
+    && AgentClient::Codex->literal($cue)!==null && strlen(TmuxEditor::bashLine($cue->message,$cue->text))<=1024,
+    'A paged cue fits all five independent quotes and dictations even with photo fallback');
 foreach ([
     ['message_id'=>$original['result']['message_id']],
     ['attempt_id'=>$original['result']['attempt_id']],
@@ -171,6 +209,13 @@ try {
     }
     $check($controls->presses === [null, 'native'] && $controls->reports === ['cancel'=>'sent','resume'=>'resumed'],
         'Separate manual, automatic and resume evidence');
+    $check(!isset($transport->input['batch_replies']), 'Legacy server never receives a new selector');
+    $transport->quotes = true;
+    $transport->dispatch = $quoted['result'];
+    (new MachineLink($transport,[$contact=>$open()]))->poll();
+    $request = array_pop($prompt->writes);
+    $check($transport->input['batch_replies']===true && $request->parent===$firstQuote['id']
+        && $request->following[1]->parent===$thirdQuote['id'], 'Negotiated quotes reach the paired prompt');
     foreach ([[true,true], [false,true], [true,false]] as [$server,$client]) {
         $driver = $open();
         $transport->advertised = $server;
@@ -182,6 +227,7 @@ try {
         $check($advanced && $transport->order === [Operation::Poll,Operation::Dispatch,Operation::Acknowledge],
             'The first message requires no extra wait or discovery call');
         $check(($transport->input['batch_limit'] ?? 1) === ($server && $client ? 5 : 1), 'Negotiated size');
+        $check(isset($transport->input['batch_replies']) === ($server && $client), 'Quotes require a negotiated batch');
         $request = array_pop($prompt->writes);
         $check(count($request->following) === ($server && $client ? 4 : 0), 'Individual fallback');
         $check($open()->submit($request) === Submission::Transmitted && !$prompt->writes, 'Restart cannot replay');
