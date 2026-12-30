@@ -26,6 +26,12 @@ Read and maintain the [release register](docs/governance/releases.md) across ses
 
 Use the [repeatable checks](scripts/dev/README.md#repeatable-checks) for setup, tests, log summaries and assignment reviews. When a repeated procedure is missing, add a scoped script and reference it in the development guide within the approved tooling scope. Put one-off steps in a short readable script under a subfolder of `local/`, never in a long inline command. Run one step per command so the operator can review it.
 
+## Specification maintenance
+
+For every request, follow the [contributor guides](docs/guides/README.md) and [maintenance procedure](docs/guides/evolution.md) from formulation onward, within existing approval limits. Both supervisors preserve source, status and horizon, including unassigned work. Keep verified behavior in [current](docs/spec/current/README.md) and only outstanding differences in [target](docs/spec/target/README.md). Preserve every unresolved clause through partial delivery, replacement or a domain split. Record the deciding authority and rationale for supersession. A proposal grants no approval.
+
+At every lot boundary run the [specification audit](scripts/dev/README.md#specification-audit) and review each affected path and request against the approved scope. Resolve missing links and unexplained losses before integration. Keep unverified claims open.
+
 ## Release decisions
 
 The holder stabilizes the `v1.2.0` candidate line (r35 and later revisions) until the release freeze. The stable target `v1.2.0` includes the v1.1 work. Skip `v1.1.0`. Freezing a version, passing checks or publishing a commit never authorizes a stable release. Obtain a separate explicit operator decision for publication.
