@@ -59,7 +59,8 @@ final class Contract
         self::validate([
             'type' => 'object',
             'properties' => ['action' => ['const' => $action]]
-                + array_fill_keys($ids, ['type' => 'string', 'format' => 'uuid']),
+                + array_fill_keys($ids, ['type' => 'string', 'format' => 'uuid'])
+                + ($action === 'read' ? ['paged' => ['const' => true], 'before_id' => ['type' => 'string', 'format' => 'uuid']] : []),
             'required' => ['action', ...$ids],
         ], $input);
     }

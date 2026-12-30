@@ -11,6 +11,7 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
 (() => {
     const dialog = $('#sessionDetails'), panel = $('#peers');
     if (!dialog || !panel || !dialogueRights()) return;
+    const entryButton = $('#openPeers'), thread = $('#peerThread'), exchange = thread.querySelector('.peerExchange');
     const list = $('#peerList'), status = $('#peerStatus'), form = $('#peerForm');
     const choice = $('#peerChoice'), allow = $('#allowPeer'), none = $('#peerNone');
 
@@ -19,7 +20,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
     let points = new Map(), named = 0, loading = false, busy = false, failures = 0, trouble = '', outcome = '';
     let timer, expiry, drawn = '', offered = '';
 
-    const current = n => n === epoch && !blocked && dialog.open && !!chat && active === chat;
+    let hasMore = false, rendered = '';
+    const current = n => n === epoch && !blocked && dialog.open && panel.open && !!chat && active === chat;
     const involves = (item, id) => item.first === id || item.second === id;
 
     async function call(input) {
@@ -50,7 +52,14 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         list.replaceChildren();
         choice.replaceChildren();
         status.textContent = '';
-        panel.hidden = form.hidden = true;
+        form.hidden = true;
+        entryButton.hidden = true;
+        if (thread.open) thread.close();
+        if (panel.open) panel.close();
+        exchange.replaceChildren();
+        rendered = '';
+        hasMore = false;
+        $('#peerHeading').textContent = $('#peerOwner').textContent = $('#peerWarning').textContent = '';
     }
 
     function name(item,id) {
@@ -81,57 +90,126 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         const other = known && sender !== chat.point.id && head !== chat.point.id;
         const bubble = element('div', '', 'peerMessage' + (other ? ' other' : ''));
         if (known) bubble.append(element('small', name(item,sender)));
-        const words = element('p', entry.content?.text ?? entry.text ?? t.archiveUnavailable);
+        const words = messageView.passive(entry.content?.text ?? entry.text ?? t.archiveUnavailable);
         words.dir = 'auto';
-        bubble.append(words);
+        const date = stamp => new Date(stamp).toLocaleString(document.documentElement.lang,
+            {dateStyle:'short',timeStyle:'medium'});
+        const receipt = entry.requested_at ? t.peerRetrieved + ' · ' + date(entry.requested_at) : t.peerPending;
+        bubble.append(words,element('footer',[entry.created_at && date(entry.created_at),receipt].filter(Boolean).join(' · ')));
         return bubble;
     }
 
+    function selectDialogue(id) {
+        ++epoch;
+        opened = id;
+        messages = null;
+        hasMore = unreadable = loading = false;
+        rendered = '';
+        exchange.replaceChildren();
+        draw();
+        if (opened) thread.showModal();
+        void refresh();
+    }
+
     function card(item,{label,state}) {
-        const node = element('div', '', 'peerDialogue'), title = element('strong', '');
-        title.append(element('bdi',label));
+        const node = element('div', '', 'peerDialogue');
         const show = element('button', '', 'peerShow');
-        show.append(title,element('small',state));
-        show.setAttribute('aria-label', (opened === item.id ? t.peerHide : t.peerShow) + ' · ' + label + ' · ' + state);
+        show.append(element('strong',label),element('small',state),touch.icon('details'));
+        show.setAttribute('aria-label', [t.peerShow,label,state].join(' · '));
+        show.setAttribute('aria-haspopup','dialog');
         show.type = 'button';
         show.dataset.key = 'show ' + item.id;
-        // A new epoch during a change would leave that change without its end.
         show.disabled = busy;
-        show.setAttribute('aria-expanded', String(opened === item.id));
-        show.addEventListener('click', () => {
-            opened = opened === item.id ? null : item.id;
-            messages = null;
-            unreadable = false;
-            // The read already running is for the former choice.
-            ++epoch;
-            loading = false;
-            draw();
-            void refresh();
-        });
-        const revoke = element('button', t.peerRevoke, 'peerRevoke');
+        show.onclick = () => selectDialogue(item.id);
+
+        const revoke = element('button','','peerRevoke');
+        revoke.append(touch.icon('dismiss'));
+        revoke.setAttribute('aria-label',t.peerRevoke+' · '+label);
         revoke.type = 'button';
         revoke.dataset.key = 'revoke ' + item.id;
         revoke.disabled = busy;
-        revoke.addEventListener('click', () => void change({action: 'revoke', dialogue_id: item.id}, () => {
-            items = items.filter(other => other.id !== item.id);
-            if (opened === item.id) opened = messages = null;
-            outcome = t.peerRevoked;
-        }));
-        node.append(show);
-        if (opened === item.id) {
-            const exchange = element('div', '', 'peerExchange');
-            if (messages?.length) exchange.append(...messages.map(entry => message(item, entry)));
-            else exchange.append(element('p', unreadable ? t.peerDenied : messages ? t.peerEmpty : t.peerLoading));
-            node.append(exchange, revoke);
-        }
+        revoke.onclick = () => {
+            const ticket = epoch;
+            touch.menu(t.peerConfirm.replace('%s',()=>label),[
+                {icon:'close', label:t.peerRevoke, danger:true, run:()=>{
+                    if (!current(ticket) || !items?.some(row=>row.id===item.id)) return;
+                    void change({action:'revoke',dialogue_id:item.id},()=>{
+                        items = items.filter(other=>other.id!==item.id);
+                        outcome = t.peerRevoked;
+                    });
+                }},
+                {icon:'dismiss',label:t.cancel}
+            ]);
+        };
+        node.append(show,revoke);
         return node;
+    }
+
+    function showHistory() {
+        const item = items?.find(row=>row.id===opened);
+        if (!item) {
+            if (thread.open) thread.close();
+            rendered = '';
+            exchange.replaceChildren();
+            return;
+        }
+        const title = chat.point.name+' / '+peer(item).label;
+        $('#peerHeading').textContent = title;
+        $('#peerWarning').textContent = trouble;
+        const key = JSON.stringify([messages,hasMore,unreadable,title]);
+        if (rendered===key) return;
+        const atEnd = !rendered || exchange.scrollHeight-exchange.scrollTop-exchange.clientHeight < 10;
+        const top = exchange.scrollTop;
+        rendered = key;
+        const nodes = [];
+        if (hasMore && messages?.length) {
+            const older = element('button',t.older);
+            older.type = 'button';
+            older.onclick = () => void earlier(older);
+            nodes.push(older);
+        }
+        if (messages?.length) nodes.push(...messages.map(row=>message(item,row)));
+        else nodes.push(element('p',unreadable ? t.peerDenied : messages ? t.peerEmpty : t.peerLoading));
+        exchange.replaceChildren(...nodes);
+        exchange.scrollTop = atEnd ? exchange.scrollHeight : top;
+    }
+
+    async function earlier(button) {
+        if (loading || !opened || !messages?.length) return;
+        const n = epoch;
+        loading = button.disabled = true;
+        clearTimeout(timer);
+        try {
+            const page = await call({action:'read',dialogue_id:opened,paged:true,before_id:messages[0].id});
+            if (!current(n)) return;
+            const bottom = exchange.scrollHeight-exchange.scrollTop;
+            messages = page.messages.concat(messages);
+            hasMore = !!page.has_more;
+            trouble = '';
+            draw();
+            exchange.scrollTop = exchange.scrollHeight-bottom;
+        } catch (error) {
+            if (!current(n)) return;
+            if ([403,404].includes(error.status)) {
+                unreadable = true;
+                messages = null;
+            }
+            trouble = unreadable ? t.peerDenied : t.peerSlow;
+            draw();
+        } finally {
+            if (n===epoch) {
+                loading = button.disabled = false;
+                schedule(10000);
+            }
+        }
     }
 
     function draw() {
         if (!chat) return;
         const creatable = dialogueEndpoint(chat.point);
         // An ended session cannot start a dialogue. What it was allowed can still be withdrawn.
-        panel.hidden = !creatable && !items?.length && !trouble && !outcome;
+        $('#peerOwner').textContent = chat.point.name;
+        showHistory();
         const text = trouble || outcome || (items ? '' : t.peerLoading);
         if (status.textContent !== text) status.textContent = text;
 
@@ -140,15 +218,12 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         clearTimeout(expiry);
         const nextExpiry = peers.reduce((next,entry)=>Math.min(next,entry.until ?? Infinity),Infinity);
         if (Number.isFinite(nextExpiry)) expiry = setTimeout(draw,Math.max(0,nextExpiry-Date.now()));
-        const next = JSON.stringify([items, opened, messages, unreadable, busy, chat.point.name, peers]);
+        const next = JSON.stringify([items, busy, peers]);
         if (next !== drawn) {
             drawn = next;
             const focus = document.activeElement?.closest('#peerList')
                 ? document.activeElement.dataset.key : null;
-            const scrolled = list.querySelector('.peerExchange')?.scrollTop;
             list.replaceChildren(...(items || []).map((item,index)=>card(item,peers[index])));
-            const exchange = list.querySelector('.peerExchange');
-            if (exchange && scrolled) exchange.scrollTop = scrolled;
             if (focus) [...list.querySelectorAll('button')].find(node => node.dataset.key === focus)?.focus({preventScroll: true});
         }
 
@@ -221,14 +296,21 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
             if (opened) {
                 let exchange = null;
                 try {
-                    exchange = (await call({action: 'read', dialogue_id: opened})).messages;
+                    exchange = await call({action:'read',dialogue_id:opened,paged:true});
                 } catch (error) {
                     // An unreadable exchange must still be withdrawable.
                     if (![403, 404].includes(error.status)) throw error;
                 }
                 await touch.still();
                 if (!current(n)) return;
-                messages = exchange;
+                // Retain a contiguous older prefix only when the two pages overlap.
+                const rows = exchange?.messages;
+                const index = rows?.[0]?.id && messages ? messages.findIndex(row=>row.id===rows[0].id) : -1;
+                if (index>0 && exchange.has_more) messages = messages.slice(0,index).concat(rows);
+                else {
+                    messages = rows ?? null;
+                    hasMore = !!exchange?.has_more;
+                }
                 unreadable = !exchange;
                 draw();
             }
@@ -284,17 +366,29 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         }
     }
 
-    function open() {
+    function available() {
+        return !blocked && dialog.open && active &&
+            (active.point.archived_at || active.point.capabilities.includes('sync.session.v1'));
+    }
+    function offer() {
         reset();
-        if (blocked || !dialog.open || !active
-            || !(active.point.archived_at || active.point.capabilities.includes('sync.session.v1'))) return;
+        entryButton.hidden = !available();
+    }
+    $('#details').addEventListener('click',offer);
+    entryButton.onclick = () => {
+        if (!available() || panel.open) return;
         chat = active;
+        panel.showModal();
         draw();
         void refresh();
-    }
-
-    // conversation.js has opened the sheet when this runs.
-    $('#details').addEventListener('click', open);
+    };
+    $('#leavePeers').onclick = () => panel.close();
+    $('#leaveThread').onclick = () => thread.close();
+    panel.addEventListener('close',()=>{ if (!panel.open) offer(); });
+    thread.addEventListener('close',()=>{
+        if (thread.open || !panel.open || !opened) return;
+        selectDialogue(null);
+    });
     choice.addEventListener('change', () => { outcome = ''; draw(); });
     allow.addEventListener('click', () => {
         if (!chat || !dialogueEndpoint(chat.point) || !dialogueEndpoint(points.get(choice.value))) return draw();
@@ -304,8 +398,9 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
     });
     dialog.addEventListener('close', () => { if (!dialog.open) reset(); });
     document.addEventListener('sohub-contact', () => {
-        if (chat && active !== chat) open();
-        else draw();
+        if (chat && active !== chat) offer();
+        else if (chat) draw();
+        else entryButton.hidden = !available();
     });
     // The sheet belongs to the conversation being left.
     window.addEventListener('popstate', () => {

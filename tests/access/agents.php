@@ -134,11 +134,21 @@ $refused(fn () => $f->registry->call($a['id'], Operation::Peers, (object)['recei
 $refused(fn () => $f->registry->call($c['id'], Operation::Peers,
     (object)['dialogue_id'=>$dialogue,'receipts'=>true]), 'not_found');
 $f->check($tracked($a, $dialogue) === $seen, 'Owner, notices and old clients never claim a peer request');
+$audit = $read + ['paged' => true];
+$refused(fn () => $owner($audit, 'other'), 'not_found');
+$refused(fn () => $owner($allow + ['paged'=>true]), 'invalid_input');
+$view = $owner($audit);
+$f->check(!$view['has_more'] && !isset($view['messages'][0]['requested_at'])
+    && $tracked($a, $dialogue) === $seen, 'Inspection does not mark a message as received');
 $firstRequest = $tracked($b, $dialogue);
 $f->check(isset($firstRequest[1]['requested_at']) && !isset($firstRequest[0]['requested_at']),
     'Only the sender sees its peer request');
 $f->check(isset($tracked($a, $dialogue)[0]['requested_at']) && $tracked($b, $dialogue) === $firstRequest,
     'Mutual, idempotent and explicit retrieval');
+$older = $owner($audit + ['before_id'=>$seen[1]['id']]);
+$f->check(count($older['messages'])===1 && $older['messages'][0]['id']===$message
+    && $older['messages'][0]['requested_at']===$tracked($a,$dialogue)[0]['requested_at'],
+    'An owner can follow first retrieval and page the same dialogue without marking access');
 $f->check($owner($read)['messages'] === $seen && $list($a, $dialogue)['messages'] === $seen,
     'Owner and legacy views stay unchanged');
 $f->check($phoneRows() === $before, 'No phone message, delivery or echo');

@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Agent conversations](peers-r5.html#settings)
+
+Show a single icon, label and chevron in settings. Open the full management page, with the current session above a compact list. A row opens a read-only thread. Keep withdrawal separate from reading, with the affected peer named before confirming. Space the form label 20 px below the last divider. Preserve a single scroll surface and the shared Markdown and message colors.
+
 ## [Shared text](viewer-r5.html#file)
 
 Use the message link color and underline for the file label and relative path. Open a sheet over the conversation. Show the name in a wrapping heading, a short status and selectable plain text on the existing quiet background. Keep the return control outside the scrolling content. Use the same neutral refusal for a missing file and a withdrawn share.

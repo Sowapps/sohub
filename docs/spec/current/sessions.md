@@ -20,4 +20,6 @@ Administrators can prepare the [complete list of session tools](../../../scripts
 
 ## Private dialogues
 
+The operator opens [access management](../../design/peers-r5.html#settings) from a session and selects a pair. The owner read on `/app/dialogues` accepts `paged: true` and an optional `before_id` belonging to that dialogue. Pages return `has_more` and messages in chronological order. Each row identifies the author, creation time and, if already observed, the recipient client's request time. Owner inspection never creates a receipt. The [mobile scenarios](../../../tests/access/peers.cjs) cover loss of access, narrow displays and older messages.
+
 [Peer access](../../../src/Application/Peers.php) requires a current grant to the selected agent. Discovery, notice, opening a dialogue and an intentional correlated answer are separate. Private activity cannot become an automatic phone reply. A busy client can retrieve older items by page or message ID. A changed grant stops access even to a known identifier. See [agent guidance](../../agent.md), [dialogue tests](../../../tests/access/agents.php) and [notice handling](../../../tests/peer-notices.php).

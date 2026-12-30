@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Agent conversations](peers-r5.html#settings)
+
+Session settings contain one entry. Management names the current session above a compact grant list and separates new grants from existing ones. Give each pair its own full-height history. Preserve the reader's place when loading earlier messages. Confirm withdrawal with the peer name. Never infer delivery from availability or a human read from client retrieval.
+
 ## [Reading a shared text file](viewer-r5.html#message)
 
 The recipient decides whether to open the file. Show the relative name with the link so that a label cannot disguise the requested document. A tap checks the current share, with no second confirmation. Never read a file in a preview or treat its text as another action. Keep one way back to the original message available on success, refusal and interruption.

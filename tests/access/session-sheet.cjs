@@ -314,8 +314,8 @@ module.exports = async function settings(context,base) {
         await page.getByText(/Synchronisation en attente/).last().waitFor();
         // The top margin holds while the sheet scrolls. The rounded edge never cuts the text.
         assert.deepEqual(await page.locator('#sessionDetails').evaluate(node=>
-            Array.from(node.querySelectorAll('#sessionQuota,#cancelPanel,#showDraft,#conversationTiming,#shareMode,#terminalCapture,#screenAccess,#autoCancelLabel,#peers,#technical,#sessionActions'),el=>el.id)),
-            ['sessionQuota','cancelPanel','terminalCapture','showDraft','conversationTiming','shareMode','screenAccess','autoCancelLabel','peers','technical','sessionActions']);
+            Array.from(node.querySelectorAll('#sessionQuota,#cancelPanel,#showDraft,#conversationTiming,#shareMode,#terminalCapture,#screenAccess,#autoCancelLabel,#openPeers,#technical,#sessionActions'),el=>el.id)),
+            ['sessionQuota','cancelPanel','terminalCapture','showDraft','conversationTiming','shareMode','screenAccess','autoCancelLabel','openPeers','technical','sessionActions']);
         assert.equal(await page.locator('#conversationSettings #shareMode').count(),1);
         const edge = await page.locator('#sessionDetails').evaluate(sheet => {
             const height = sheet.style.maxHeight;

@@ -126,13 +126,14 @@ async function exchange(phone, token) {
         const [messages, deliveries, privateRows] = counts();
 
         await phone.locator('#details').click();
+        await phone.locator('#openPeers').click();
         await phone.locator('#peerChoice').selectOption(second);
         await phone.locator('#allowPeer').click();
-        const pair = phone.locator('#peerList .peerShow[aria-expanded=false]');
+        const pair = phone.locator('#peerList .peerShow');
         await pair.waitFor();
-        assert.equal(await phone.locator('.peerRevoke').count(),0);
+        assert.equal(await phone.locator('.peerRevoke').count(),1);
         await pair.click();
-        await phone.locator('.peerRevoke').waitFor();
+        await phone.locator('#peerThread').waitFor();
         const [left,right] = await Promise.all([a(),b()]);
         const id = left.items[0].id;
         assert.deepEqual(left, {items:[{id,peer_id:second,name:'Beta'}],messages:[]});
@@ -189,13 +190,18 @@ async function exchange(phone, token) {
         assert.deepEqual(counts(),[messages,deliveries,privateRows+2]);
 
         // Reopening the sheet requests the latest exchange immediately.
+        await phone.locator('#leaveThread').click();
+        await phone.locator('#leavePeers').click();
         await phone.locator('#closeDetails').click();
         await phone.locator('#details').click();
+        await phone.locator('#openPeers').click();
         await pair.click();
-        const bubbles = phone.locator('#peerList .peerMessage p');
+        const bubbles = phone.locator('#peerThread .peerMessage p');
         await bubbles.nth(1).waitFor();
         assert.deepEqual(await bubbles.allTextContents(),[question.input.text,answer.input.text]);
+        await phone.locator('#leaveThread').click();
         await phone.locator('.peerRevoke').click();
+        await phone.locator('.itemMenu[open] button.danger').last().click();
         await phone.locator('.peerDialogue').waitFor({state:'detached'});
         assert.deepEqual(await Promise.all([a(),b(),c()]),[empty,empty,empty]);
         assert.equal(await b(read),'stop');
