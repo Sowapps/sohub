@@ -26,16 +26,11 @@ final class PermissionRelay
             $this->trace?->note(PermissionEvent::ObservationLost);
             $screen = null;
         }
+        if ($screen === null) {
+            if ($this->visible !== null) $this->withdraw();
+            return false;
+        }
         try {
-            if ($screen === null) {
-                if ($this->visible !== null) {
-                    $this->trace?->note(PermissionEvent::Withdrawn);
-                    $this->visible = $this->prompt = null;
-                    $this->trace = null;
-                    $this->channel->pollPermission(null);
-                }
-                return false;
-            }
             if ($this->visible !== $screen) {
                 $this->trace?->note(PermissionEvent::Replaced);
                 $this->prompt = (string) Uuid::v4();
@@ -43,7 +38,10 @@ final class PermissionRelay
                 $this->trace->note(PermissionEvent::Offered);
                 $this->visible = $screen;
             }
-            if ($this->prompt === null) return false;
+            if ($this->prompt === null) {
+                $this->trace?->note(PermissionEvent::SameObservation);
+                return false;
+            }
             $until = hrtime(true) + 2_500_000_000;
             $decision = $this->channel->pollPermission([
                 'id'=>$this->prompt, 'text'=>$screen['text'], 'choices'=>$screen['choices'],
@@ -88,5 +86,21 @@ final class PermissionRelay
             // A missing receipt is uncertain at the hub. Never retry a decision.
         }
         return true;
+    }
+
+    /** Forget the local offer before I/O, even if the withdrawal response is lost. */
+    private function withdraw(): void
+    {
+        $trace = $this->trace;
+        $this->visible = $this->prompt = $this->trace = null;
+        $trace?->note(PermissionEvent::Withdrawn);
+        try {
+            $empty = $this->channel->pollPermission(null) === null;
+            $trace?->note($empty ? PermissionEvent::WithdrawalAcknowledged : PermissionEvent::WithdrawalLost);
+        } catch (LinkOutdated) {
+            $trace?->note(PermissionEvent::Expired);
+        } catch (\Throwable) {
+            $trace?->note(PermissionEvent::WithdrawalLost);
+        }
     }
 }

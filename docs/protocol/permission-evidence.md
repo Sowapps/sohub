@@ -17,6 +17,9 @@ Read in file order. Timestamps are Unix milliseconds. Elapsed milliseconds refer
 | `tmux_unknown`, `unconfirmed` | Do not infer success or repeat a press. Compare the live terminal. |
 | `editor_observed` | The native editor was observed after sending. It does not prove execution or a saved grant. |
 | `reported`, `report_lost` | Receipt transport to the hub succeeded or is uncertain. This says nothing about display on a phone. |
+| `same_observation` | The first subsequent read matched the claimed screen. An identical next menu can look the same. No key is repeated. |
+| `withdrawn` | The relay retired the local offer. It has no valid sample now. |
+| `withdrawal_acknowledged`, `withdrawal_lost`, `expired` | The hub replied with an empty decision, the result was uncertain, or the offer was outdated. None proves what the phone displays. |
 
 The journal also separates observation loss, changed or withdrawn menus, polling failures, expired prompts and invalid decisions. The writer replaces a private file with up to 128 recent events per contact. Discard history with the private ledger. This is bounded diagnostic evidence, not an archival record. A crash, unsafe destination or lost write can leave a gap. Repeated failed polls for one observation are coalesced. A write failure reports a generic warning and cannot cause an extra press. Prompt text, arbitrary keys, file paths, arguments, credentials, exception details, terminal contents and raw tickets are excluded. Never reconstruct a missing event from a later one.
 

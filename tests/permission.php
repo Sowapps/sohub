@@ -166,6 +166,24 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $channel->decision = ['ticket'=>$ticket=(string) Uuid::v4(), 'prompt'=>end($channel->polls)['id'], 'choice'=>4];
     $check($relay->beforeDelivery() && !$relay->beforeDelivery() && $channel->receipts[$ticket] === 'unknown'
         && $target->attempts === [2,4], 'Uncertain refusal never retried');
+    $last = end($events);
+    $check($last[1] === 'same_observation' && $last[2] === hash('sha256', $ticket)
+        && !$relay->beforeDelivery() && end($events) === $last, 'One unchanged observation after an uncertain press');
+    $channel->decision = null;
+    foreach (['withdrawal_acknowledged','withdrawal_lost','expired'] as $outcome) {
+        $target->visible = null;
+        $channel->unavailable = $outcome === 'withdrawal_lost';
+        $channel->retired = $outcome === 'expired';
+        $before = count($events);
+        $check(!$relay->beforeDelivery() && !$relay->beforeDelivery() && count($events) === $before + 2
+            && $events[$before][1] === 'withdrawn' && $events[$before][0] === $last[0]
+            && end($events)[0] === $last[0] && end($events)[1] === $outcome, 'Withdrawal evidence '.$outcome);
+        $channel->unavailable = $channel->retired = false;
+        $target->visible = $mcp + ['fingerprint'=>'tool'];
+        $check(!$relay->beforeDelivery() && end($events)[0] !== $last[0] && $target->attempts === [2,4],
+            'No replay after local withdrawal');
+        $last = end($events);
+    }
     $claims = array_values(array_filter($events, static fn ($row) => $row[1] === 'claimed'));
     $check(array_column($claims, 3) === [2,1,4] && count(array_unique(array_column($claims, 0))) === 3
         && end($claims)[2] === hash('sha256', $ticket), 'Independent claim traces, even for adjacent menu choices');

@@ -81,7 +81,10 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
         $body = json_encode(['link'=>$this->link, 'prompt'=>$prompt], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         $reply = Json::object($this->endpoint->request('/api/v1/terminal-permission/'.$this->contact, $body,
             ['Accept: application/json']));
-        if (count((array)$reply) !== 1 || !($reply->decision ?? null) instanceof \stdClass) return null;
+        if ((array)$reply === ['decision'=>null]) return null;
+        if ($prompt === null || count((array)$reply) !== 1 || !($reply->decision ?? null) instanceof \stdClass) {
+            throw new \UnexpectedValueException('Invalid permission response.');
+        }
         return (array)$reply->decision;
     }
 

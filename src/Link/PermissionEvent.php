@@ -9,6 +9,9 @@ enum PermissionEvent: string
 {
     case Offered = 'offered';
     case Withdrawn = 'withdrawn';
+    case WithdrawalAcknowledged = 'withdrawal_acknowledged';
+    case WithdrawalLost = 'withdrawal_lost';
+    case SameObservation = 'same_observation';
     case Replaced = 'replaced';
     case Expired = 'expired';
     case ObservationLost = 'observation_lost';

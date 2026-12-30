@@ -31,7 +31,8 @@ final class PermissionTrace
 
     public function note(PermissionEvent $event, ?int $digit = null): void
     {
-        if (!$this->record || ($this->last === $event && $event === PermissionEvent::PollLost)) return;
+        if (!$this->record || ($this->last === $event &&
+            in_array($event, [PermissionEvent::PollLost, PermissionEvent::SameObservation], true))) return;
         $this->last = $event;
         try {
             ($this->record)($this->occurrence, $event, $this->ticket, $this->choice, $digit,
