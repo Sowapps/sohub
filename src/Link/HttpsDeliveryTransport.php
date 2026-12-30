@@ -12,7 +12,7 @@ use Symfony\Component\Uid\Uuid;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel, DraftChannel
+final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel, DraftChannel, PermissionChannel
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
@@ -20,6 +20,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     private ?string $binding = null;
     private ?CaptureAvailability $images = null;
     private ?string $control = null;
+    private ?string $contact = null;
     private ?string $link = null;
     private ?array $draft = null;
     private ?array $cancel = null;
@@ -29,6 +30,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
     {
         if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $client)) throw new InvalidArgumentException();
         $this->control = $session->contact.'/'.$session->instance.'/%s/'.$client.'/'.(int) $automatic;
+        $this->contact = $session->contact;
         $this->resume = $resume;
         $this->link = (string) Uuid::v4();
     }
@@ -69,6 +71,28 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
         if (!$this->link || strlen($ticket) !== 36 || !Uuid::isValid($ticket)) throw new InvalidArgumentException();
         $body = json_encode(['link'=>$this->link, 'state'=>$state], JSON_THROW_ON_ERROR);
         $this->endpoint->request('/api/v1/terminal-cancel/'.$ticket, $body, ['Accept: application/json']);
+    }
+
+    public function pollPermission(?array $prompt): ?array
+    {
+        if (!$this->link || !$this->contact || strlen($this->contact) !== 36 || !Uuid::isValid($this->contact)) {
+            throw new InvalidArgumentException();
+        }
+        $body = json_encode(['link'=>$this->link, 'prompt'=>$prompt], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $reply = Json::object($this->endpoint->request('/api/v1/terminal-permission/'.$this->contact, $body,
+            ['Accept: application/json']));
+        if (count((array)$reply) !== 1 || !($reply->decision ?? null) instanceof \stdClass) return null;
+        return (array)$reply->decision;
+    }
+
+    public function reportPermission(string $ticket, string $state): void
+    {
+        if (!$this->link || strlen($ticket) !== 36 || !Uuid::isValid($ticket)
+            || !in_array($state, ['answered','failed','unknown'], true)) throw new InvalidArgumentException();
+        $body = json_encode(['link'=>$this->link, 'state'=>$state], JSON_THROW_ON_ERROR);
+        $reply = Json::object($this->endpoint->request('/api/v1/terminal-permission/result/'.$ticket, $body,
+            ['Accept: application/json']));
+        if ((array)$reply !== ['ok'=>true]) throw new \UnexpectedValueException();
     }
 
     public function enableImagesOf(HostSession $session, CaptureAvailability $images): void

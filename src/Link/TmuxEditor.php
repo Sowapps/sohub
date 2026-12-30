@@ -330,6 +330,16 @@ final readonly class TmuxEditor
         return $this->write(null, false, $position, $this->client->cancelKey());
     }
 
+    /** Both pinned clients submit a numbered permission directly. Never append Enter. */
+    public function choosePermission(array $sample, int $columns, int $choice, int $until, callable $allowed): ?bool
+    {
+        if ($choice < 1 || $choice > 9 || hrtime(true) >= $until || $sample !== $this->frame($width)
+            || $columns !== $width || !($prompt = NativePermission::parse($this->client, ...$sample))
+            || !in_array($choice, array_column($prompt['choices'], 'id'), true)
+            || !$allowed() || hrtime(true) >= $until) return false;
+        return $this->write(null, false, [$sample[1], $sample[2], $columns], (string)$choice);
+    }
+
     // Recheck the process and pane modes inside tmux as well. Only a
     // generated buffer name and an already validated numeric target enter
     // these fixed tmux commands. Never interpolate a prompt or a shell.

@@ -16,7 +16,7 @@ final readonly class MachineLink
     /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
     public function __construct(private DeliveryTransport $transport, private array $bindings,
         private ?DeliveryEvidence $prompt = null, private ?Cancellation $cancel = null,
-        private ?DraftTarget $draft = null) {}
+        private ?DraftTarget $draft = null, private ?PermissionRelay $permissions = null) {}
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
     public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null,
@@ -50,7 +50,8 @@ final readonly class MachineLink
             }
         }
         if ($this->cancel?->beforeDelivery($page['items'])
-            || ($this->draft && $this->transport instanceof DraftChannel && $this->transport->handleDraft($this->draft))) {
+            || ($this->draft && $this->transport instanceof DraftChannel && $this->transport->handleDraft($this->draft))
+            || $this->permissions?->beforeDelivery()) {
             $advanced = true;
             return null;
         }

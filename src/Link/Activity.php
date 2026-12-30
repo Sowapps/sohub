@@ -28,7 +28,7 @@ final class Activity
 
     // tmux can render a selected arrow in reverse video, in color or over a painted band.
     // A reset or a foreground code ending in 7 is not reverse video.
-    private static function selection(string $row): ?string
+    public static function selection(string $row): ?string
     {
         $prefix = preg_split('/[›❯]/u', $row, 2)[0];
         preg_match_all('/\x1b\[([0-9;:]*)m/', $prefix, $styles);
