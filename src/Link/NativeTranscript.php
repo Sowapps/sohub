@@ -12,6 +12,17 @@ use Symfony\Component\Uid\Uuid;
 final class NativeTranscript
 {
     private const int LINE_LIMIT = 2097152;
+    // Codex can include a full replacement history in one compaction record.
+    // Keep room for the previous newline in a reverse scan window.
+    private const int CODEX_LIMIT = self::WINDOW - 1;
+
+    private static function largeCompaction(string $line): bool
+    {
+        $entry = json_decode($line, false, 64);
+        return ($entry->type ?? null) === 'compacted'
+            && is_string($entry->payload->message ?? null)
+            && (!isset($entry->payload->replacement_history) || is_array($entry->payload->replacement_history));
+    }
     private readonly mixed $stream;
     private readonly string $thread;
     private int $position = 0;
@@ -248,8 +259,11 @@ final class NativeTranscript
             return false;
         }
         while ($this->probe < $size) {
-            $line = fgets($this->stream, self::LINE_LIMIT + 1);
+            $line = fgets($this->stream, self::CODEX_LIMIT + 1);
             if (!$line || !str_ends_with($line, "\n")) {
+                return false;
+            }
+            if (strlen($line) > self::LINE_LIMIT && !self::largeCompaction($line)) {
                 return false;
             }
             $this->probe += strlen($line);
@@ -322,6 +336,7 @@ final class NativeTranscript
             for ($cursor = $end, $i = count($lines) - 1; $i >= 0; --$i) {
                 $cursor -= strlen($lines[$i]) + 1;
                 if (strlen($lines[$i]) + 1 > self::LINE_LIMIT) {
+                    if (strlen($lines[$i]) < self::CODEX_LIMIT && self::largeCompaction($lines[$i])) continue;
                     throw new RuntimeException('Client event too large.');
                 }
                 if (!preg_match('/"(?:task_started|task_complete|task_aborted|turn_aborted)"/', $lines[$i])) {
@@ -489,13 +504,19 @@ final class NativeTranscript
         }
         for ($count = 0; $count < 128 && !$turn->complete(); ++$count) {
             // One Claude tool result can hold a whole picture. It is read only to follow the chain.
-            $limit = $this->editor->client === AgentClient::Claude ? 8 * self::LINE_LIMIT : self::LINE_LIMIT;
+            $codex = $this->editor->client === AgentClient::Codex;
+            $limit = $codex ? self::CODEX_LIMIT : 8 * self::LINE_LIMIT;
             $line = fgets($this->stream, $limit + 1);
             if ($line === false || !str_ends_with($line, "\n")) {
                 if ($line !== false && strlen($line) >= $limit) {
                     throw new RuntimeException('Client event too large.');
                 }
                 break;
+            }
+            if ($codex && strlen($line) > self::LINE_LIMIT) {
+                if (!self::largeCompaction($line)) throw new RuntimeException('Client event too large.');
+                $this->position += strlen($line);
+                continue;
             }
             $entry = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
             if ($turn->yields($entry)) {

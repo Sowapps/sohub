@@ -128,6 +128,31 @@ try {
     $active = TmuxSession::register(clone $host, $open, 'History test', gmdate('Y-m-d\TH:i:s\Z', time() + 60),
         static function () {});
     $process = $open->editor(Sowapps\SoHub\Link\AgentClient::Codex, $agent);
+    // Both the live reader and its replacement must cross the same compaction
+    // without treating the embedded history as a new user receipt or answer.
+    $thread = substr($logPath,-42,36);
+    $turnId = (string) Uuid::v7();
+    $pin = ['offset'=>0, 'message'=>(string) Uuid::v7(), 'line'=>'hello', 'literal'=>hash('sha256','hello')];
+    $event = static fn(string $type, array $fields=[]) => ['type'=>'event_msg','payload'=>$fields+[
+        'type'=>$type,'turn_id'=>$turnId,'root_turn_id'=>$turnId,'thread_id'=>$thread]];
+    $receive = $event('item_completed',['item'=>['type'=>'UserMessage','content'=>[['type'=>'text','text'=>'hello']]]]);
+    $compact = static fn(string $text) => json_encode(['type'=>'compacted','payload'=>['message'=>$text,
+        'replacement_history'=>[$receive,$event('task_complete',['last_agent_message'=>'old'])]]], JSON_THROW_ON_ERROR)."\n";
+    $large = $compact(str_repeat('x',2102439-strlen($compact(''))));
+    $direct = new NativeTranscript($process, $logPath);
+    $turn = new Sowapps\SoHub\Link\ClientTurn($pin['message'], Sowapps\SoHub\Link\AgentClient::Codex,$thread,'hello');
+    file_put_contents($logPath,json_encode($event('task_started'))."\n".rtrim($large));
+    $direct->read($turn);
+    $offset = $direct->position();
+    $check(!$turn->received() && $offset === strlen(json_encode($event('task_started')))+1, 'Wait for complete compaction');
+    file_put_contents($logPath,"\n",FILE_APPEND);
+    $direct->read($turn);
+    $check(!$turn->received() && $direct->position()===$offset+2102439, 'No receipt from history');
+    file_put_contents($logPath,json_encode($receive)."\n".json_encode($event('task_complete',['last_agent_message'=>'new']))."\n",FILE_APPEND);
+    $direct->read($turn);
+    $replayed = (new NativeTranscript($process,$logPath))->recover($pin);
+    $check($turn->answer()==='new' && $replayed->answer()==='new', 'Recover only the actual answer after compaction');
+    unset($direct, $large);
     $log = new NativeTranscript($process, $logPath);
     $tmux('copy-mode', '-t', $live);
     $history = static fn (): string => $tmux('display-message', '-p', '-t', $live,

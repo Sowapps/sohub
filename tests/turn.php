@@ -350,6 +350,25 @@ $scan = static function (string $content, int $fillerMiB, ?string $suffix = null
 };
 $long = (string) Uuid::v7();
 $head = $begin($long).$receipt($long);
+// A compaction crosses the old 2 MiB limit. It must not impersonate a receipt
+// or end the root, in either a forward read or a backwards recovery scan.
+$compact = $row(['type'=>'compacted','payload'=>['message'=>str_repeat('a',2102439),
+    'replacement_history'=>[$event('task_complete', [])]]]);
+foreach ([0,40] as $padding) {
+    if ($scan($begin($long).$compact.$receipt($long), $padding) !== [true,$long,true,1000,true]) {
+        throw new LogicException('Compaction hid an active Codex turn');
+    }
+}
+if ($scan($head, 0, rtrim($compact))[0] || $scan($head, 0, str_replace('compacted','response_item',$compact))[0]) {
+    throw new LogicException('Incomplete compaction or oversized non-compaction accepted');
+}
+foreach ([[str_repeat('x', 2102439)], ['message'=>str_repeat('x',2102439),'replacement_history'=>'invalid'],
+          ['message'=>str_repeat('x',4194304)]] as $invalid) {
+    if ($scan($head, 0, $row(['type'=>'compacted','payload'=>$invalid]))[0]) {
+        throw new LogicException('Invalid or over-limit compaction accepted');
+    }
+}
+unset($compact);
 // Root 40 MiB behind EOF is recovered and verified forward, without rescanning on the next poll.
 if (($found = $scan($head, 40)) !== [true, $long, true, 1000, true]) {
     throw new LogicException('Long root not recovered: '.json_encode($found));

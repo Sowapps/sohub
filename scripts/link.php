@@ -306,6 +306,8 @@ try {
     } elseif ($checkpoint && (!$stop || $interrupted) && $session?->active()
         && (!($resuming ?? false) || ($connected ?? false)
             || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
+        // Only a source location, never the exception text, arguments or transcript.
+        fwrite(STDERR, sprintf("Relay interruption at %s:%d.\n", basename($failure->getFile()), $failure->getLine()));
         fwrite(STDERR, "Reconnecting the same session.\n");
         $prompt->preserve();
         $status = 76;
