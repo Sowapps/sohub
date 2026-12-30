@@ -71,6 +71,9 @@ def main():
     offset = 0
     waiting = Path(os.environ['TEST_LEDGER']).parent/'pending-turn'
     events = DriverEvents()
+    restarting = None
+    extra_verified = False
+    injecting_extra = False
 
     def launch(*args, **kwargs):
         nonlocal child
@@ -81,13 +84,13 @@ def main():
 
     def finish(*_):
         if events.phase != 'ready':
-            raise SystemExit('Driver stopped before verified registration')
+            raise SystemExit('Driver stopped before verified registration, phase '+events.phase)
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM,finish)
     with tempfile.TemporaryFile() as output:
         def monitor():
-            nonlocal offset
+            nonlocal offset, restarting, extra_verified, injecting_extra
             lines = os.pread(output.fileno(),65536,offset).splitlines(keepends=True)
             for line in lines:
                 if not line.endswith(b'\n'):
@@ -102,9 +105,14 @@ def main():
                     sys.stdout.buffer.write(line)
                     sys.stdout.flush()
                 elif event == 'replacement':
+                    assert restarting is not None
+                    print(f'Full replacement took {time.monotonic()-restarting:.1f}s',file=sys.stderr)
+                    restarting = None
                     waiting.unlink()
                     print('Verified replacement during pending answer',file=sys.stderr)
                 elif event == 'extra':
+                    extra_verified = True
+                    injecting_extra = False
                     print('Verified additional driver registration',file=sys.stderr)
                 elif event == 'restart':
                     print('Restarting isolated link after child failure',file=sys.stderr)
@@ -112,11 +120,20 @@ def main():
                     print('Bridge driver diagnostic',file=sys.stderr)
             # Drain buffered registration events before arming the pending-turn barrier.
             # Only a later verified replacement may release the model.
-            if events.phase == 'ready' and waiting.exists():
+            if events.phase == 'ready' and not injecting_extra and waiting.exists():
                 sql = "SELECT count(*) FROM delivery WHERE state='transmitted'"
                 if (int(sp.check_output(['psql','-XAtc',sql],text=True))
                         and child.poll() is None and offset == os.fstat(output.fileno()).st_size):
+                    # Reproduce the extra transport restart seen during the
+                    # Codex burst even if this run never reached the rate limit.
+                    # Its registration must not release the pending model turn.
+                    if (not extra_verified and os.environ.get('TEST_NAME') == 'codex'
+                            and waiting.with_name('held').exists()):
+                        injecting_extra = True
+                        child.kill()
+                        return
                     events.replace()
+                    restarting = time.monotonic()
                     child.terminate()
 
         with patch('subprocess.Popen',launch), tempfile.TemporaryDirectory() as volatile:

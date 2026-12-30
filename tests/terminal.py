@@ -47,12 +47,18 @@ class Handler(BaseHTTPRequestHandler):
                 match = (raw, quoted[1], ENCODED if body == LONG else body)
             if raw == 'Private browser barrier' and self.server.barrier:
                 self.server.barrier.touch()
-                for _ in range(550):
-                    if not self.server.barrier.exists():
-                        break
+                # Queue admission and replacing the verified driver are separate
+                # deadlines. Only a pending replacement may extend the hold.
+                pending = self.server.barrier.with_name('pending-turn')
+                deadline = time.monotonic() + 55
+                replacing = False
+                while self.server.barrier.exists():
+                    if not replacing and pending.exists():
+                        replacing = True
+                        deadline = time.monotonic() + self.server.replacement_timeout + 1
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError('Browser did not confirm the entire queue in time')
                     time.sleep(.1)
-                else:
-                    raise RuntimeError('Browser did not confirm the entire queue in time')
             if raw == 'Hold a private local turn':
                 self.server.accepted.set()
                 self.server.release.wait(24)
@@ -145,7 +151,8 @@ class Handler(BaseHTTPRequestHandler):
             if matched == SAMPLE and self.server.barrier and os.getenv('TEST_RENEWAL') and os.getenv('SOHUB_SESSION_SHARING'):
                 wait = self.server.barrier.with_name('pending-turn')
                 wait.touch()
-                for _ in range(260):
+                deadline = time.monotonic() + self.server.replacement_timeout
+                while time.monotonic() < deadline:
                     if not wait.exists(): break
                     time.sleep(.1)
                 else: raise RuntimeError('No verified recovery before completion')
@@ -235,6 +242,9 @@ def probe(client, browser=False, full=False, left=False, shell=False, latency=Fa
         server.approval = approval or mobile_cancel
         server.sample = str(work/'fixture.txt')
         server.barrier = root/"held" if browser else None
+        if browser:
+            import runpy
+            server.replacement_timeout = max(runpy.run_path('scripts/dev/driver.py')['BACKOFF']) + 5
         server.receipts=[]
         server.references=[]
         server.queued_images=[]
@@ -433,7 +443,8 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 ledger.mkdir(mode=0o700)
                 server.release.set()
                 settings = dict(os.environ, TEST_SOCKET=name+'/socket', TEST_PANE=target, TEST_SAMPLE=SAMPLE, TEST_LONG=LONG, TEST_SECOND=SECOND,
-                                TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger))
+                                TEST_EXE=exe, TEST_NAME=client, TEST_LOG=str(logs[0]), TEST_LEDGER=str(ledger),
+                                TEST_REPLACEMENT_SECONDS=str(server.replacement_timeout))
                 # The renewed private pair waits separately for a real client hint (up to 28 s)
                 # and the subsequent idle boundary (15 s). Preserve the earlier phone budget.
                 peer_session = settings.get('TEST_RENEWAL') and settings.get('SOHUB_SESSION_SHARING')

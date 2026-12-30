@@ -60,6 +60,16 @@ def check():
         raise AssertionError('The preceding verification released the pending answer')
     assert [events.observe(line) for line in (RESTART,VERIFY,REGISTER)] == ['restart','verified','replacement']
     assert not events.pending
+    # A transport restart between the two deliberate replacements cannot
+    # satisfy the later barrier or appear as another reply.
+    for line in (RESTART, RESTART, VERIFY, REGISTER):
+        extra = events.observe(line)
+        assert extra != 'forward'
+    assert extra == 'extra'
+    events.replace()
+    assert events.pending
+    assert [events.observe(line) for line in (RESTART, VERIFY, REGISTER)] == ['restart','verified','replacement']
+    assert not events.pending
     assert [events.observe(line) for line in (REPLY,REPLY)] == ['forward','forward']
     for sequence in ((REGISTER,), (RESTART,REGISTER), (RESTART,REPLY), (RESTART,VERIFY,REPLY)):
         events = startup()

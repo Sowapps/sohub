@@ -458,9 +458,11 @@ async function sharing(phone, lines) {
     // and relay also share one admission window. Keep the normal deadline unless
     // the actual fixture budget has already engaged its slowest polling rate.
     const extra = admissionDelay();
+    const replacementMs = Number(e.TEST_REPLACEMENT_SECONDS) * 1000;
     const started = Date.now();
     const echo = articles.filter({hasText:'Echo local 42'});
-    await echo.waitFor({timeout:20000+extra*1000});
+    const recovery = e.TEST_RENEWAL && e.SOHUB_SESSION_SHARING;
+    await echo.waitFor({timeout:(recovery ? replacementMs : 20000)+extra*1000});
     assert.equal(await echo.count(),1);
     console.log('Recovery ms', Date.now()-started, 'admission window remaining s', extra);
     await expectStatus(lines, 'Reply confirmed.');
@@ -583,8 +585,13 @@ async function sharing(phone, lines) {
                 if (e.TEST_RENEWAL) {
                     const pending=e.TEST_LEDGER+'/../pending-turn';
                     fs.writeFileSync(pending,'',{flag:'wx'});
-                    for (let i=0;i<140 && fs.existsSync(pending);i++) await phone.waitForTimeout(100);
-                    assert(!fs.existsSync(pending) && fs.existsSync(barrier));
+                    // Four earlier stops can put this replacement on a 15s backoff.
+                    // Use the driver's upper bound plus registration, just like the held model.
+                    const started = Date.now();
+                    while (fs.existsSync(pending) && Date.now()-started < replacementMs)
+                        await phone.waitForTimeout(100);
+                    assert(!fs.existsSync(pending), 'No verified replacement during the queued turn');
+                    assert(fs.existsSync(barrier), 'Model resumed before the driver was verified');
                     console.log('Replaced the driver with all three messages still queued');
                 }
             } finally { fs.rmSync(barrier,{force:true}); }
@@ -681,6 +688,7 @@ async function exchange(phone, token, renewed=false) {
             SOHUB_MCP_ORIGIN:'https://localhost:'+e.PORT}
     });
     const exited = new Promise(resolve => link.on('exit', resolve));
+    let failed = false;
     try {
         const lines = createInterface({input:link.stdout})[Symbol.asyncIterator]();
         if (e.TEST_OUTAGE) {
@@ -965,10 +973,13 @@ async function exchange(phone, token, renewed=false) {
         }
         console.log(e.TEST_NAME, 'offline draft, multiline reply across outage and repeated text without duplicates');
         return phone;
+    } catch (error) {
+        failed = true;
+        throw error;
     } finally {
         link.kill('SIGTERM');
         const code = await exited;
-        if (crash) assert.equal(code,0,'Recovery fixture exited without a verified driver');
+        if (crash && !failed) assert.equal(code,0,'Recovery fixture exited without a verified driver');
     }
 }
 
