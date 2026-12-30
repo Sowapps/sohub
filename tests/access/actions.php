@@ -170,6 +170,7 @@ $f->check($alerts->fetchColumn()===1,'One alert even when the cancellation has n
 $dispatchTask($secondTask);
 $f->check($loadTask($secondTask)['state']==='cancelled','Only session confirms a running task was stopped');
 
+require __DIR__.'/night-preview.php';
 $expired = $call(Operation::Execute,$start,202,revision:$selected()['revision']);
 $f->sql("UPDATE agent_task SET expires_at=now()-interval '1 second' WHERE id=?",[$expired['id']]);
 $f->check($loadTask($expired)['state']==='expired','Expired tasks remain readable');
@@ -206,7 +207,6 @@ $call(Operation::Declare,$edit,409,bearer:$session);
 $f->check(!$call(Operation::Actions,$point)['actions'] && $loadTask($task)['version']===1,'Withdrawal preserves the original receipt');
 $call(Operation::Actions,$lookup,404);
 $call(Operation::Execute,$lookup+['version'=>2],409,revision:$new['revision']);
-require __DIR__.'/night-preview.php';
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$active['id'],$f->id('phone.point')]);
 $call(Operation::Actions,$point,404);
 $call(Operation::Tasks,$id,404,bearer:$session);
