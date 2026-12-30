@@ -745,6 +745,9 @@ async function exchange(phone, token, renewed=false) {
             await phone.locator('#details').click();
             await phone.locator('#terminalResume').tap();
             await phone.locator('#cancelResult').filter({hasText:copy.resumeDone}).waitFor();
+            // Resume and cancel share the two-second cooldown in docs/protocol/cancel.md.
+            // Measure from confirmed resume. tests/access/cancel.php covers early presses.
+            const cancelAfter = performance.now() + 2000;
             assert(screen().includes('esc to cancel'),'Returning to live must not dismiss a permission');
             await phone.locator('#sessionDetails').evaluate(node => node.close());
             await phone.locator('#activity[data-state=permission]').waitFor();
@@ -784,6 +787,8 @@ async function exchange(phone, token, renewed=false) {
             phone.on('response',resp=>{
                 if (resp.url().includes('/terminal-cancel/')) requests.push([resp.request().method(),resp.status()]);
             });
+            const remaining = Math.ceil(cancelAfter - performance.now());
+            if (remaining > 0) await phone.waitForTimeout(remaining);
             await button.tap();
             await phone.waitForFunction(()=>document.querySelector('#cancelResult').textContent && !document.querySelector('#terminalCancel').disabled);
             const result=await phone.locator('#cancelResult').textContent();
