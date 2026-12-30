@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Link;
 
-/** Only the active native turn can supply an incoming message. */
+/** A paired reader can request an original delivery independently of the current native turn. */
 interface IncomingMessageReader
 {
     public function pairedReader(array $process): bool;

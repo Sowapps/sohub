@@ -2,12 +2,13 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
+use Sowapps\SoHub\Link\{HostSession, LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
 
 require_once __DIR__.'/terminal-batch.php';
 
 switch (trim($line)) {
     case 'incoming-single':
+    case 'incoming-interrupted':
     case 'incoming-group':
     case 'incoming-answer':
     case 'incoming-native':
@@ -32,6 +33,8 @@ switch (trim($line)) {
         if ($group) {
             $payload['result']['content']['text'] = "/private\n".str_repeat("é\t", 1362).'!';
             $payload['result']['following'][0]['content']['text'] = str_repeat('b', 4095).'🔔';
+            $payload['result']['following'][0]['reply_context'] = [
+                'id'=>(string) Symfony\Component\Uid\Uuid::v7(), 'excerpt'=>'Earlier question'];
         }
         if ($formAnswer) {
             $payload['result']['content'] = ['type'=>'text', 'version'=>1, 'text'=>'Priority: "High"',
@@ -39,25 +42,45 @@ switch (trim($line)) {
             $payload['result']['reply_context'] = ['id'=>(string) Symfony\Component\Uid\Uuid::v7(),
                 'excerpt'=>'Pick a priority'];
         }
-        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true);
+        $last = SubmissionRequest::fromDispatch($payload, $payload['request_id'], batch: true, batchReplies: true);
         $checkpoint = new TurnBuffer(fopen('php://temp','w+b'), [$session->instance]);
-        $open = static fn () => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
+        $open = static fn (HostSession $session) => new TmuxPrompt($session, new NativeTranscript($editor, $argv[6]), $images,
             incomingMcp: true, transferLedger: $directory.'/ledger');
-        $prompt = $open();
+        $prompt = $open($session);
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $submission = $driver->submit($last);
         if ($submission !== Submission::Transmitted) {
             throw new LogicException(trim($line).' cue submission was '.$submission->value);
         }
-        if (!$formAnswer && $prompt->milestones()) {
+        if (!$formAnswer && isset($prompt->milestones()['started_message'])) {
             throw new LogicException(trim($line).' produced premature start evidence.');
         }
         $prompt->evidence(null);
+        foreach ([$payload['result'], ...($payload['result']['following'] ?? [])] as $part) {
+            $host->originals[$last->message][] = array_intersect_key($part,
+                array_flip(['message_id','channel','content','attempt_id','reply_context']));
+            foreach ($part['content']['images'] ?? [] as $image) {
+                $images->originals[$image] = [$part['attempt_id'], $part['message_id']];
+            }
+        }
         if ($native && count(glob($long.'/sohub-*.png')) !== 4) throw new LogicException('Expected four private images.');
         // The anonymous checkpoint must survive a driver replacement before the tool call.
         $prompt->preserve();
-        $prompt = $open();
+        $pin = ['deadline'=>$sessionDeadline, 'contact'=>$session->contact, 'instance'=>$session->instance,
+            'recipient'=>$session->recipient];
+        $session = HostSession::resume($host, $pane, $pin, $sessionDeadline);
+        $session->supervised();
+        $host->revoked = true;
+        try {
+            $session->verifyContact();
+            throw new LogicException('A revoked pairing resumed.');
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() !== 'Revoked fixture.') throw $error;
+        }
+        $host->revoked = false;
+        $session->verifyContact();
+        $prompt = $open($session);
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $prompt->relay(static fn () => throw new LogicException('Early reply.'));
@@ -88,8 +111,10 @@ switch (trim($line)) {
         echo json_encode([$session->contact, $editor->publisherProcess(), $last->message, ...$references], JSON_THROW_ON_ERROR)."\n";
         break;
     case 'incoming-revoked':
+    case 'incoming-outage':
     case 'incoming-listen':
         $host->revoked = trim($line) === 'incoming-revoked';
+        $host->loseOriginal = trim($line) === 'incoming-outage';
         do {
             $publisher->tick();
             $read = [STDIN];
@@ -99,6 +124,13 @@ switch (trim($line)) {
     case 'incoming-status':
         $started = $prompt->milestones()['started_message'] ?? null;
         echo ($started === $last->message ? 'started' : 'absent')."\n";
+        break;
+    case 'incoming-receipts':
+        $events = $prompt->milestones();
+        $prompt->reported(['retrieved_message'=>(string) Symfony\Component\Uid\Uuid::v7()]);
+        if ($events !== $prompt->milestones()) throw new LogicException('Unrelated receipt cleared.');
+        $prompt->reported($events);
+        echo json_encode($events, JSON_THROW_ON_ERROR)."\n";
         break;
     default:
         throw new LogicException('Unknown incoming fixture command.');

@@ -63,28 +63,15 @@ final readonly class SubmissionRequest
     /** Preserve each original caption, separately from any local image paths. */
     public function incomingPages(): array
     {
-        // A client can truncate a large MCP result even when the bridge received every byte.
-        // Leave room for JSON escaping, image IDs and the client's own wrapper.
-        $pages = [];
-        $remaining = 0;
+        $rows = [];
         foreach ([$this, ...$this->following] as $part) {
-            $text = $part->text;
-            while ($text !== '') {
-                if ($remaining < 4) {
-                    $pages[] = [];
-                    $remaining = 4096;
-                }
-                $piece = mb_strcut($text, 0, $remaining, 'UTF-8');
-                $pages[array_key_last($pages)][] = ['id'=>$part->message, 'text'=>$piece, 'images'=>$part->images];
-                $remaining -= strlen($piece);
-                $text = substr($text, strlen($piece));
-            }
+            $rows[] = ['id'=>$part->message, 'text'=>$part->text, 'images'=>$part->images];
         }
         // A form response is never batched. Include it once, even when its fallback spans pages.
         if ($this->answers !== null) {
-            $pages[0][0] += ['in_reply_to'=>$this->parent, 'answers'=>$this->answers];
+            $rows[0] += ['in_reply_to'=>$this->parent, 'answers'=>$this->answers];
         }
-        return $pages;
+        return IncomingPages::split($rows);
     }
 
     public function withMessageCue(?array $paths): self

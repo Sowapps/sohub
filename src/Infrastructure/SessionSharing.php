@@ -14,9 +14,9 @@ final readonly class SessionSharing
     public function __construct(private Database $db, private DirectMessages $messages) {}
 
     /** Use the exact contact and registering device. Neither peer supplies a recipient. */
-    private function binding(Context $caller, stdClass $data, bool $write): array
+    private static function binding(Database $db, Context $caller, stdClass $data, bool $write): array
     {
-        $row = $this->db->run(<<<'SQL'
+        $row = $db->run(<<<'SQL'
             SELECT s.contact_id AS id, s.mode, s.detail, s.catch_up, s.revision, s.incomplete,
                 to_char(s.checked_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS checked_at,
                 b.instance_id, b.context_id AS host, k.issuer_id AS owner, c.id AS sender
@@ -32,8 +32,8 @@ final readonly class SessionSharing
         if (!$row || ($host && ($row['host'] !== $caller->id || $row['instance_id'] !== $data->instance))) {
             throw Fault::hidden();
         }
-        $access = new CurrentAccess($this->db);
-        $owner = $access->current(SessionWindow::viewer($this->db,$row['owner'],$row['id']));
+        $access = new CurrentAccess($db);
+        $owner = $access->current(SessionWindow::viewer($db,$row['owner'],$row['id']));
         $sender = $access->current($row['sender']);
         if (!$owner->source || (!$host && ($caller->source !== $owner->source || $caller->actor !== $owner->actor))
             || !in_array(Operation::Send, $sender->operations, true)
@@ -52,13 +52,19 @@ final readonly class SessionSharing
 
     public function policy(Context $caller, stdClass $data): array
     {
-        return $this->binding($caller, $data, false)[0];
+        return self::binding($this->db, $caller, $data, false)[0];
+    }
+
+    public static function recipient(Database $db, Context $host, string $contact, string $instance): string
+    {
+        $data = (object) ['contact_point_id'=>$contact, 'instance'=>$instance];
+        return self::binding($db, $host, $data, false)[2]->source;
     }
 
     public function update(Context $caller, stdClass $write): array
     {
         $data = $write->input;
-        [$policy, $sender, $owner] = $this->binding($caller, $data, true);
+        [$policy, $sender, $owner] = self::binding($this->db, $caller, $data, true);
         if ($policy['revision'] !== $write->expected_revision) {
             throw new Fault('stale_revision', 409, 'Review the current sharing settings.');
         }

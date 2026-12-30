@@ -22,9 +22,25 @@ try {
 }
 $host = new class implements DeliveryTransport {
     public bool $revoked = false;
+    public bool $loseOriginal = false;
     public array $binding;
+    public array $originals = [];
+    public string $recipient;
     public function exchange(Operation $operation, array $parameters): string
     {
+        if ($operation === Operation::Original) {
+            if ($this->loseOriginal) {
+                $this->loseOriginal = false;
+                throw new Sowapps\SoHub\Link\LinkUnavailable('Lost original.');
+            }
+            $id = $parameters['message_id'];
+            if ($this->revoked || $parameters !== $this->binding + ['message_id'=>$id] || !isset($this->originals[$id])) {
+                throw new RuntimeException('Revoked or foreign original.');
+            }
+            return json_encode(['result'=>$this->binding + [
+                'recipient_id'=>$this->recipient,'messages'=>$this->originals[$id],
+            ]], JSON_THROW_ON_ERROR);
+        }
         if ($operation === Operation::Observe && $parameters === $this->binding) {
             if ($this->revoked) throw new RuntimeException('Revoked fixture.');
             return json_encode(['result'=>['id'=>$parameters['contact_point_id'], 'mode'=>'explicit', 'detail'=>'dialogue',
@@ -35,18 +51,26 @@ $host = new class implements DeliveryTransport {
         }
         return json_encode(['request_id' => $parameters['request_id'], 'result' => [
             'id' => (string) Uuid::v7(), 'contact_point_id' => (string) Uuid::v7(),
+            'recipient_id' => $this->recipient = (string) Uuid::v7(),
             'valid_until' => $parameters['input']['valid_until'], 'credential' => 'sample',
         ]], JSON_THROW_ON_ERROR);
     }
 };
-$session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 600),
+$sessionDeadline = gmdate('Y-m-d\TH:i:s\Z', time() + 600);
+$session = TmuxSession::register($host, $pane, 'Temporary agent', $sessionDeadline,
     static function () {});
 if ($sample === 'isolated-mcp') {
     require __DIR__.'/permission-scope.php';
     exit;
 }
-$images = new class implements Sowapps\SoHub\Link\ImageTransport {
+$images = new class implements Sowapps\SoHub\Link\OriginalImageTransport {
     public array $downloads = [];
+    public array $originals = [];
+    public function originalImage(string $image, string $attempt, string $message): array
+    {
+        if (($this->originals[$image] ?? null) !== [$attempt, $message]) throw new RuntimeException('Photo mismatch.');
+        return $this->image($image, $attempt);
+    }
     public function image(string $id, string $attempt): array
     {
         $this->downloads[] = [$id, $attempt];

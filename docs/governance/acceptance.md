@@ -131,7 +131,7 @@ Use `bash scripts/dev/checks.sh inbox` for worker, page and subscription recover
 | --- | --- | --- |
 | [Background transfer](../../tests/access/background.cjs) | Close the document during a picture upload, reconcile a lost receipt and submit the next text once | An expired entry or changed account cannot send |
 | [Android composer](../../tests/access/android-transfer.cjs) | Store before handoff and show the background state | A durable text cannot overtake a failed local save |
-| [Paired clients](../../tests/terminal-incoming.py) | Read every page of the original caption or ordered group and return one correlated response | Refuse skipped pages, foreign readers and retired turns |
+| [Paired clients](../../tests/terminal-incoming.py) | Resume a delivered caption or ordered group after a later turn or relay restart and retain the original response target | Refuse skipped pages, foreign readers and revoked access |
 | [Progress evidence](../../tests/access/force.cjs) and [presence](../../tests/access/activity.php) | Keep status with one check for receipt and two for work started. Accept a late update after a linked reply | A write alone earns neither check. An unrelated actor cannot assert activity |
 | [Work](../../tests/access/operations.php) and [quick requests](../../tests/access/ongoing.cjs) | Follow GO, device reports and custom stages outside the recent window | Closing cannot restore an older plan. Stale actions do not send |
 | [Wake](../../tests/access/resume.cjs) and [alerts](../../tests/access/worker.cjs) | Show a delayed read and label the alert with the authorized name | Prefetch cannot mark a message opened. Notes stay silent |

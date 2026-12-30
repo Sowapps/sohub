@@ -45,6 +45,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
     private ?int $idleSince = null;
     private ?ClientTurn $requested = null;
     private ?string $blocked = null;
+    /** Page progress belongs to the original envelope, independently of turn ownership. */
+    private array $through = [];
+    private array $receipts = [];
 
     // Never submit from the checkpoint. Replay only the normal, pinned transcript
     // reader from its original boundary. An intervening local input still wins.
@@ -77,7 +80,11 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         // Absent from a checkpoint written by the previous version.
         $this->kept = $state['kept'] ?? [];
         $this->withheld = $state['withheld'] ?? [];
+        $this->receipts = $state['receipts'] ?? [];
+        $this->through = $state['through'] ?? [];
         foreach ($state['pending'] as $entry) {
+            if (isset($entry['through'])) $this->through[$entry['message']] = $entry['through'];
+            unset($entry['incoming'], $entry['through']);
             $entry['turn'] = $this->log->restore($entry, !$this->pending);
             $this->pending[] = $entry;
         }
@@ -112,6 +119,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             $pending[] = $entry;
         }
         $this->buffer->save(['ack'=>$this->ack,'late'=>$this->late,'pending'=>$pending,
+            'through'=>$this->through,'receipts'=>$this->receipts,
             'files'=>$this->files,'transfers'=>$this->transfers,'intent'=>$this->intent,
             'kept'=>$this->kept,'withheld'=>$this->withheld,'peer'=>$this->peer]);
     }
@@ -316,10 +324,16 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
     public function reported(array $milestones): void
     {
         $message = $milestones['withheld_message'] ?? null;
-        if ($message === null || !isset($this->withheld[$message])) return;
-        unset($this->withheld[$message]);
+        $changed = $message !== null && isset($this->withheld[$message]);
+        if ($changed) unset($this->withheld[$message]);
+        foreach ($this->receipts as $key => $queue) {
+            if (isset($milestones[$key], $queue[$milestones[$key]])) {
+                unset($this->receipts[$key][$milestones[$key]]);
+                $changed = true;
+            }
+        }
         // A replacement driver must not report an acknowledged notice again.
-        $this->save();
+        if ($changed) $this->save();
     }
 
     public function pairedReader(array $process): bool
@@ -329,47 +343,65 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             && $process === $this->log->editor->publisherProcess();
     }
 
-    private function activeReader(string $contact, string $message, array $process): bool
+    private function original(string $contact, string $message, array $process): ?array
     {
-        $entry = $this->pending[0] ?? null;
-        if (!$entry || $entry['message'] !== $message || $contact !== $this->session->contact
-            || $this->uncertain || $this->intent || !$this->pairedReader($process)) {
-            return false;
-        }
-        $this->session->verifyContact();
-        // Check for a newer native input or completion without consuming the reply reader's records.
-        $turn = clone $entry['turn'];
-        $cursor = $this->log->position();
-        try {
-            $this->log->read($turn);
-            if (!$turn->received() || $turn->superseded() || $turn->complete() || !$this->log->settled()
-                || ($this->stopping && ($this->stopping)()) || !$this->session->active()) return false;
-        } finally {
-            $this->log->resume($cursor);
-        }
-        return true;
+        if ($contact !== $this->session->contact || !$this->pairedReader($process)) return null;
+        $original = $this->session->original($message);
+        return $this->pairedReader($process) ? $original : null;
     }
 
     public function photo(string $contact, string $message, array $process, string $image): ?array
     {
+        $part = $this->original($contact, $message, $process)['images'][$image] ?? null;
+        if (!$part || !$this->images instanceof OriginalImageTransport) return null;
+        [$extension, $bytes] = $this->images->originalImage($image, ...$part);
+        if (!$this->pairedReader($process)) return null;
+        $digest = hash('sha256', $bytes);
         $file = $this->pending[0]['photos'][$image] ?? null;
-        if (!$file || !$this->activeReader($contact, $message, $process)
-            || !TransferDirectory::matches($file, $this->transfers[$file] ?? null)
-            || !($digest = $this->transferDigest($file))) return null;
+        if (!$file || $this->pending[0]['message'] !== $message || $this->transferDigest($file) !== $digest
+            || !TransferDirectory::matches($file, $this->transfers[$file] ?? null)) {
+            // A late download must not join the current turn's files.
+            if (count($this->kept) >= 16 || !($stored = $this->directory()?->store($extension, $bytes))) return null;
+            [$file, $proof] = $stored;
+            $this->transfers[$file] = $proof;
+            $this->kept[$file] = time() + 30;
+            $this->save();
+        }
         return ['id'=>$message, 'image_id'=>$image, 'path'=>$file, 'digest'=>$digest];
     }
 
     public function readMessage(string $contact, string $message, array $process, int $page, callable $deliver): bool
     {
-        $entry = $this->pending[0] ?? null;
-        $through = $entry['through'] ?? 0;
-        if ($page < 1 || $page > $through + 1 || !isset($entry['incoming'][$page-1])
-            || !$this->activeReader($contact, $message, $process)) return false;
-        $pages = count($entry['incoming']);
-        if (!$deliver($entry['incoming'][$page-1], $pages)) return false;
-        $this->pending[0]['through'] = max($through, $page);
-        $this->pending[0]['read'] = max($through, $page) === $pages;
+        $through = $this->through[$message] ?? 0;
+        if ($page < 1 || $page > 5 || $page > $through + 1) return false;
+        $pages = $this->original($contact, $message, $process)['pages'] ?? [];
+        if (!isset($pages[$page-1]) || !$deliver($pages[$page-1], count($pages))
+            || !$this->pairedReader($process)) return false;
+        $this->through[$message] = max($through, $page);
+        if (count($this->through) > 128) array_shift($this->through);
+        if ($page === count($pages)) {
+            $this->receipt('retrieved_message', $message);
+            foreach ($this->pending as $index => $entry) {
+                if ($entry['message'] === $message && isset($entry['read'])) $this->pending[$index]['read'] = true;
+            }
+        }
         $this->save();
+        return true;
+    }
+
+    // Keep advisory receipts bounded even while activity reporting is offline.
+    private function receipt(string $key, string $message): void
+    {
+        $this->receipts[$key][$message] = true;
+        if (count($this->receipts[$key]) > 128) array_shift($this->receipts[$key]);
+    }
+
+    private function reference(int $index): bool
+    {
+        $entry = $this->pending[$index];
+        if (!isset($entry['read']) || isset($entry['referenced']) || !$entry['turn']->received()) return false;
+        $this->receipt('referenced_message', $entry['message']);
+        $this->pending[$index]['referenced'] = true;
         return true;
     }
 
@@ -388,7 +420,9 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
                 break;
             }
         }
-        foreach (array_slice($this->pending, 0, 32) as $entry) {
+        $changed = false;
+        foreach (array_slice($this->pending, 0, 32) as $index => $entry) {
+            if ($this->reference($index)) $changed = true;
             $turn = $entry['turn'];
             if ($turn->complete() || $turn->superseded()) continue;
             if ($turn->received()) {
@@ -401,6 +435,10 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
                 $result['queued_messages'][] = $turn->message;
             }
         }
+        foreach ($this->receipts as $key => $queue) {
+            if ($queue) $result[$key] = array_key_first($queue);
+        }
+        if ($changed) $this->save();
         return $result;
     }
 
@@ -626,14 +664,6 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
             // Only the current envelope owns these files, even when a prior turn is retained.
             $pointer['photos'] = array_combine($ids, array_slice($this->files, $from));
         }
-        // A short answer remains readable inline, with the same optional structured read as a long one.
-        if ($this->incomingMcp && ($literal === null || $original->answers !== null)) {
-            // Keep room for queue metadata and the reply in the bounded supervisor checkpoint.
-            $pointer['incoming'] = $original->incomingPages();
-            if (strlen(json_encode([...array_column($this->pending, 'incoming'), $pointer['incoming']], JSON_THROW_ON_ERROR)) > 524288) {
-                return Submission::Deferred;
-            }
-        }
         if ($literal === null) {
             if (!$this->ready($request->delivery, $request->guideAt, $request->nativeQueue)) return Submission::Deferred;
             $pointer['read'] = false;
@@ -692,6 +722,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
         $private = false;
         if (!$followUp && !$claude && $this->pending) {
             // A guide replaces the active reply target. Keep its images.
+            $this->reference(0);
             $prior = array_shift($this->pending);
             $files += $prior['files'];
             // A phone intervention cannot turn an answer involving keyboard input into a public reply.
@@ -977,6 +1008,7 @@ final class TmuxPrompt implements BatchPrompt, DeliveryReadiness, PeerReadiness,
                 $this->intent = null;
             }
         }
+        $this->reference(0);
         $done = array_shift($this->pending);
         $count = $done['files'];
         if ($turn->merged() && $this->pending) {

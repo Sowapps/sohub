@@ -12,7 +12,7 @@ use Symfony\Component\Uid\Uuid;
 
 // The local installation supplies one trusted origin and a host credential.
 // Delivery metadata and message text can never select a URL or header.
-final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport, CancelChannel, DraftChannel, PermissionChannel
+final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTransport, CancelChannel, DraftChannel, PermissionChannel
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
@@ -141,13 +141,24 @@ final class HttpsDeliveryTransport implements DeliveryTransport, ImageTransport,
 
     public function image(string $id, string $attempt): array
     {
-        foreach ([$id, $attempt] as $value) {
+        return $this->fetchImage($id, $attempt, null);
+    }
+
+    public function originalImage(string $image, string $attempt, string $message): array
+    {
+        return $this->fetchImage($image, $attempt, $message);
+    }
+
+    private function fetchImage(string $id, string $attempt, ?string $message): array
+    {
+        foreach ([$id, $attempt, ...($message === null ? [] : [$message])] as $value) {
             if (!\Symfony\Component\Uid\Uuid::isValid($value) || strlen($value) !== 36) {
                 throw new InvalidArgumentException('Invalid attachment reference.');
             }
         }
         $path = '/api/v1/images/'.$id;
         $headers = ['X-SoHub-Attempt: '.$attempt];
+        if ($message !== null) $headers[] = 'X-SoHub-Original: '.$message;
         $meta = json_decode($this->endpoint->request($path, null, $headers), true, 4, JSON_THROW_ON_ERROR);
         if (!preg_match('/^[0-9]{10}\.[a-f0-9]{64}$/D', $meta['ticket'] ?? '')) {
             throw new \RuntimeException('Invalid image ticket.');

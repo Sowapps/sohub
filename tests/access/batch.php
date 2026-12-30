@@ -11,7 +11,7 @@ $instance = $f->id('batch.instance');
 $prior = getenv('SOHUB_IMAGE_DIR');
 putenv('SOHUB_IMAGE_DIR='.__DIR__);
 try {
-    $session = $call(Operation::Register,['instance'=>$instance,'images'=>true,
+    $session = $call(Operation::Register,['instance'=>$instance,'images'=>true,'sharing'=>true,'outbound'=>true,
         'queue_status'=>true,'withheld_status'=>true]+$registration,bearer:$key);
 } finally {
     putenv($prior === false ? 'SOHUB_IMAGE_DIR' : 'SOHUB_IMAGE_DIR='.$prior);
@@ -55,6 +55,10 @@ $f->check(count($offer)===1 && $offer[0]['batch_limit']===5 && $offer[0]['batch_
     'One ordered stream advertises optional grouping');
 $dispatch = $f->id('batch.dispatch');
 $head = $claim($sent[0],$dispatch);
+$reader = ['contact_point_id'=>$target, 'instance'=>$instance];
+$original = fn (string $message,int $status=200) =>
+    $call(Operation::Original, $reader+['message_id'=>$message],$status,bearer:$key);
+$original($ids[0],404);
 $group = [$head,...$head['following']];
 $f->check(array_column($group,'message_id')===$ids && count(array_unique(array_column($group,'attempt_id')))===5
     && count(array_unique(array_column($group,'submit_before')))===1 && $group[2]['content']['images']===[$photo],
@@ -80,6 +84,19 @@ $f->check($imageAccess($group[2]['attempt_id']) && !$imageAccess($head['attempt_
     'Only the third attempt can retrieve its image');
 $ackId = $f->id('batch.proof');
 $proof = $acknowledge($head,'transmitted',$ackId);
+$retrieved = $original($ids[0]);
+$f->check(array_column($retrieved['messages'],'message_id')===$ids
+    && $retrieved['recipient_id']===$f->id('phone.point')
+    && $retrieved['messages'][2]['content']['images']===[$photo]
+    && $retrieved['messages'][2]['attempt_id']===$group[2]['attempt_id']
+    && !isset($history()[$ids[0]]['started_at']), 'Original ordered input and attachments without starting work');
+$original($ids[1],404);
+$lookup = $reader + ['message_id'=>$ids[0]];
+$call(Operation::Original,$lookup,404);
+$call(Operation::Original,$lookup,404,bearer:$otherHost['credential']);
+foreach ($reader as $field=>$value) {
+    $call(Operation::Original,[$field=>$f->id('foreign.'.$field)]+$lookup,404,bearer:$key);
+}
 $f->check($proof===$acknowledge($head,'transmitted',$ackId) && !$imageAccess($group[2]['attempt_id']),
     'One idempotent acknowledgement closes every image grant');
 $signal(['queued_messages'=>[$ids[1]]],9,404);
@@ -160,6 +177,11 @@ $recovered = $claim($cited,$token,200,replies:true);
 $f->check($recovered['attempt_id']===$quoted['attempt_id'] && !isset($recovered['content'])
     && !isset($recovered['following']) && !isset($recovered['reply_context']), 'Replay cannot expose or resubmit quotes');
 $acknowledge($quoted,'transmitted');
+$originalQuotes = $original($cited['id'])['messages'];
+$f->check(array_column($originalQuotes,'message_id')===[$cited['id'],$middle['id'],$last['id']]
+    && $originalQuotes[0]['reply_context']===$quoted['reply_context'] && !isset($originalQuotes[1]['reply_context'])
+    && $originalQuotes[2]['reply_context']===$quoted['following'][1]['reply_context']
+    && $original($ids[0])===$retrieved,'Later delivery and a reply preserve the earlier group and every quotation');
 $plan = ['key'=>'AT','version'=>2,'title'=>'One decision','progress'=>'0 → 100%','duration'=>'30 min',
     'lots'=>[['name'=>'Check','result'=>'One turn','duration'=>'30 min']]];
 $form = [['id'=>'decision','kind'=>'single','label'=>'Plan AT · version 2','required'=>true,'options'=>['GO','Review'],'plan'=>$plan]];
@@ -196,6 +218,11 @@ $accepted = $call(Operation::Send,$decision,202,request:$decisionKey);
 $f->check($call(Operation::Send,$decision,200,request:$decisionKey)['id']===$accepted['id'],
     'Recovering a lost GO receipt cannot create a second decision');
 $f->check($preview()['literal']===true && $preview()['text']==='GO · One decision · v2', 'The matching GO preview uses the received title and revision');
+$call(Operation::Send,$decision,409);
+$acknowledge($claim($accepted),'transmitted');
+$answer = $original($accepted['id'])['messages'][0];
+$f->check($answer['content']['answers']===$decision['content']['answers'] && $answer['reply_context']['id']===$planId
+    && $original($accepted['id'])['messages']===[$answer], 'Reopening a typed answer preserves its question without replay');
 $call(Operation::Send,$decision,409);
 $item=['label'=>'Get Android','url'=>'https://example.test/a.apk','kind'=>'download'];
 $links=fn(array $link)=>$text('**Latest build**')+['actions'=>['layout'=>'card','items'=>[$link]]];
@@ -234,5 +261,9 @@ foreach ([['level'=>2], ['name'=>"Bad\nlabel"], ['icon'=>'other'], ['url'=>'http
     $treeMessage['tree']['items'][0]=$bad+$tree['items'][0];
     $f->check($publish($treeMessage,$ids[0],'bad-tree-'.$i)['isError'], 'Reject invalid tree fields');
 }
+$f->sql('UPDATE message SET withdrawn_at=clock_timestamp() WHERE id=?',[$middle['id']]);
+$original($cited['id'],404);
+$f->check($original($ids[0])===$retrieved, 'Withdrawal invalidates the entire affected group only');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$target]);
 $f->check(!$history(), 'Withdrawing the peer also removes every reference');
+$original($ids[0],403);

@@ -79,6 +79,14 @@ $parse = static fn ($wire, bool $enabled=true, bool $quotes=false) =>
 $original = $fixture();
 $check(!$parse($original,false), 'The host must explicitly request a group');
 $check(count($parse($original)->following) === 4, 'Five messages fit');
+$full = $original;
+$full['result']['content']['text'] = str_repeat('€',1365);
+foreach (range(0,3) as $index) {
+    $full['result']['following'][$index]['content']['text'] = $index === 3 ? '🔔' : str_repeat('€',1365);
+}
+$pages = $parse($full)->incomingPages();
+$check(count($pages) === 5 && array_column(array_column($pages, 0), 'text') === [...array_fill(0,4,str_repeat('€',1365)), '🔔'],
+    'A 16,384-byte group may need a fifth page without splitting any UTF-8 character');
 $spoken = $original;
 $spoken['result']['following'][0]['content']['dictation'] = 'mixed';
 unset($spoken['result']['following'][1]['content']['images']);

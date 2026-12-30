@@ -18,17 +18,20 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class HostLink implements Link
 {
-    private const string ASSIGNMENT = <<<'SQL'
+    private const string DELIVERY = <<<'SQL'
         FROM delivery d
         JOIN message m ON m.id = d.message_id AND m.organization_id = d.organization_id
         JOIN message_audit audit ON audit.message_id = m.id
         JOIN host_binding h ON h.target_id = m.target_id AND h.organization_id = m.organization_id
         JOIN contact_point p ON p.id = h.target_id AND p.instance_id = h.instance_id
         JOIN membership member ON member.actor_id = p.actor_id AND member.organization_id = p.organization_id
+        SQL;
+    private const string BOUND = <<<'SQL'
         WHERE h.context_id = :context AND h.organization_id = :org AND h.revoked_at IS NULL
             AND m.target_instance_id = h.instance_id AND p.ended_at IS NULL AND member.enabled
             AND NOT EXISTS (SELECT 1 FROM device WHERE id = p.device_id AND revoked_at IS NOT NULL)
         SQL;
+    private const string ASSIGNMENT = self::DELIVERY.' '.self::BOUND;
 
     // Each new top-level message can have a different conversation_id. Order the
     // originating device's stream to this exact instance, even across replies.
@@ -70,6 +73,66 @@ final readonly class HostLink implements Link
             throw Fault::hidden();
         }
         CurrentAccess::checkSender(new CurrentAccess($db), $row);
+    }
+
+    // Both text and photo reads require the original, successful handoff and
+    // the same live outbound pair. An expired submission deadline is irrelevant.
+    private static function delivered(Database $db, Context $host, string $message, ?string $attempt = null): array
+    {
+        if (!in_array(Operation::Original, $host->operations, true)) throw Fault::hidden();
+        $params = ['org'=>$host->organization,'context'=>$host->id,'message'=>$message];
+        if ($attempt !== null) {
+            $match = "m.id=:message AND a.id=:attempt AND jsonb_exists(p.capabilities, 'image.receive.v1')";
+            $params['attempt'] = $attempt;
+        } else {
+            $match = '((m.id=:message AND a.batch_head IS NULL) OR d.id IN (
+                SELECT member_delivery FROM ('.SessionActivity::BATCH_MEMBERS.') b WHERE b.head_message=:message))';
+        }
+        $rows = $db->run(self::FIELDS.',
+            a.id AS attempt_id, a.batch_position,
+            (SELECT count(*) FROM delivery_attempt child WHERE child.batch_head=a.id) AS following '
+            .self::DELIVERY.' JOIN delivery_attempt a ON a.delivery_id=d.id '.self::BOUND."
+            AND a.organization_id=d.organization_id AND a.context_id=h.context_id AND a.instance_id=h.instance_id
+            AND a.outcome='transmitted' AND d.state IN ('transmitted','received','read')
+            AND m.channel IN ('web','phone') AND m.observed_as IS NULL
+            AND m.withdrawn_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM unavailable_session WHERE contact_id = p.id)
+            AND jsonb_exists(p.capabilities, 'send.device.v1') AND $match
+            ORDER BY a.batch_position NULLS FIRST FOR SHARE OF d,h,p,member,m,a",
+            $params)->fetchAll(PDO::FETCH_ASSOC);
+        $head = $rows[0] ?? null;
+        if (!$head || $head['message_id'] !== $message
+            || ($attempt === null && count($rows) !== $head['following'] + 1)) throw Fault::hidden();
+        $recipient = SessionSharing::recipient($db,$host,$head['target_id'],$head['instance_id']);
+        $access = new CurrentAccess($db);
+        foreach ($rows as $row) {
+            if ($row['source_id'] !== $recipient) throw Fault::hidden();
+            CurrentAccess::checkSender($access,$row);
+        }
+        return $rows;
+    }
+
+    public static function authorizeOriginalImage(Database $db, Context $host, string $attempt, string $message): void
+    {
+        self::delivered($db,$host,$message,$attempt);
+    }
+
+    public function original(Context $host, stdClass $lookup): array
+    {
+        $rows = self::delivered($this->db,$host,$lookup->message_id);
+        $head = $rows[0];
+        if ($head['target_id'] !== $lookup->contact_point_id || $head['instance_id'] !== $lookup->instance) {
+            throw Fault::hidden();
+        }
+        $messages = [];
+        foreach ($rows as $row) {
+            $messages[] = [
+                'message_id'=>$row['message_id'], 'attempt_id'=>$row['attempt_id'], 'channel'=>$row['channel'],
+                'content'=>json_decode($row['content'],flags:JSON_THROW_ON_ERROR),
+            ] + $this->replyContext($host,$row);
+        }
+        return ['contact_point_id'=>$head['target_id'], 'instance'=>$head['instance_id'],
+            'recipient_id'=>$head['source_id'], 'messages'=>$messages];
     }
 
     public function poll(Context $host, stdClass $filter): array
