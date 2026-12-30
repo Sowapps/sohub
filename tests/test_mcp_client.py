@@ -294,7 +294,14 @@ class Dispatch(unittest.TestCase):
             invoke('sohub_peers', dict(contact=contact, dialogue_id=grant))
             invoke('sohub_peer_send', dict(args, dialogue_id=grant, text='One message'))
             self.assertTrue(invoke('sohub_peer_send', dict(args, dialogue_id=grant, text='No', target='another'))['isError'])
-        self.assertEqual(len(seen), 5)
+            for key in ('message_id', 'before_id'):
+                query = dict(contact=contact, dialogue_id=grant, **{key:args['request']})
+                self.assertFalse(invoke('sohub_peers', query)['isError'])
+                self.assertEqual(json.loads(seen[-1][1]), dict(dialogue_id=grant, **{key:args['request']}))
+            for invalid in [dict(message_id=grant), dict(dialogue_id=grant, before_id='invalid'),
+                            dict(dialogue_id=grant, message_id=grant, before_id=grant)]:
+                self.assertTrue(invoke('sohub_peers', dict(contact=contact, **invalid))['isError'])
+        self.assertEqual(len(seen), 7)
         self.assertEqual(['confirm',contact,'automatic','post'],seen[0][0])
         self.assertEqual(dict(text='Choose', form=[field]),json.loads(seen[1][1]))
         self.assertEqual((['peers', contact],b'{}'),seen[2])
@@ -894,15 +901,28 @@ class PeerSocket(unittest.TestCase):
         contact, grant, request_id, message = [str(uuid.uuid4()) for _ in range(4)]
         expires = '2030-01-01T12:00:00Z'
         payload = {'dialogue_id':grant, 'text':'Explicit question'}
+        peer = str(uuid.uuid4())
+        entry = dict(id=message, source_id=peer, text='é', text_bytes=2, created_at='2030-01-01T11:00:00Z')
+        page = dict(items=[dict(id=grant, peer_id=peer, name='Alex 👩‍💻')], messages=[entry])
+        exact = dict(dialogue_id=grant, message_id=message)
         with tempfile.TemporaryDirectory(prefix='sh-') as name, socket.socket(socket.AF_UNIX) as server:
             folder = Path(name)
             server.bind(str(folder/(contact+'.sock')))
+            (folder/(contact+'.sock')).chmod(0o600)
+            binding = (folder, contact, 'codex', (1, 2, 3, 4, False, os.getpid()))
+            receipt = folder/('agent-'+contact+'.json')
+            receipt.write_text(json.dumps(dict(client='codex', contact=contact, process=binding[3],
+                                               guide=agent['GUIDE'].stat().st_mtime_ns)))
+            receipt.chmod(0o600)
             server.settimeout(4)
             server.listen()
             calls = []
             def relay():
-                for line in (b'{"items":[],"messages":[]}\n', json.dumps({'id':message}).encode()+b'\n',
-                             b'wait 5\n',b'stop\n'):
+                for line in (json.dumps(dict(page,messages=[])).encode()+b'\n', json.dumps({'id':message}).encode()+b'\n',
+                             b'wait 5\n', b'stop\n', json.dumps(page).encode()+b'\n',
+                             json.dumps(dict(page,has_more=True)).encode()+b'\n',
+                             json.dumps(dict(page,messages=[dict(entry,text_bytes=10)])).encode()+b'\n',
+                             json.dumps(page).encode()+b'\n'):
                     with server.accept()[0] as channel:
                         channel.settimeout(4)
                         with channel.makefile('rb') as conn:
@@ -910,20 +930,39 @@ class PeerSocket(unittest.TestCase):
                         channel.sendall(line)
             worker = Thread(target=relay)
             worker.start()
-            call = AGENT['dialogue']
+            def read(query):
+                source = io.TextIOWrapper(io.BytesIO(json.dumps(query).encode()))
+                with patch.object(sys, 'stdin', source):
+                    return AGENT['main'](['peers', contact])
             output, errors = io.StringIO(), io.StringIO()
-            with redirect_stdout(output), redirect_stderr(errors):
-                self.assertEqual(call(folder,contact,{}),0)
-                self.assertEqual(call(folder,contact,payload,request_id,expires),0)
-                self.assertEqual(call(folder,contact,{}),3)
-                self.assertEqual(call(folder,contact,{}),3)
+            with redirect_stdout(output), redirect_stderr(errors), patch.dict(agent, MCP=True, resolve=lambda:binding), \
+                    patch.dict(os.environ, {'SOHUB_REMOTE_LEDGER':name}):
+                self.assertEqual(read({}),0)
+                self.assertEqual(AGENT['dialogue'](folder,contact,payload,request_id,expires),0)
+                self.assertEqual(read({}),3)
+                self.assertEqual(read({}),3)
+                self.assertEqual(read(exact),0)
+                self.assertEqual(read(dict(dialogue_id=grant)),0)
+                rows = [json.loads(row) for row in output.getvalue().splitlines()]
+                self.assertEqual(rows[0],dict(page,messages=[]))
+                self.assertEqual(rows[2],page)
+                before = output.getvalue()
                 with self.assertRaises(ValueError):
-                    call(folder,contact,dict(payload, target=contact),request_id,expires)
+                    read(exact)
+                changed = (*binding[:3], (*binding[3][:-1], os.getpid()+1))
+                pins = iter((binding, binding, changed))
+                with patch.dict(agent, resolve=lambda:next(pins)), self.assertRaises(ValueError):
+                    read(exact)
+                self.assertEqual(output.getvalue(),before)
+                with self.assertRaises(ValueError):
+                    AGENT['dialogue'](folder,contact,dict(payload, target=contact),request_id,expires)
             worker.join(timeout=5)
             self.assertEqual(calls[0],dict(contact=contact, peer='list', arguments={}))
             self.assertEqual(calls[1],dict(contact=contact, peer='send',
                 arguments=dict(request_id=request_id,expires_at=expires,input=payload)))
-            self.assertEqual(len(calls),4)
+            self.assertEqual(len(calls),8)
+            self.assertEqual(calls[4],dict(contact=contact,peer='list',arguments=exact))
+            self.assertEqual(calls[5]['arguments'],dict(dialogue_id=grant,paged=True))
             self.assertIn(message,output.getvalue())
             self.assertIn('Wait 5',errors.getvalue())
             self.assertIn('refused',errors.getvalue())

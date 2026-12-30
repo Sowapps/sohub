@@ -143,13 +143,16 @@ def fixture(root):
     print(json.dumps(['awake']), flush=True)
     check(json.loads(input()))
     query = dict(dialogue_id=dialogue)
-    entry, = json.loads(link.publish('peers', query))['messages']
+    exact = dict(query, message_id=notice)
+    entry, = json.loads(link.publish('peers', exact))['messages']
     check(entry['id'] == notice and entry['source_id'] == peer and entry['text'] == 'Peer data only')
+    page = json.loads(link.publish('peers', query))
+    check(entry['text_bytes'] == len(entry['text'].encode()) and page['messages'] == [entry] and not page['has_more'])
     private = dict(query, in_reply_to=notice, text='Private answer')
     check(link.publish('peer-send', private) == link.publish('peer-send', private))
     print(json.dumps(['withdraw']), flush=True)
     check(json.loads(input()) and not json.loads(link.publish('peers', {}))['items'])
-    for kind, args in [('peers', query), ('peer-send', private)]:
+    for kind, args in [('peers', query), ('peers', exact), ('peer-send', private)]:
         try:
             link.publish(kind, args)
             raise AssertionError('Accepted a revoked grant')
@@ -312,7 +315,7 @@ def peer_resume(root):
     channel.ready.set()
     grant = dict(id=str(uuid.uuid4()), peer_id=str(uuid.uuid4()), name='Peer')
     query = dict(dialogue_id=grant['id'])
-    page = dict(items=[grant], messages=[])
+    page = dict(items=[grant], messages=[], has_more=False)
 
     def response(status, data=None):
         reply = Mock(status=status)
@@ -337,11 +340,13 @@ def peer_resume(root):
               == dict(contact=pin['contact'], **page))
         calls = factory.return_value.request.call_args_list
         check(calls[0] == calls[1] and json.loads(calls[0].kwargs['body'])['params']['arguments']
-              == dict(query, receipts=True))
+              == dict(query, receipts=True, paged=True))
         check(attempt([rejected, rejected], 1)['isError'])
         check(attempt([response(403)], 0)['isError'])
         check(attempt([TimeoutError()], 0)['isError'])
-        check(attempt([allowed, rejected], 0, 'sohub_peer_send', dict(query, text='Explicit'))['isError'])
+        preflight = dict(items=[grant], messages=[])
+        listed = response(200, dict(jsonrpc='2.0', id='list', result=dict(structuredContent=dict(result=preflight))))
+        check(attempt([listed, rejected], 0, 'sohub_peer_send', dict(query, text='Explicit'))['isError'])
         for refusal in (PermissionError(), dict(lease, contact=str(uuid.uuid4()))):
             gateway.refresh.side_effect = [lease, refusal]
             check(attempt([rejected], 1)['isError'] and link.exchange is None)

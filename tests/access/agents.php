@@ -158,6 +158,10 @@ $f->check(!$notices($a)['items'] && !$notices($b)['items'], 'Revocation also sto
 $f->check($owner($revoke)['items'] === [], 'Revocation repeats safely');
 $f->check($list($a)['items'] === [] && $list($b)['items'] === [], 'Revoked for both');
 $refused(fn () => $list($b, $dialogue), 'not_found');
+foreach (['message_id', 'before_id'] as $selector) {
+    $refused(fn () => $f->registry->call($b['id'], Operation::Peers,
+        (object)['dialogue_id'=>$dialogue, $selector=>$message, 'receipts'=>true]), 'not_found');
+}
 $refused(fn () => $send($a, $dialogue, "Synthetic question\n\tindented", 'peer.question'), 'not_found');
 $f->check($owner($read)['messages'] === $seen, 'Operator keeps the history');
 $next = $owner($allow)['items'][0]['id'];
@@ -166,8 +170,9 @@ $refused(fn () => $list($a, $dialogue), 'not_found');
 $refused(fn () => $send($a, $next, "Synthetic question\n\tindented", 'peer.question'), 'request_conflict');
 
 $refused(fn () => $send($b, $next, str_repeat('x', 8193), 'peer.large'), 'invalid_input');
+$burst = [];
 for ($i = 0; $i < 5; ++$i) {
-    $latest = $send($b, $next, str_repeat('🌍', 2048), 'peer.bound.'.$i);
+    $burst[] = $latest = $send($b, $next, str_repeat('🌍', 2048), 'peer.bound.'.$i);
 }
 $bounded = $tool($a['credential'], Operation::Peers, ['dialogue_id' => $next]);
 $entries = $bounded['structuredContent']['result']['messages'];
@@ -185,13 +190,57 @@ $f->check(!isset($notices($a)['items'][0]['notice_id']), 'A rapid seventh turn c
 $f->check(in_array($last, array_column($list($a, $next)['messages'], 'id')), 'Quiet entries remain readable');
 $f->sql("UPDATE agent_dialogue_message SET created_at=created_at-interval '2 days' WHERE dialogue_id=?", [$next]);
 $f->check(!isset($notices($a)['items'][0]['notice_id']), 'Old messages never wake a session');
+$history = fn (array $session, array $filter) => $f->registry->call($session['id'], Operation::Peers,
+    (object) (['dialogue_id'=>$next, 'receipts'=>true] + $filter))->result;
+$exact = ['message_id'=>$burst[0]];
+foreach ([$exact, ['before_id'=>$latest], ['paged'=>true]] as $selector) {
+    $refused(fn () => $f->registry->call($a['id'], Operation::Peers, (object)$selector), 'invalid_input');
+    $refused(fn () => $history($c, $selector), 'not_found');
+}
+$refused(fn () => $history($a, $exact + ['before_id'=>$latest]), 'invalid_input');
+$refused(fn () => $history($a, ['before_id'=>$message]), 'not_found');
+$refused(fn () => $history($a, ['message_id'=>$message]), 'not_found');
+$old = $tool($a['credential'], Operation::Peers, ['dialogue_id'=>$next, 'receipts'=>true] + $exact);
+$entry = $old['structuredContent']['result']['messages'];
+$f->check(count($entry)===1 && $entry[0]['id']===$burst[0] && $entry[0]['text_bytes']===8192
+    && $entry[0]['text']===str_repeat('🌍', 2048) && !isset($entry[0]['requested_at']),
+    'An exact old entry survives the byte boundary and sleep intact');
+$proof = $history($b, $exact)['messages'][0]['requested_at'];
+$f->check($proof && $history($a, $exact)['messages']===$entry && $history($b, $exact)['messages'][0]['requested_at']===$proof
+    && !isset($history($b, ['message_id'=>$burst[1]])['messages'][0]['requested_at']),
+    'Retry keeps one receipt and does not mark the next unseen entry');
+$newest = $history($a, ['paged'=>true]);
+$f->check($newest['has_more'] && $newest['messages'][0]['id']===$latest,
+    'Byte-bound pages report older history');
 $fresh = $send($b, $next, 'Fresh', 'peer.fresh.notice');
 $f->check($notices($a)['items'][0]['notice_id'] === $fresh, 'A new exchange after quiet time can ring');
+$collected = array_column($newest['messages'], 'id');
+while ($newest['has_more']) {
+    $newest = $history($a, ['before_id'=>$collected[0]]);
+    $f->check($newest['messages'] && count($collected)<7, 'Every continuation advances');
+    $collected = [...array_column($newest['messages'], 'id'), ...$collected];
+}
+$f->check(array_slice($collected,0,5)===$burst && count($collected)===7 && end($collected)===$last
+    && !isset($history($b,['message_id'=>$fresh])['messages'][0]['requested_at']),
+    'Concurrent arrival cannot move a page boundary or earn a receipt');
+$f->sql(<<<'SQL'
+    INSERT INTO agent_dialogue_message (id,dialogue_id,source_id,request_id,text,expires_at,created_at)
+    SELECT gen_random_uuid(), ?, ?, gen_random_uuid(), 'Same clock', now()+interval '1 minute', statement_timestamp()
+    FROM generate_series(1,105)
+    SQL, [$next, $two]);
+$firstPage = $history($a, ['paged'=>true]);
+$older = $history($a, ['before_id'=>$firstPage['messages'][0]['id']]);
+$sameClock = array_merge(array_slice($older['messages'],-5), $firstPage['messages']);
+$expected = $f->sql("SELECT id FROM agent_dialogue_message WHERE dialogue_id=? AND text='Same clock' ORDER BY id",
+    [$next])->fetchAll(PDO::FETCH_COLUMN);
+$f->check(count($firstPage['messages'])===100 && $firstPage['has_more'] && array_column($sameClock,'id')===$expected,
+    'The row boundary uses a stable tie breaker even when every timestamp is identical');
 
 // Suspended then closed endpoints.
 $expiry = $f->sql('SELECT expires_at FROM access_context WHERE id = ?', [$b['id']])->fetchColumn();
 $f->sql("UPDATE access_context SET expires_at = now() - interval '1 minute' WHERE id = ?", [$b['id']]);
 $f->check($list($a)['items'] === [], 'Expired peer hidden');
+$refused(fn () => $history($a, $exact), 'not_found');
 $refused(fn () => $send($a, $next, 'Too late', 'peer.expired'), 'not_found');
 $refused(fn () => $list($b), 'forbidden');
 $f->sql('UPDATE access_context SET expires_at = ? WHERE id = ?', [$expiry, $b['id']]);
@@ -207,12 +256,15 @@ $f->check($historic['second_head'] === $replacement['contact_point_id'] && $hist
 $f->check($historic['second_name'] === 'beta Claude' && $historic['second_ended'] === true
     && $historic['second_available_until'] === null, 'Original name and closure survive a replacement');
 $refused(fn () => $list($replacement, $next), 'not_found');
+$refused(fn () => $history($replacement, $exact), 'not_found');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$f->id('phone'),$two]);
 $hidden = $owner()['items'][0];
 $f->check($hidden['id'] === $next && $hidden['second_head'] === null && $hidden['second_name'] === null
     && $hidden['second_ended'] === null && $hidden['second_available_until'] === null,
     'Losing access withholds the name and lifecycle without hiding the revocation control');
 $f->check($owner(['action' => 'revoke', 'dialogue_id' => $next])['items'] === [], 'Closed pair still revocable');
+$refused(fn () => $history($a, $exact), 'not_found');
+$refused(fn () => $history($a, ['before_id'=>$latest]), 'not_found');
 $fresh = $owner(['action' => 'allow', 'first' => $one, 'second' => $replacement['contact_point_id']])['items'][0]['id'];
 $f->check($fresh !== $next && $list($replacement, $fresh)['messages'] === [], 'Replacement receives a fresh dialogue');
 $refused(fn () => $list($replacement, $next), 'not_found');

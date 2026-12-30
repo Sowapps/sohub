@@ -190,7 +190,8 @@ enum Operation: string
                 ], ['content']) + ['oneOf' => [['required' => ['target']], ['required' => ['in_reply_to']]]],
             ], ['request_id', 'expires_at', 'input']),
             self::Peers => self::object(['dialogue_id' => $uuid, 'notices' => ['const' => true],
-                'receipts' => ['const' => true]]),
+                'receipts' => ['const' => true], 'paged' => ['const' => true],
+                'before_id' => $uuid, 'message_id' => $uuid]),
             self::Resolve => self::object([
                 'request_id' => $uuid,
                 'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
@@ -237,8 +238,10 @@ enum Operation: string
                     ['id' => $uuid, 'peer_id' => $uuid, 'name' => $string, 'notice_id' => $uuid], ['id', 'peer_id', 'name'])],
                 'messages' => ['type' => 'array', 'maxItems' => 100, 'items' => self::object(
                     ['id' => $uuid, 'source_id' => $uuid, 'text' => $string, 'created_at' => $time,
+                        'text_bytes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 8192],
                         'in_reply_to' => $uuid, 'requested_at' => $time],
                     ['id', 'source_id', 'text', 'created_at'])],
+                'has_more' => ['type' => 'boolean'],
             ], ['items', 'messages']);
         } elseif ($this === self::Devices || $this === self::Contacts) {
             $fields = $object + ['name' => $string];

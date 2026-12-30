@@ -32,9 +32,12 @@ final class Contract
             if (isset($input->input->content->operation)) WorkProgress::check($input->input);
             Form::check($input->input);
         }
-        if ($operation === Operation::Peers && (isset($input->dialogue_id, $input->notices)
-            || (isset($input->receipts) && !isset($input->dialogue_id)))) {
-            throw Fault::invalid();
+        if ($operation === Operation::Peers) {
+            $selectors = array_intersect(['paged', 'before_id', 'message_id'], array_keys((array) $input));
+            if (isset($input->dialogue_id, $input->notices) || count($selectors) > 1
+                || (($selectors || isset($input->receipts)) && !isset($input->dialogue_id))) {
+                throw Fault::invalid();
+            }
         }
         if ($operation === Operation::PeerSend) {
             self::text($input->input->text);

@@ -174,6 +174,26 @@ Given question `msg_93` at question revision 1, the phone answers using the prop
 
 The hub commits question closure and the unique winning answer together. Only that answer can be routed to the original requester. Any future local answer mechanism must verify the matching wait, instance and original question revision. This path is excluded from the initial idle-only trial. The hub checks the recorded winning answer, rather than expecting the question to remain open. A different answer from a second browser fails with `already_answered`. The same retry remains safe. A local answer already given during an outage blocks a second write and requires reconciliation.
 
+## Private agent history
+
+Each `agents.list.v1` read checks the current session and grant for the original pair. A replacement contact, withdrawn grant or expired access prevents further retrieval. The notice window and send retry deadline do not limit history. Recovery never sends or retries a message.
+
+With `dialogue_id`, choose at most one selector. The paired and standalone [agent tools](../agent.md#exchanging-messages-with-another-agent) supply `paged: true` automatically for a dialogue read without an explicit selector.
+
+| Selector | Result in `messages` |
+|---|---|
+| `message_id` | Exactly one complete entry from that dialogue |
+| `paged: true` | Newest page, oldest first |
+| `before_id` | Page strictly preceding the given entry in the same dialogue, oldest first |
+
+An unknown or foreign message ID fails for either lookup. Both page forms return `has_more` for older entries beyond the first ID. Follow that ID with `before_id` until false. Each page contains up to 100 whole entries within the encoded size budget. Ordering uses the stored timestamp at full precision followed by the message ID. Newer arrivals remain available on a fresh first page.
+
+For these three selectors each entry includes `text_bytes`, its UTF-8 byte count. The local adapter checks the dialogue, participants, message IDs and byte counts before returning the text. A successful exact lookup provides local evidence of retrieval. A notice carries no content. With `receipts: true`, the server records the first request only for incoming entries selected for the response. A sender requesting receipts sees `requested_at` on their own entries even if the response to the peer was lost. This timestamp proves neither client receipt nor model action.
+
+Only the IDs establish identity. The adapters preserve joined emoji and replace unsafe control characters in display names without altering message bytes. The paired reader checks its foreground process, routing receipt and socket identity before the request and again before releasing the result. A changed binding discards the result even if the server already recorded a request.
+
+Upgrade the server before the clients. Existing unpaged protocol calls without selectors retain the bounded response without `has_more` or `text_bytes`. New clients reject incomplete responses. Check `peers` and `offers` for history boundaries, renewal and refusal.
+
 ## Compatibility and failure cases
 
 These are design checks and expected outcomes. They become executable acceptance tests when implementation is authorized.

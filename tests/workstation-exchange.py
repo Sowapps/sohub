@@ -454,23 +454,55 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual([entry['id'] for entry in self.events], [item['notice_id'] for item in self.peer['items']])
         self.assertFalse(self.exchange.step(self.receive))
 
+    def test_peer_recovery_by_id_and_page(self):
+        item = dict(id=uid(), peer_id=uid(), name='Alex 👩‍💻')
+        self.peer['items'] = [item, dict(id=uid(), peer_id=uid(), name='Other\u202eagent')]
+        labels = json.loads(self.exchange.publish('peers', {}))['items']
+        self.assertEqual([row['name'] for row in labels], ['Alex 👩‍💻', 'Other\ufffdagent'])
+        entry = dict(id=uid(), source_id=item['peer_id'], text='🌍'*2048, text_bytes=8192,
+                     created_at=stamp(time.time()-259200))
+        exact = dict(dialogue_id=item['id'], message_id=entry['id'])
+        older = dict(dialogue_id=item['id'], before_id=uid())
+        self.peer = dict(items=[item], messages=[entry], has_more=True)
+        self.assertEqual(json.loads(self.exchange.publish('peers', older))['messages'], [entry])
+        self.assertEqual(self.calls[-1], (PEERS, dict(older, receipts=True)))
+        with self.assertRaises(ValueError):
+            self.exchange.publish('peers', dict(older, before_id=entry['id']))
+        del self.peer['has_more']
+        self.loss = PEERS
+        with self.assertRaises(OSError):
+            self.exchange.publish('peers', exact)
+        self.connect()
+        recovered = json.loads(self.exchange.publish('peers', exact))
+        self.assertEqual(recovered['messages'], [entry])
+        self.assertEqual(recovered['items'][0]['name'], 'Alex 👩‍💻')
+        self.assertEqual(self.calls[-2:], [(PEERS, dict(exact, receipts=True))]*2)
+        for invalid in [[], [dict(entry, text='🌍')], [dict(entry, id=uid())],
+                        [dict(entry, source_id=uid())], [entry, dict(entry, id=uid())]]:
+            self.peer['messages'] = invalid
+            with self.assertRaises(ValueError):
+                self.exchange.publish('peers', exact)
+        self.assertTrue(all(operation == PEERS for operation, _ in self.calls))
+
     def test_explicit_dialogue(self):
         grant, source, parent = uid(), uid(), uid()
         item = dict(id=grant, peer_id=source, name='Peer')
         self.peer['items'] = [item]
         self.assertEqual(json.loads(self.exchange.publish('peers', {})),
                          dict(contact=self.binding[0], items=[item], messages=[]))
-        message = dict(id=parent, source_id=source, text='GO', created_at=stamp(time.time()))
+        message = dict(id=parent, source_id=source, text='GO', text_bytes=2, created_at=stamp(time.time()))
+        self.peer['has_more'] = False
         self.peer['messages'] = [message]
         self.assertEqual(json.loads(self.exchange.publish('peers', dict(dialogue_id=grant)))['messages'], [message])
         self.assertEqual([call[0] for call in self.calls], [PEERS, PEERS])
-        self.assertEqual(self.calls[-1][1], dict(dialogue_id=grant, receipts=True))
+        self.assertEqual(self.calls[-1][1], dict(dialogue_id=grant, receipts=True, paged=True))
         message['requested_at'] = stamp(time.time())
         with self.assertRaises(ValueError):
             self.exchange.publish('peers', dict(dialogue_id=grant))
         message['source_id'] = self.binding[0]
         self.assertIn('requested_at',self.exchange.publish('peers',dict(dialogue_id=grant)))
         del message['requested_at']
+        del self.peer['has_more']
         message['source_id'] = source
         args = dict(dialogue_id=grant, in_reply_to=parent, text='Hello\nthere')
         for patch in [dict(dialogue_id=uid()), dict(in_reply_to=uid()), dict(contact=source),
@@ -488,6 +520,7 @@ class ExchangeTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.exchange.publish('peer-send', args)
         request = self.calls[-1]
+        self.assertEqual(self.calls[-2], (PEERS, dict(dialogue_id=grant, message_id=parent)))
         self.connect()
         reply = json.loads(self.exchange.publish('peer-send', args))
         self.assertEqual(reply['dialogue_id'], grant)

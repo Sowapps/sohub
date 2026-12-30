@@ -157,6 +157,11 @@ def exercise(child, directory):
     assert json.loads(read()['result']['content'][0]['text']) == ['peers', {}]
     peer_send = dict(dialogue_id=PHONE, text='Explicit reply\nfrom this agent', in_reply_to=PEER)
     for kind, args, allowed in [('peers', {}, True), ('peers', dict(dialogue_id=PHONE), True),
+                                ('peers', dict(dialogue_id=PHONE, message_id=PEER), True),
+                                ('peers', dict(dialogue_id=PHONE, before_id=PEER), True),
+                                ('peers', dict(dialogue_id=PHONE, before_id=PEER, message_id=OTHER), False),
+                                ('peers', dict(message_id=PEER), False),
+                                ('peers', dict(dialogue_id=PHONE, before_id='invalid'), False),
                                 ('peer-send', peer_send, True), ('peers', dict(notices=True), False),
                                 ('peers', dict(reply=PHONE), False), ('peer-send', dict(peer_send, reply=PEER), False),
                                 ('peer-send', dict(peer_send, target=OTHER), False),
