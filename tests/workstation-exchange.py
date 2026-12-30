@@ -455,7 +455,10 @@ class ExchangeTest(unittest.TestCase):
         self.assertFalse(self.exchange.step(self.receive))
 
     def test_peer_recovery_by_id_and_page(self):
-        item = dict(id=uid(), peer_id=uid(), name='Peer')
+        item = dict(id=uid(), peer_id=uid(), name='Alex 👩‍💻')
+        self.peer['items'] = [item, dict(id=uid(), peer_id=uid(), name='Other\u202eagent')]
+        labels = json.loads(self.exchange.publish('peers', {}))['items']
+        self.assertEqual([row['name'] for row in labels], ['Alex 👩‍💻', 'Other\ufffdagent'])
         entry = dict(id=uid(), source_id=item['peer_id'], text='🌍'*2048, text_bytes=8192,
                      created_at=stamp(time.time()-259200))
         exact = dict(dialogue_id=item['id'], message_id=entry['id'])
@@ -470,7 +473,9 @@ class ExchangeTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.exchange.publish('peers', exact)
         self.connect()
-        self.assertEqual(json.loads(self.exchange.publish('peers', exact))['messages'], [entry])
+        recovered = json.loads(self.exchange.publish('peers', exact))
+        self.assertEqual(recovered['messages'], [entry])
+        self.assertEqual(recovered['items'][0]['name'], 'Alex 👩‍💻')
         self.assertEqual(self.calls[-2:], [(PEERS, dict(exact, receipts=True))]*2)
         for invalid in [[], [dict(entry, text='🌍')], [dict(entry, id=uid())],
                         [dict(entry, source_id=uid())], [entry, dict(entry, id=uid())]]:

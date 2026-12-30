@@ -148,7 +148,7 @@ def proposal(raw):
     return json.dumps(body,ensure_ascii=False).encode()
 
 
-def dialogue(ledger, contact, data, request=None, expires=None):
+def dialogue(ledger, contact, data, request=None, expires=None, *, verified=None):
     if not isinstance(data, dict):
         raise ValueError()
     writing = request is not None
@@ -162,10 +162,13 @@ def dialogue(ledger, contact, data, request=None, expires=None):
                 if not isinstance(data[key],str):
                     raise ValueError()
                 LINKS['uuid_of'](data[key])
+    if not writing and verified is None:
+        raise ValueError()
     arguments = dict(request_id=request, expires_at=expires, input=data) if writing else EXCHANGE['peer_query'](data)
     wire = json.dumps(dict(contact=contact, peer='send' if writing else 'list', arguments=arguments),
                       ensure_ascii=False).encode()+b'\n'
-    return exchange(ledger, contact, wire, {'id'} if writing else None, peer_query=None if writing else arguments)
+    return exchange(ledger, contact, wire, {'id'} if writing else None,
+                    peer_read=None if writing else (arguments, verified))
 
 
 def finish_interaction(ledger, contact, data, request, expires):
@@ -217,6 +220,22 @@ def photo_content(answer, message_id, image_id):
     return json.dumps(dict(mimeType=media, data=base64.b64encode(body).decode('ascii')))
 
 
+def private_reader(binding, check, receipt):
+    """Pin the client, routing receipt and socket across a blocking private read."""
+    ledger, contact = binding[:2]
+    endpoint = ledger/(contact+'.sock')
+    original = LINKS['owned'](endpoint, stat.S_ISSOCK)
+
+    def verified():
+        LINKS['owned'](check, stat.S_ISREG, 0o600)
+        return (resolve() == binding and json.loads(check.read_text()) == receipt
+                and os.path.samestat(original, LINKS['owned'](endpoint, stat.S_ISSOCK)))
+
+    if not verified():
+        raise ValueError()
+    return endpoint, verified
+
+
 def saved_captures(endpoint, verified, contact, process, request, image):
     """Wait in the tool process, releasing the shared relay between observations."""
     wire = json.dumps(dict(contact=contact, process=process, capture_request=request, image_id=image)).encode()+b'\n'
@@ -256,16 +275,7 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
     ledger, contact, client, pin = binding
     pid = int(pin[5])
     process = [pid, LINKS['proc'](pid)[21]]
-    endpoint = ledger/(contact+'.sock')
-    original = LINKS['owned'](endpoint, stat.S_ISSOCK)
-
-    def verified():
-        LINKS['owned'](check, stat.S_ISREG, 0o600)
-        return (resolve() == binding and json.loads(check.read_text()) == receipt
-                and os.path.samestat(original, LINKS['owned'](endpoint, stat.S_ISSOCK)))
-
-    if not verified():
-        raise ValueError()
+    endpoint, verified = private_reader(binding, check, receipt)
     if saved:
         return saved_captures(endpoint, verified, contact, process, message_id, image_id)
     selector = dict(page=page) if image_id is None else dict(image_id=image_id)
@@ -322,7 +332,7 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
 
 
 def exchange(ledger, contact, wire, expected, resolved=None, download=None, task_call=None, reaction_call=None,
-             peer_query=None):
+             peer_read=None):
     if len(wire) >= 65535:
         raise ValueError()
     with socket.socket(socket.AF_UNIX) as channel:
@@ -349,9 +359,12 @@ def exchange(ledger, contact, wire, expected, resolved=None, download=None, task
         print('Rate limited. Wait',int(line[5:-1]),'seconds and check the original deadline.',file=sys.stderr)
         return 3
     answer = json.loads(line)
-    if peer_query is not None:
+    if peer_read is not None:
+        peer_query, verified = peer_read
         EXCHANGE['dialogue_page'](answer, contact, peer_query)
-        print(json.dumps(answer, ensure_ascii=False))
+        if not verified():
+            raise ValueError()
+        print(json.dumps(answer, ensure_ascii=False), flush=True)
         return 0
     if reaction_call:
         EXCHANGE['reaction_receipt'](reaction_call, answer)
@@ -439,10 +452,9 @@ def main(args):
         return exchange(ledger, contact, wire, {'id','name','media','digest','size','path','until'},
                         download=(file_id, binding))
     if args == ['peers',contact]:
-        LINKS['owned'](check,stat.S_ISREG,0o600)
-        if json.loads(check.read_text()) != receipt or resolve() != (ledger,contact,client,pin):
-            raise ValueError()
-        return dialogue(ledger,contact,json.loads(sys.stdin.buffer.read(512)))
+        data = json.loads(sys.stdin.buffer.read(512))
+        _, verified = private_reader((ledger,contact,client,pin), check, receipt)
+        return dialogue(ledger,contact,data,verified=verified)
     reacting = len(args) == 2 and args[0] in EXCHANGE['REACTION_ROUTES'] and args[1] == contact
     if (reacting or args==['tasks',contact] or (len(args)==4 and args[0] in ('declare','task-update') and args[1]==contact)):
         LINKS['owned'](check,stat.S_ISREG,0o600)

@@ -190,6 +190,8 @@ An unknown or foreign message ID fails for either lookup. Both page forms return
 
 For these three selectors each entry includes `text_bytes`, its UTF-8 byte count. The local adapter checks the dialogue, participants, message IDs and byte counts before returning the text. A successful exact lookup provides local evidence of retrieval. A notice carries no content. With `receipts: true`, the server records the first request only for incoming entries selected for the response. A sender requesting receipts sees `requested_at` on their own entries even if the response to the peer was lost. This timestamp proves neither client receipt nor model action.
 
+Only the IDs establish identity. The adapters preserve joined emoji and replace unsafe control characters in display names without altering message bytes. The paired reader checks its foreground process, routing receipt and socket identity before the request and again before releasing the result. A changed binding discards the result even if the server already recorded a request.
+
 Upgrade the server before the clients. Existing unpaged protocol calls without selectors retain the bounded response without `has_more` or `text_bytes`. New clients reject incomplete responses. Check `peers` and `offers` for history boundaries, renewal and refusal.
 
 ## Compatibility and failure cases

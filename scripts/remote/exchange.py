@@ -823,7 +823,12 @@ def dialogue_page(page, contact, query):
         check(isinstance(item, dict) and set(item) == {'id', 'peer_id', 'name'})
         grant, peer = identifier(item['id']), identifier(item['peer_id'])
         check(peer != contact and grant not in grants and (not dialogue or grant == dialogue))
-        line(item['name'], 1024)
+        # A registered label can include joined emoji. Neutralize other controls
+        # for display without changing the message or using a name as identity.
+        name = item['name']
+        check(isinstance(name, str) and 0 < len(name) <= 1024)
+        item['name'] = ''.join(c if c == '\u200d' or unicodedata.category(c) not in
+                               ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else '\ufffd' for c in name)
         grants[grant] = peer
     seen = set()
     for entry in messages:
