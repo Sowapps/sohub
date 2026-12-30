@@ -1,5 +1,13 @@
 # Isolated development installation
 
+## Upgrading from v1.2.0
+
+For v1.3.0-r1, take a verified backup and apply [migration 071](../database/071_batch_replies.sql) before switching the server. Existing dispatches retain the previous quotation behavior. Update relays to negotiate [grouped replies](protocol/batch.md#agreement-at-dispatch). The v1.2.0 migration check rejects schema 071. For recovery use a release that recognizes that schema.
+
+Update the [workstation plugin](workstation.md) as well to recover a peer lookup after an access expiry. Check the version loaded by the current client. An active channel alone does not establish that its tools are current.
+
+## New installation
+
 Use PHP 8.5 with pdo_pgsql, Sodium, OpenSSL and Argon2id, Composer, PostgreSQL 18 and matching client utilities. Start with an empty database accessible only to the installation and a dedicated role. Keep secrets and the checkout outside the document root. Run the following in a fresh checkout. Supply PGUSER and PGPASSWORD through the host's secret configuration as needed.
 
 ```sh

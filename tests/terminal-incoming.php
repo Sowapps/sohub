@@ -46,8 +46,12 @@ switch (trim($line)) {
         $prompt = $open();
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
-        if ($driver->submit($last) !== Submission::Transmitted || (!$formAnswer && $prompt->milestones())) {
-            throw new LogicException('Expected an exact cue without any start proof.');
+        $submission = $driver->submit($last);
+        if ($submission !== Submission::Transmitted) {
+            throw new LogicException(trim($line).' cue submission was '.$submission->value);
+        }
+        if (!$formAnswer && $prompt->milestones()) {
+            throw new LogicException(trim($line).' produced premature start evidence.');
         }
         $prompt->evidence(null);
         if ($native && count(glob($long.'/sohub-*.png')) !== 4) throw new LogicException('Expected four private images.');
