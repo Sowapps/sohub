@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub</title>
+<style>
+:root{color-scheme:light dark;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;background:var(--floor);color:var(--ink);font:100%/1.5 system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--floor:#0b1821;--ink:#eaf6ff;--accent:#7dceff}}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center}
+main{max-width:28rem;padding:1.5rem;text-align:center;overflow-wrap:anywhere}
+svg{border-radius:20px;width:80px;height:80px}
+h1{font-size:1.35rem;line-height:1.3;margin:1.25rem 0 .5rem;color:var(--accent)}
+p{margin:0}
+</style></head>
+<body><main id="update">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="SoHub">
+  <rect width="100" height="100" fill="white"/>
+  <g stroke-width="8" fill="none" stroke-linecap="round">
+    <path stroke="#075e93" d="M41 32C20 20 9 44 31 50S42 81 18 68"/>
+    <path stroke="#222" d="M59 29V71M82 29V71M59 50H82"/>
+  </g>
+</svg>
+<h1 id="fault" aria-live="polite"></h1>
+<p></p>
+</main>
+<script>
+const french = navigator.language.startsWith('fr');
+document.documentElement.lang = french ? 'fr' : 'en';
+const copy = french ? {
+    update:'Mise à jour de SoHub',
+    fault:'Connexion à SoHub interrompue',
+    checking:'Vérification de la connexion',
+    resume:'Cette page se rouvrira automatiquement dès que SoHub sera disponible.'
+} : {
+    update:'Updating SoHub',
+    fault:'Lost connection to SoHub',
+    checking:'Checking the connection',
+    resume:'This page will reopen automatically when SoHub is available.'
+};
+const heading = document.querySelector('h1');
+document.querySelector('p').textContent = copy.resume;
+function show() {
+    heading.textContent = location.hash === '#fault' ? copy.fault : copy.update;
+}
+show();
+window.addEventListener('hashchange', show);
+</script></body></html>

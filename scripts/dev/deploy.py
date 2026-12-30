@@ -2,13 +2,16 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Fixed-project Forge deployment, code-only switching and compatible rollback."""
 import fcntl
+from contextlib import contextmanager
 import http.client
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess as sp
 import sys
+import tempfile
 import threading
 import time
 
@@ -164,8 +167,62 @@ def transition(old,new):
     return 'code'
 
 
+def gateway_directory():
+    # Only this child directory crosses the read-only gateway mount.
+    directory = PRIVATE/'gateway-public'
+    directory.mkdir(exist_ok=True)
+    require(not directory.is_symlink() and directory.is_dir() and directory.stat().st_uid == os.getuid(),
+            'Invalid gateway directory.')
+    for path in directory.iterdir():
+        require(not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1, 'Unexpected gateway file.')
+        if path.name not in ('assetlinks.json','maintenance.html'):
+            require(re.fullmatch(r'update-[0-9]+',path.name) and not path.stat().st_size, 'Unexpected gateway file.')
+    directory.chmod(0o755)
+    return directory
+
+
+def publish_gateway():
+    android = runpy.run_path(str(ROOT/'scripts/dev/android-check.py'))
+    compose_file = (ROOT/'docker/compose.forge.yaml').read_text()
+    matches = re.findall(r'^ +SOHUB_ANDROID_CERT: "([0-9A-F:]+)"$',compose_file,re.M)
+    require(len(matches) == 1, 'Expected one pinned public Android certificate.')
+    association = android['association'](matches[0])
+    directory = gateway_directory()
+    for name, data in [('assetlinks.json',json.dumps(association).encode()),
+                       ('maintenance.html',(ROOT/'docker/maintenance.html').read_bytes())]:
+        target = directory/name
+        with tempfile.NamedTemporaryFile(dir=directory,delete=False) as pending:
+            pending.write(data)
+        os.chmod(pending.name,0o444)
+        os.replace(pending.name,target)
+
+
+@contextmanager
+def updating():
+    # Expiry also works if a killed deployer never enters the finally block.
+    directory = gateway_directory()
+    window = int(time.time()) // 100
+    active = []
+    try:
+        for index in range(window, window+3):
+            marker = directory/('update-'+str(index))
+            marker.touch()
+            marker.chmod(0o444)
+            active.append(marker)
+        yield
+    finally:
+        for marker in active:
+            marker.unlink(missing_ok=True)
+
+
 def switch(item,mode,phases=None,*,recover=False):
     configure(item)
+    with updating():
+        replace_services(item,mode,phases,recover)
+        verify(item)
+
+
+def replace_services(item,mode,phases,recover):
     if mode=='code':
         # Compose waits for all replacements before starting the group. Keep
         # the serving container out of the background processes' stop window.
@@ -190,7 +247,6 @@ def switch(item,mode,phases=None,*,recover=False):
         compose('run','--rm','--no-deps','-T','setup')
         compose('run','--rm','--no-deps','-T','setup','php','scripts/migrate.php')
         compose('up','-d','--no-build','--wait',*APP,'gateway','hub')
-    verify(item)
 
 
 def save(current,previous,interrupted=False):
@@ -205,6 +261,16 @@ def save(current,previous,interrupted=False):
 def deliver(old,item,mode,built,rollback=False):
     infrastructure=inspect(*INFRA)
     before=signature(infrastructure,INFRA)
+    if mode!='code':
+        configure(item)
+        publish_gateway()
+        # Install the fallback before stopping the application, including on the first upgrade.
+        options = ('--force-recreate',) if old and not release['compatible'](
+            old['stack'],item['stack'],['docker/nginx.conf']) else ()
+        compose('up','-d','--no-deps','--wait',*options,'gateway')
+        # Check the real read-only mount as the gateway user before taking down the application.
+        for name in ('maintenance.html','assetlinks.json'):
+            compose('exec','-T','gateway','test','-r','/var/lib/sohub-public/'+name)
     if mode=='code':
         require(len(before)==len(INFRA) and all(row['live'] for row in infrastructure.values()),
                 'Infrastructure unavailable. Check status first.')
@@ -334,6 +400,7 @@ def run(action):
             mode='setup'
     if action=='start' and mode=='code' and old==item:
         configure(old)
+        publish_gateway()
         compose('up','-d','--no-build','--wait','database',*APP,'gateway','hub')
         verify(old)
         return

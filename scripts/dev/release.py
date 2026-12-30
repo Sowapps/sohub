@@ -19,7 +19,8 @@ SCRIPTS = tuple('scripts/'+name+'.php' for name in
 FILES = ('public','src','web','database',*SCRIPTS)
 ENVIRONMENT = ('composer.json','composer.lock','docker/forge.conf','docker/forge-keys.sh')
 BUILD = (*ENVIRONMENT,'docker/Dockerfile')
-STACK = ('docker/compose.forge.yaml','docker/nginx.conf','docker/forge-database.sh')
+STACK = ('docker/compose.forge.yaml','docker/nginx.conf','docker/forge-database.sh',
+         'docker/maintenance.html','scripts/dev/android-check.py')
 
 
 def git(*args):

@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Returning after an unavailable page](maintenance-r5.html#update)
+
+When the development gateway cannot serve the requested page, the person can wait at the same address during a confirmed update or a [connection fault](maintenance-r5.html#fault). Automatic verification avoids a reload button. Resume only a safe document read once the application answers. A failed submission stays outside this journey. Without scripting, explain how to check the page again.
+
 ## [Receiving a message](reception-r3.html#reception)
 
 From session settings, select the receiving session, its device or the server. Server administrators can also open the server defaults from Administration. Inspect one content type at a time. Set the byte threshold, choose how to receive content on either side and save. Restore inheritance independently on each field. A code field follows the corresponding text field until someone specifies it at any applicable level.

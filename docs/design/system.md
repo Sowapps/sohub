@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Gateway fallback](maintenance-r5.html#update)
+
+Center the existing SH mark over a short live heading and one line about automatic return. Reuse the Boréal floor, ink and accent, with the dark palette and wrapping text. Keep the same positions for [connection loss](maintenance-r5.html#fault). Avoid countdowns, fabricated progress and repeated announcements.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.

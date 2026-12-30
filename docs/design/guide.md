@@ -1,5 +1,9 @@
 # Interface guide
 
+## [During an outage](maintenance-r5.html#update)
+
+Keep the original address. Announce an update only while a fresh deployment signal is available. If it expires, show the connection problem instead. Check readiness quietly and resume only the interrupted page read. Never ask a person to retry an uncertain write.
+
 ## [Permission follow-up](permissions-r4.html#permission)
 
 Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.

@@ -27,6 +27,10 @@ At the v1.3.0-r2 baseline (0f1d95a380), the terminal's [transfer directory](../s
 
 On 30 December the operator requested near-term design of voluntary network rule subscriptions. A device should be able to adopt a selected set of reusable guides suggested through SoHub. For example, project leads could share plan presentation without adopting night scheduling, commands or actions. Selection, version changes and conflicts still need a design. A suggested subscription is neither installation authority nor a task approval.
 
+## Gateway availability
+
+On 30 December 2026 the operator reported a failed page load during a deployment. The Forge gateway can remain available while the application switches releases or the database changes. Preserve the requested screen and distinguish a current update from an unexpected interruption. [Design](design/maintenance-r5.html#update).
+
 ## Revising a decision
 
 A 30 December operator decision requires two separate specifications and a repository that survives loss of all session context. Preserve the smallest independently testable outstanding difference. Put reusable conclusions, migration constraints and unresolved choices in version control. Keep raw correspondence, account identifiers, installation data and execution proofs private. If a design stops fitting the need, document what failed, the replacement, affected consumers and verification. Keep the earlier decision traceable through the recorded history. A design change still needs the applicable approval.
