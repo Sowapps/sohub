@@ -102,6 +102,10 @@ final readonly class DirectoryQuery implements Directory
                 SQL,
         };
         if ($operation === Operation::Contacts) {
+            if (isset($filter->contact_point_id)) {
+                $params['contact_point_id'] = $filter->contact_point_id;
+                $sql .= ' AND r.id = :contact_point_id';
+            }
             $windows = 'SELECT NULL::uuid AS contact, NULL::timestamptz AS deadline, NULL::timestamptz AS closed WHERE false';
             if ($retained) {
                 $params['actor'] = $caller->actor;

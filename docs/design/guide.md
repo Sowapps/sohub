@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Opening an alert](notice-r5.html)
+
+The reader has already chosen the conversation by touching the alert. Verify that exact destination automatically. Show no intermediate list or previous conversation. Leave a way back when the network stalls. Stop at a missing contact without suggesting a namesake. The tap opens a conversation and never grants a permission.
+
 ## [Permission follow-up](permissions-r4.html#permission)
 
 Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.

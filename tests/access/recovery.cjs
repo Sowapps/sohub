@@ -19,8 +19,9 @@ module.exports = async function recoveryTest(context,base) {
     const errors=[], writes=[], uploads=[], receipts=new Map();
     let stall=true, denied=false, release, gate;
     const hold=new Promise(resolve=>{release=resolve});
-    const open=async (offset=0)=>{
+    const open=async (offset=0,view=null)=>{
         const page=await context.newPage();
+        const other=crypto.randomUUID();
         if (offset) await page.addInitScript(offset=>{
             const now=Date.now;
             Date.now=()=>now()+offset;
@@ -54,10 +55,20 @@ module.exports = async function recoveryTest(context,base) {
                 return route.fulfill({json:{result}});
             }
             if (denied && url.pathname.endsWith('messages.list.v1')) return route.fulfill({status:403});
+            if (view && url.pathname.endsWith('contacts.list.v1')) {
+                const target=url.searchParams.get('contact_point_id');
+                const items=target===contact.id ? [contact] : [{...contact,id:other}];
+                return route.fulfill({json:{result:{items}}});
+            }
             return route.fulfill({json:{result:{items:url.pathname.endsWith('contacts.list.v1')?[contact]:[]}}});
         });
-        await page.goto(base+'/app/');
-        await page.getByText(contact.name,{exact:true}).click();
+        if (view) {
+            await page.goto(base+'/app/#'+new URLSearchParams({view,contact:contact.id}));
+            await page.waitForFunction(id=>active?.point.id===id,contact.id);
+        } else {
+            await page.goto(base+'/app/');
+            await page.getByText(contact.name,{exact:true}).click();
+        }
         return page;
     };
     const storage=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
@@ -90,7 +101,7 @@ module.exports = async function recoveryTest(context,base) {
         assert.equal(rows.length,3);
         assert(rows.every(([json,,len])=>!json.includes('Private') && len>100));
         assert.deepEqual(rows.map(row=>row[1]),[1,0,0]);
-        const second=await open();
+        const second=await open(0,await page.evaluate(()=>scope));
         await second.waitForFunction(()=>active.initialized);
         assert(await second.locator('#draft').isEditable());
         assert.equal(await second.locator('article.local').count(),0);

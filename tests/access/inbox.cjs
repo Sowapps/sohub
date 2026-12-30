@@ -394,12 +394,15 @@ module.exports = async function inbox(context,base) {
         await notice.waitFor();
         missing=true;
         const revalidation=page.waitForResponse(r=>r.url().includes('contacts.list.v1?')
-            && new URL(r.url()).searchParams.get('limit')==='100');
+            && new URL(r.url()).searchParams.get('contact_point_id')===b);
         await open.click();
         await revalidation;
         await page.waitForFunction(()=>!active && !history.state?.notice);
         assert.equal(await page.locator('#history').getByText('Removed before tap').count(),0);
+        assert(await page.locator('#directory').isHidden());
+        assert(await page.locator('#noticeStatus').isVisible());
         missing=false;
+        await page.locator('#noticeReturn').click();
         await rows.first().click();
         await page.waitForFunction(()=>document.querySelector('#draft').value==='Private draft A');
         // One suspended inbox GET cannot hold the device-wide indicator after wake.

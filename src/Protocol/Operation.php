@@ -148,7 +148,7 @@ enum Operation: string
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
                 'cursor' => $uuid,
             ] + ($this !== self::Devices ? ['sessions'=>['enum'=>['retained','continuous']]] : [])
-                + ($this === self::Contacts ? ['filed' => ['type' => 'boolean']] : [])
+                + ($this === self::Contacts ? ['filed' => ['type' => 'boolean'], 'contact_point_id' => $uuid] : [])
                 + ($this === self::History ? [
                     'conversation_id' => $uuid, 'contact_point_id' => $uuid,
                     'message_id' => $uuid,

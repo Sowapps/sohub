@@ -28,6 +28,15 @@ $f->api('phone', 'devices.list.v1?query=x&cursor='.$cursor, 400, code: 'invalid_
 $contacts = $f->api('phone', 'contacts.list.v1?query=ASSI', 200)['result']['items'];
 $f->check(count($contacts) === 1 && $contacts[0]['id'] === $f->id('agent.point'), 'Only visible binding');
 $f->check(!isset($contacts[0]['instance_id']) && !isset($contacts[0]['actor_id']), 'Private metadata');
+$exactContact = 'contacts.list.v1?contact_point_id=';
+$matchedContact = $f->api('phone', $exactContact.$f->id('agent.point'), 200)['result'];
+$f->check($matchedContact['items'] === $contacts && !isset($matchedContact['next_cursor']), 'Exact visible contact');
+$f->check($f->api('phone', $exactContact.$f->id('agent.point').'&query=absent', 200)['result']['items'] === [],
+    'Exact contact does not bypass search');
+$f->check($f->api('phone', $exactContact.$f->id('phone'), 200)['result']['items'] === [], 'Unknown contact is empty');
+$f->api('phone', $exactContact.'bad', 400, code: 'invalid_input');
+$f->api('limited', $exactContact.$f->id('agent.point'), 403, code: 'forbidden');
+$f->api('phone', 'devices.list.v1?contact_point_id='.$f->id('agent.point'), 400, code: 'invalid_input');
 $f->sql("UPDATE list_cursor SET expires_at = now() WHERE id = ?", [$cursor]);
 $f->api('phone', 'devices.list.v1?cursor='.$cursor, 400, code: 'invalid_input');
 
@@ -71,6 +80,11 @@ try {
     $f->check(!array_key_exists('awaiting_workstation', $entry()), 'A lease for another instance is irrelevant');
     $f->sql('UPDATE workstation_lease SET instance_id=? WHERE contact_id=?', [$instance, $contact]);
     $waiting = $entry();
+    $exactPage = $directory->page($viewer, Operation::Contacts, (object) [
+        'sessions'=>'continuous', 'contact_point_id'=>$contact, 'limit'=>1,
+    ], true);
+    $f->check(array_column($exactPage['items'], 'id') === [$contact] && !isset($exactPage['next_cursor']),
+        'A notification can reach a retained contact in one authorized page');
     $f->check($waiting['awaiting_workstation'] === true && !array_key_exists('activity', $waiting)
         && !array_key_exists('awaiting_workstation', $entry(false))
         && !array_key_exists('awaiting_workstation', $entry(true, [])),

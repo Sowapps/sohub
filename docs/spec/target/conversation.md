@@ -56,6 +56,8 @@ Resolve relative Markdown links inside an authorized shared folder and assess re
 
 Exercise prolonged load, multiple windows, interrupted uploads, alert catch-up, sign-in loss and version changes during edits. Preserve ordered queued replies and quoted context after a forced series or network return. Investigate uncertain submissions separately from missing replies.
 
+The operator's r5 [notification journey](../../design/notice-r5.html) needs a handset check. Record the first visible frame from a cold start and an existing conversation against a large directory. Check an interrupted lookup, withdrawal, identical names and a second tap before the first answer. A delivery receipt alone cannot establish what appeared.
+
 ## CV-007 Editor and reader refinements
 
 - Status: retained

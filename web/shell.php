@@ -270,6 +270,12 @@ $connection = static function () use ($offers, $escape, $label) {
         <div id="network" role="status" hidden></div>
         <span id="inboxStatus" aria-hidden="true" hidden></span>
         <span id="refreshDelay" role="status"></span>
+        <section id="noticeDestination">
+            <button type="button" id="noticeReturn" aria-label="<?= $label('backMessages') ?>" title="<?= $label('backMessages') ?>">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['back']['svg'] ?></svg>
+            </button>
+            <span id="noticeStatus" role="status"><?= $label('loading') ?></span>
+        </section>
         <section id="directory">
             <div class="heading">
                 <h1 id="title" tabindex="-1"></h1>

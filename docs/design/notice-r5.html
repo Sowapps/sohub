@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Ouvrir une notification</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;--line:color-mix(in srgb,var(--ink) 15%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--accent:#7dceff}}
+*{box-sizing:border-box}body{max-width:420px;min-height:100dvh;margin:0 auto;border-top:4px solid var(--accent);background:var(--surface);padding:0 14px}
+header,nav,section{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+a,b{color:var(--accent)}a{display:inline-flex;align-items:center;min-height:44px}
+section a{min-width:44px;justify-content:center}h1{font-size:1.125rem}nav{justify-content:space-around;font-size:.875rem}
+article{background:var(--floor);padding:12px 16px;border-radius:16px;margin-top:18px;width:fit-content}
+main:not(:target){display:none}body:not(:has(:target)) #opening{display:block}
+</style>
+<header><strong><b>So</b>Hub</strong></header>
+<main id="opening"><section><a href="#messages" aria-label="Retour aux messages">←</a><p role="status">Chargement…</p></section></main>
+<main id="thread"><section><a href="#messages" aria-label="Retour aux messages">←</a><h1>Atelier</h1></section><article>Le rapport est prêt.</article></main>
+<main id="missing"><section><a href="#messages" aria-label="Retour aux messages">←</a><p role="status">Ce contact n’est plus disponible.</p></section></main>
+<main id="messages"><h1>Messages</h1></main>
+<nav aria-label="États de la maquette"><a href="#opening">Ouverture</a><a href="#thread">Discussion</a><a href="#missing">Accès retiré</a></nav>
+</html>

@@ -149,6 +149,8 @@ $f->api('agent', $send, 403, $reply, 'forbidden');
 $f->api('phone', $send, 404, $write, 'not_found');
 $f->api('phone', $get, 404, code: 'not_found');
 $f->check($f->api('phone', 'contacts.list.v1', 200)['result']['items'] === [], 'Revoked target hidden');
+$f->check($f->api('phone', 'contacts.list.v1?contact_point_id='.$f->id('agent.point'), 200)['result']['items'] === [],
+    'Exact lookup cannot recover a revoked target');
 // A newly authorized session with the same display name never inherits old deliveries.
 $f->sql(<<<'SQL'
     INSERT INTO contact_point (id, organization_id, actor_id, instance_id, name, capabilities)

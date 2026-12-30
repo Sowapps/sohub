@@ -204,11 +204,11 @@ async function wakeAfterBacklog(context,base) {
         if (url.pathname.endsWith('contacts.list.v1')) {
             result.items=[point];
             if (query.get('filed')==='true') result.items=[{...point,id:'archived',unread}];
-            if (query.get('limit')==='100' && !query.has('filed') && hideNext) {
+            if (query.get('contact_point_id')===point.id && hideNext) {
                 hideNext=false;
                 hiddenLookup.release();
                 await hiddenReleased.wait;
-            } else if (query.get('limit')==='100' && !query.has('filed') && ++lookups===1) {
+            } else if (query.get('contact_point_id')===point.id && ++lookups===1) {
                 firstLookup.release();
                 await lookup.wait;
                 result.items=[{...point,name:'Obsolete'}];

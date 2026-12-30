@@ -8,10 +8,10 @@
             const params = new URLSearchParams(location.hash.slice(1));
             if (!params.has('contact')) return;
             history.replaceState(history.state,'',location.pathname);
-            if (params.getAll('contact').length===1 && params.getAll('view').length===1) {
+            const accepted = params.getAll('contact').length===1 && params.getAll('view').length===1 &&
                 openNotification({view:params.get('view'),contact:params.get('contact'),permission:params.get('permission')==='1',
                     message:params.getAll('message').length===1 ? params.get('message') : null});
-            }
+            if (!accepted && !pendingDestination && document.body.dataset.notice==='loading') delete document.body.dataset.notice;
         }
         // An installed app can reuse an existing document for a fragment URL.
         window.addEventListener('hashchange',launch);

@@ -93,6 +93,10 @@ small, .identifier { color: var(--muted); font-size: .8125rem; font-weight: 400 
 .deviceReport small { display:block }
 #more, #back, #check, #older { color: var(--accent) }
 #back { margin: 0 0 -4px -14px }
+#noticeDestination { display: none }
+body[data-notice] #noticeDestination { display: flex; align-items: center; gap: 12px; grid-column: 1 / -1; min-height: 52px; border-bottom: 1px solid var(--line) }
+body[data-notice] :is(#directory, #conversation) { display: none !important }
+#noticeReturn { color: var(--accent); min-width: 44px; min-height: 44px }
 #syncStatus { color: var(--muted); font-size: .875rem }
 #history { margin-top: 10px; background: var(--thread) }
 article { background: var(--soft); border-radius: 14px; padding: 10px 12px; margin: 8px 0 8px auto; max-width: 85%; font-size: .9375rem; line-height: 1.35 }
