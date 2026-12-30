@@ -42,11 +42,16 @@ $report('idle',0,400,['project'=>'/home/private']);
 $report('unknown',0,400,['draft'=>'secret']);
 $report('permission',3,400,['permission_offer'=>true]);
 $report('permission',3,200,['incident'=>$f->id('another-dialog'),'permission_offer'=>true]);
+$bound = fn () => $f->sql('SELECT permission_offer FROM session_activity WHERE contact_id=?',[$contact])->fetchColumn();
+$f->check($bound(),'New report carries a bound offer');
+$report('permission',2);
+$f->check($bound(),'A compatible heartbeat cannot make a retired offer eligible');
+$report('permission',1,200,['incident'=>$f->id('another-dialog')]);
 $f->check($f->sql('SELECT permission_offer FROM session_activity WHERE contact_id=?',[$contact])->fetchColumn(),
     'Activity binds the incident to an exact driver offer');
 $f->check($incident()===$f->id('another-dialog'),'Adjacent distinct dialog gets its own alert');
 $report('working',2,400,['incident'=>$old]);
-$report('working',2);
+$report('working',0);
 $f->check(!$incident() && $see()['state']==='working','Clear approval');
 $items=$call(Operation::Contacts, $keep+['query'=>'Atlas'])['items'];
 $f->check(count($items)===1 && $items[0]['activity']['project']==='Sample','Folder visible to owner');

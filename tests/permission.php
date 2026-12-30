@@ -139,6 +139,15 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
         static function ($state,$incident,$flags) use (&$alerts) { $alerts[] = [$incident,$flags]; },
         static fn ($dialog) => $relay->offered(AgentClient::Codex,$dialog)
     );
+    $target->visible = null;
+    $relay->beforeDelivery();
+    $reporter->tick(0,1);
+    $check($alerts[0][1] === ['permission_offer'=>true], 'First structured observation cannot raise an unbound alert');
+    $target->visible = $prompt + ['fingerprint'=>'exact-local-identity'];
+    $relay->beforeDelivery();
+    $first = end($channel->polls)['id'];
+    $check($alerts[0][0] !== $first, 'Provisional observation cannot match the fresh incident');
+    $alerts = [];
     $reporter->tick(1,1);
     $reporter->tick(2,1);
     $check($alerts === [[$first,['permission_offer'=>true]]] && !$relay->offered(AgentClient::Claude,$menu),

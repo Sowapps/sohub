@@ -94,6 +94,9 @@ final class SessionActivity
                 SQL, [$blocked,$host->organization,$id,$data->instance])->fetchColumn()) throw Fault::hidden();
             $fingerprint = hash('sha256',json_encode([$fingerprint,$blocked,$reason], JSON_THROW_ON_ERROR));
         }
+        // The retry fingerprint describes the request. The stored binding can also
+        // be inherited when an older client keeps the existing incident alive.
+        if (isset($data->permission_offer)) $fingerprint = hash('sha256','offer/'.$fingerprint);
         $row = $db->run(<<<'SQL'
             INSERT INTO session_activity AS a (contact_id, instance_id, request_id, state, client, server_name,
                 project, observed_at, intervention, milestone_key, steer_blocked_message, steer_reason, native_queue, permission_offer)
@@ -101,13 +104,14 @@ final class SessionActivity
             ON CONFLICT (contact_id) DO UPDATE SET
                 steer_blocked_message=excluded.steer_blocked_message, steer_reason=excluded.steer_reason,
                 native_queue=excluded.native_queue,
-                permission_offer=excluded.permission_offer,
                 state=excluded.state, milestone_key=excluded.milestone_key, request_id=excluded.request_id, observed_at=excluded.observed_at,
                 client=excluded.client, server_name=excluded.server_name, project=excluded.project,
-                intervention=CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
+                (intervention,permission_offer)=(SELECT kept.id, excluded.permission_offer
+                    OR (a.permission_offer AND kept.id IS NOT DISTINCT FROM a.intervention)
+                    FROM (SELECT CASE WHEN ?::uuid IS NOT NULL THEN excluded.intervention
                     WHEN a.state='permission' AND excluded.state='permission'
                     AND a.observed_at >= excluded.observed_at - interval '15 seconds'
-                    THEN a.intervention ELSE excluded.intervention END
+                    THEN a.intervention ELSE excluded.intervention END AS id) kept)
             WHERE a.instance_id=excluded.instance_id AND a.observed_at < excluded.observed_at
                 AND a.request_id<>excluded.request_id
             RETURNING contact_id
@@ -116,9 +120,9 @@ final class SessionActivity
                 $fingerprint,$blocked,$reason,isset($data->native_queue)?'true':'false',$bound,$data->incident??null])->fetchColumn();
         if (!$row && !$db->run(<<<'SQL'
             SELECT 1 FROM session_activity WHERE contact_id=? AND instance_id=? AND request_id=? AND state=?
-                AND permission_offer=? AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
+                AND observed_at=?::timestamptz AND client=? AND server_name IS NOT DISTINCT FROM ?
                 AND project IS NOT DISTINCT FROM ? AND milestone_key IS NOT DISTINCT FROM ? AND native_queue=? AND (?::uuid IS NULL OR intervention=?::uuid)
-            SQL, [$id,$data->instance,$write->request_id,$data->state,$bound,$data->observed_at,$data->client,
+            SQL, [$id,$data->instance,$write->request_id,$data->state,$data->observed_at,$data->client,
                 $data->server??null,$data->project??null,$fingerprint,isset($data->native_queue)?'true':'false',$data->incident??null,$data->incident??null])->fetchColumn()) {
             throw new Fault('stale_revision',409,'A newer observation is available.');
         }

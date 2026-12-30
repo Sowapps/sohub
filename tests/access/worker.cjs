@@ -217,8 +217,14 @@ function fire(name, notification) {
     assert.equal(visible.size,0);
     assert.equal(checks.at(-1)[1].notices[0].kind,'permission');
     result.notice = 'b'.repeat(64);
+    promote=[0];
+    await fire('push');
+    assert.equal(active('peer').length,0,'An offer answered during wake cannot sound or promote a synthetic question');
+    promote=[];
+    flags=[true];
     await fire('push');
     assert.equal(active('peer')[0].data.notice,result.notice);
+    flags=[false];
     await review();
     assert.equal(checks.at(-1)[1].notices[0].notice,result.notice);
     assert.equal(active('peer').length,0,'Obsolete occurrence is removed even if its contact is unchanged');

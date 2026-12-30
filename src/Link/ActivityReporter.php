@@ -27,19 +27,19 @@ final class ActivityReporter
         $this->sampleAt = $now + 1;
         $dialog = null;
         $state = ($this->sample)($dialog);
-        $offer = $dialog !== null && $state === 'permission' ? $this->offered?->__invoke($dialog) : null;
         if ($dialog !== $this->dialog) {
-            $this->bound = false;
+            // A structured sample can precede its first successful poll. Its
+            // provisional UUID cannot match a live offer and must not wake anyone.
+            $this->bound = $this->offered && $dialog !== null && Activity::structured($dialog);
             $this->incident = $dialog === null ? null : (string) Uuid::v7();
             $this->dialog = $dialog;
         }
         // Keep the bound occurrence until a different dialog or offer is seen. A claim
         // between samples must never turn an answered prompt back into a legacy alert.
-        if ($offer !== null) {
-            $this->incident = $offer;
-            $this->bound = true;
+        if ($this->bound) {
+            $this->incident = ($this->offered)($dialog) ?? $this->incident;
+            $milestones['permission_offer'] = true;
         }
-        if ($this->bound) $milestones['permission_offer'] = true;
         if (!$this->failed && $now < $this->refreshAt && $this->published === [$state, $this->incident, $milestones]) return;
         try {
             ($this->report)($state, $this->incident, $milestones);

@@ -126,7 +126,7 @@ async function displayed() {
 
 // Ask about these visible categories only. No wake consumption, message
 // contents, new destinations or identifiers in the response.
-async function recheck(list,endpoint) {
+async function recheck(list,endpoint,restoreHidden=true) {
     const view = list[0].data.view;
     try {
         const response = await fetch('/app/push', {method:'POST', credentials:'same-origin', cache:'no-store',
@@ -145,7 +145,7 @@ async function recheck(list,endpoint) {
         if (restore.length && (await wakeSubscription())?.endpoint!==endpoint) return null;
         const valid = list.filter((_,index)=>current[index]);
         for (const [index,item] of list.entries()) if (!current[index]) item.close();
-        for (const index of restore) {
+        for (const index of restoreHidden ? restore : []) {
             const notice = list[index];
             if (!notice || current[index] || kindOf(notice)!=='permission' || !title) continue;
             const contact = notice.data.contact;
@@ -215,7 +215,14 @@ function application(client) {
     const url=new URL(client.url);
     return url.origin===self.location.origin && ['/app/','/app/access'].includes(url.pathname);
 }
-async function foregroundPolicy(alert) {
+async function currentOffer(alert, endpoint) {
+    if (!alert.intervention || !alert.notice) return true;
+    const {view,contact,notice} = alert;
+    const candidate = {data:{view,contact,notice},icon:'/app/notice-permission.png',close(){}};
+    const current = await recheck([candidate],endpoint,false);
+    return current?.includes(candidate) && (await wakeSubscription())?.endpoint===endpoint;
+}
+async function foregroundPolicy(alert,endpoint) {
     const windows=await clients.matchAll({type:'window'}).catch(()=>[]);
     const replies=await Promise.all(windows.filter(application).map(client=>policyFor(client,alert.view)));
     const choices=replies.filter(Boolean);
@@ -223,7 +230,7 @@ async function foregroundPolicy(alert) {
         if (alert.contact && choices.some(item=>item.reading===alert.contact)) return 'none';
         const chosen=choices[0];
         if (!chosen) return null;
-        if (alert.intervention && chosen.mode==='toast') chosen.port.postMessage({
+        if (alert.intervention && chosen.mode==='toast' && await currentOffer(alert,endpoint)) chosen.port.postMessage({
             view:alert.view,contact:alert.contact,name:alert.name,intervention:true
         });
         return chosen.mode;
@@ -266,6 +273,7 @@ async function show(alert,endpoint) {
         }
     }
     // Replace the same conversation atomically. Retire legacy split tags too.
+    if (!await currentOffer(alert,endpoint)) return;
     const data = {view,contact};
     if (intervention && alert.notice) data.notice = alert.notice;
     await self.registration.showNotification(name || 'SoHub',
@@ -307,7 +315,7 @@ self.addEventListener('push', event => event.waitUntil(ordered(async () => {
     // Keep the generic body and opaque click destination. The issuer returns
     // the current authorized name only at wake time, never in the provider signal.
     if (!intervention && !alert.reply && ['start','progress'].includes(alert.phase)) return refreshInbox();
-    const policy=await foregroundPolicy(alert);
+    const policy=await foregroundPolicy(alert,sub.endpoint);
     // A visible inbox owns message alerts, including its explicit system
     // mode. Permissions have no ordinary receipt, so the wake owns them.
     if (!policy || (intervention && policy==='system')) await show(alert,sub.endpoint);

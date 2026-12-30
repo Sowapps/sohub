@@ -9,7 +9,12 @@ final class Activity
 {
     public static function dialog(AgentClient $client, array $menu): string
     {
-        return hash('sha256', serialize([$client->value, $menu['text'], $menu['choices']]));
+        return 'menu/'.hash('sha256', serialize([$client->value, $menu['text'], $menu['choices']]));
+    }
+
+    public static function structured(string $dialog): bool
+    {
+        return str_starts_with($dialog, 'menu/');
     }
 
     public static function sample(NativeTranscript $log, ?string &$dialog = null): string
