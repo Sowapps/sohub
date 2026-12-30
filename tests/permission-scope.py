@@ -50,7 +50,11 @@ def exercise(client, root, launch, model, mux, start, tasks=None):
                 label,state = json.loads(raw)
                 assert state in ('answered','unknown','different','successor','identical'), (choice,label,state)
                 if index == 0 and choice == 'once' and sequence[1] == name:
-                    assert state == 'successor', (client, name, state)
+                    # The plan fixture randomizes the contact and request. Only the task query is byte-identical.
+                    if tasks:
+                        assert state == 'successor', (client, name, state)
+                    else:
+                        assert state in ('different','successor'), (client, name, state)
                 if tasks and choice=='always':
                     assert label.startswith('Always allow'), label
                 print(client,tasks or 'scope',name,choice,label,state,flush=True)

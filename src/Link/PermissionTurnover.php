@@ -13,21 +13,14 @@ final readonly class PermissionTurnover
 {
     private function __construct(private string $id, private string $name, private string $server) {}
 
-    public static function confirmed(AgentClient $client, string $thread, string $text, string $before, string $after): bool
+    public static function confirmed(AgentClient $client, string $thread, string $turn, string $text, string $before, string $after): bool
     {
         if (!str_ends_with($before, "\n") || !str_ends_with($after, "\n")) return false;
-        $first = null;
-        foreach (array_reverse(explode("\n", rtrim($before, "\n"))) as $line) {
-            $event = self::event($client, $thread, $line);
-            if ($event === null) continue;
-            if (!$event instanceof self) break;
-            if ($first) return false;
-            $first = $event;
-        }
+        $first = self::pending($client, $thread, $turn, $before);
         if (!$first || !$first->matches($client, $text)) return false;
         $ended = $next = false;
         foreach (explode("\n", substr($after, 0, -1)) as $line) {
-            $event = self::event($client, $thread, $line);
+            $event = self::event($client, $thread, json_decode($line, true, 32));
             if ($event === null) continue;
             if (!$ended) {
                 if ($event !== $first->id) return false;
@@ -42,6 +35,44 @@ final readonly class PermissionTurnover
         return $next;
     }
 
+    /** Walk back to the verified turn start. A result can close only its own call.
+     * Reaching the window edge first leaves the set of simultaneous requests unknown.
+     */
+    private static function pending(AgentClient $client, string $thread, string $turn, string $before): ?self
+    {
+        $candidate = null;
+        $closed = [];
+        foreach (array_reverse(explode("\n", substr($before, 0, -1))) as $line) {
+            $row = json_decode($line, true, 32);
+            if (!is_array($row)) return null;
+            $kind = $row['type'] ?? null;
+            if ($client === AgentClient::Codex) {
+                if ($kind === 'event_msg' && ($row['payload']['type'] ?? null) === 'task_started') {
+                    return !$closed && ($row['payload']['turn_id'] ?? null) === $turn ? $candidate : null;
+                }
+                if (in_array($kind, ['turn_context','world_state'], true) || ($kind === 'response_item'
+                    && in_array($row['payload']['type'] ?? null, ['message','reasoning'], true))) continue;
+                if ($kind === 'event_msg' && in_array($row['payload']['type'] ?? null, ['user_message','thread_settings_applied'], true)) continue;
+            } elseif ($kind === 'user' && ($row['uuid'] ?? null) === $turn && ($row['sessionId'] ?? null) === $thread) {
+                return !$closed ? $candidate : null;
+            }
+            $event = self::event($client, $thread, $row);
+            if ($event === null) continue;
+            if ($event === false) return null;
+            if (is_string($event)) {
+                if (!$candidate || $candidate->id === $event || isset($closed[$event])) return null;
+                $closed[$event] = true;
+            } elseif (isset($closed[$event->id])) {
+                unset($closed[$event->id]);
+            } elseif ($candidate) {
+                return null;
+            } else {
+                $candidate = $event;
+            }
+        }
+        return null;
+    }
+
     private function matches(AgentClient $client, string $text): bool
     {
         if ($client === AgentClient::Codex) {
@@ -53,9 +84,8 @@ final readonly class PermissionTurnover
     }
 
     /** Request, corresponding result ID, irrelevant metadata (null) or barrier (false). */
-    private static function event(AgentClient $client, string $thread, string $line): self|string|null|false
+    private static function event(AgentClient $client, string $thread, mixed $entry): self|string|null|false
     {
-        $entry = json_decode($line, true, 32);
         $kind = $entry['type'] ?? null;
         if ($client === AgentClient::Codex) {
             $data = $entry['payload'] ?? [];

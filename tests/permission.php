@@ -169,8 +169,9 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $check($relay->beforeDelivery() && !$relay->beforeDelivery() && $channel->receipts[$ticket] === 'unknown'
         && $target->attempts === [2,4], 'Uncertain refusal never retried');
     $last = end($events);
-    $check($last[1] === 'same_observation' && $last[2] === hash('sha256', $ticket)
-        && !$relay->beforeDelivery() && end($events) === $last, 'One unchanged observation after an uncertain press');
+    $matched = array_values(array_filter($events, fn ($e) => $e[1] === 'same_observation' && $e[2] === hash('sha256', $ticket)));
+    $check(count($matched) === 1 && end($channel->polls)['id'] !== $channel->decision['prompt']
+        && $last[0] !== $matched[0][0], 'New offer after an uncertain press with an unchanged screen');
     $channel->decision = null;
     foreach (['withdrawal_acknowledged','withdrawal_lost','expired'] as $outcome) {
         $target->visible = null;
@@ -198,7 +199,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $channel->unavailable = $channel->retired = false;
     $channel->decision = null;
     $relay->beforeDelivery();
-    foreach (['different','identical','successor'] as $state) {
+    foreach (['different','identical','successor','answered','unknown','failed'] as $state) {
         $target->state = $state;
         $id = end($channel->polls)['id'];
         $channel->decision = ['ticket'=>$ticket=(string) Uuid::v4(), 'prompt'=>$id, 'choice'=>1];
@@ -211,14 +212,28 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $call = fn ($id) => json_encode(['type'=>'response_item','payload'=>['type'=>'function_call',
         'name'=>'read','namespace'=>'mcp__test','call_id'=>$id]])."\n";
     $out = json_encode(['type'=>'response_item','payload'=>['type'=>'function_call_output','call_id'=>'one']])."\n";
+    $start = json_encode(['type'=>'event_msg','payload'=>['type'=>'task_started','turn_id'=>'turn']])."\n";
     $successor = fn ($after, $before = null) => PermissionTurnover::confirmed(AgentClient::Codex,
-        'thread', 'Allow the test MCP server to run tool "read"?', $before ?? $call('one'), $after);
+        'thread', 'turn', 'Allow the test MCP server to run tool "read"?', $before ?? $start.$call('one'), $after);
     $check($successor($out.$call('two')), 'One unique completed tool followed by the same tool');
     foreach ([$out, $call('two'), $out.$call('one'), $out.$call('two').$call('three'),
         $out.str_replace('read','write',$call('two')), $out."{}\n".$call('two'), $out.trim($call('two')),
         str_replace('one','other',$out).$call('two')] as $after) {
         $check(!$successor($after), 'Ambiguity is never a successor');
     }
-    $check(!$successor($out.$call('two'), $call('zero').$call('one')), 'No proof with concurrent calls');
+    $ended = $call('early').str_replace('one','early',$out);
+    $check($successor($out.$call('two'), $start.$ended.$call('one'))
+        && !$successor($out.$call('two'), $start.$call('zero').$ended.$call('one'))
+        && !$successor($out.$call('two'), $call('one')), 'Require a known turn and no outstanding parallel calls');
+    $user = json_encode(['type'=>'user','sessionId'=>'thread','uuid'=>'turn'])."\n";
+    $tool = json_encode(['type'=>'assistant','sessionId'=>'thread','message'=>['content'=>[
+        ['type'=>'tool_use','name'=>'mcp__test__read','id'=>'one']]]])."\n";
+    $result = json_encode(['type'=>'user','sessionId'=>'thread','message'=>['content'=>[
+        ['type'=>'tool_result','tool_use_id'=>'one']]]])."\n";
+    $claudeNext = fn ($after, $before) => PermissionTurnover::confirmed(AgentClient::Claude,
+        'thread', 'turn', "Tool use\n test — Read Tool:", $user.$before, $after);
+    $next = $result.str_replace('one','two',$tool);
+    $check($claudeNext($next,$tool) && !$claudeNext($next, $tool.$tool)
+        && !$claudeNext(str_replace('thread','other',$next), $tool), 'Claude excludes concurrent and foreign calls');
     echo "Native permission layouts, scopes, stale decisions, substitute ports and uncertain results passed.\n";
 })();

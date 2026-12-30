@@ -446,7 +446,7 @@ final class NativeTranscript
         if (!$slice || strlen($slice) !== $end - $start || $this->size() !== $end) return false;
         $before = substr($slice, 0, $press - $start);
         if ($start && ($newline = strpos($before, "\n")) !== false) $before = substr($before, $newline + 1);
-        return PermissionTurnover::confirmed($this->editor->client, $this->thread, $text,
+        return PermissionTurnover::confirmed($this->editor->client, $this->thread, $turn, $text,
             $before, substr($slice, $press - $start));
     }
 
