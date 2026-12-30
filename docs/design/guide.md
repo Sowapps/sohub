@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Permission follow-up](permissions-r4.html#permission)
+
+Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.
+
 ## When to show an action
 
 Apply the [decision to involve the user](../guides/functional.md#when-to-involve-the-user) before adding or keeping a prompt. Show the benefit and effect at the point of choice. When a remote result is uncertain, show the [confirmed stage](../guides/functional.md#evidence-for-remote-actions) and a safe way to check it. For example, a verified package can be ready without a reason to [offer a download](../android.md#offering-a-download).

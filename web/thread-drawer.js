@@ -29,9 +29,14 @@ const terminalPermission = (() => {
                 await new Promise(resolve=>setTimeout(resolve,delay));
                 if (active!==chat || blocked || chat.point.id!==receipt.contact || chat.visit!==receipt.visit)
                     return t.permissionUncertain;
-                const {state}=await exchange('result/'+result.ticket);
+                const {state,observation}=await exchange('result/'+result.ticket);
                 if (state==='answered') return t.permissionSent;
                 if (state==='failed') return t.permissionFailed;
+                if (state==='unknown') {
+                    if (observation==='different') return t.permissionDifferent;
+                    if (observation==='identical') return t.permissionIdentical;
+                    if (observation==='successor') return t.permissionSuccessor;
+                }
                 if (state!=='pending') return t.permissionUncertain;
                 delay=Math.min(1600,delay*2);
             }
@@ -52,7 +57,11 @@ const terminalPermission = (() => {
         submit.type='button';
         choices.hidden=submit.hidden=submit.disabled=true;
         const heading=element('strong',t.permissionTitle);
-        root.replaceChildren(heading,choices,submit,status);
+        const result=element('output','','permissionResult');
+        const terminal=element('button',t.terminalCapture,'permissionTerminal');
+        terminal.type='button';
+        terminal.hidden=result.hidden=true;
+        root.replaceChildren(result,heading,choices,submit,status,terminal);
         root.hidden=background;
         const events=new AbortController();
         const pollInterval=3000;
@@ -60,7 +69,7 @@ const terminalPermission = (() => {
         text.hidden=true;
         heading.after(text);
         choices.setAttribute('aria-label',t.permissionTitle);
-        let timer,epoch=0,offer,closed=false,covered=false;
+        let timer,epoch=0,offer,closed=false,covered=false,following;
         const selected=()=>choices.querySelector('input:checked');
         function suspend(message) {
             clearTimeout(timer);
@@ -73,10 +82,35 @@ const terminalPermission = (() => {
             clearTimeout(timer);
             events.abort();
         }
+        function canInspect() {
+            return here() && chat.authorized && !blocked && !chat.point.archived_at
+                && chat.point.capabilities?.includes('terminal.capture.v1') && !!$('#terminalViewer');
+        }
+        terminal.onclick=()=>{
+            if (closed || covered || !canInspect()) return;
+            const viewer=$('#terminalViewer');
+            document.dispatchEvent(new CustomEvent('sohub-permission-terminal',{detail:chat}));
+            if (!viewer.open) return;
+            cover(true);
+            viewer.addEventListener('close',()=>cover(false),{once:true,signal:events.signal});
+        };
+        // Keep a receipt distinct from the current offer. Poll only the read endpoint
+        // after a decision, even on a lost response or a return from the terminal.
         function showReceipt(receipt) {
-            close();
-            suspend(t.permissionSending);
-            receipt.result.then(message=>{if (here()) status.textContent=message;});
+            suspend('');
+            if (following===receipt) {
+                if (receipt.settled) waitForCheck('');
+                return;
+            }
+            following=receipt;
+            result.hidden=false;
+            result.textContent=t.permissionSending;
+            receipt.result.then(message=>{
+                receipt.settled=true;
+                if (closed || !here() || following!==receipt) return;
+                result.textContent=message;
+                if (!covered && !document.hidden) timer=setTimeout(()=>read(),450);
+            });
         }
         function present(prompt) {
             const replaced=!!offer;
@@ -95,6 +129,7 @@ const terminalPermission = (() => {
             }
             root.hidden=text.hidden=choices.hidden=submit.hidden=false;
             reveal();
+            terminal.hidden=!canInspect();
             status.textContent=replaced ? t.permissionReplaced : t.permissionChoose;
         }
         function waitForCheck(message) {
@@ -114,7 +149,9 @@ const terminalPermission = (() => {
         // a preflight even if it completes after the phone has returned.
         async function read(choice) {
             if (closed || covered || !here()) return;
-            if (!available()) return waitForCheck(t.permissionChecking);
+            if (following && !following.settled) return;
+            terminal.hidden=!canInspect();
+            if (!available()) return waitForCheck(following ? '' : t.permissionChecking);
             const attempt=++epoch;
             clearTimeout(timer);
             let prompt;
@@ -127,7 +164,11 @@ const terminalPermission = (() => {
                 return waitForCheck(t.permissionReconnect);
             }
             if (closed || attempt!==epoch || !here()) return;
-            if (!available()) return waitForCheck(t.permissionChecking);
+            if (!available()) return waitForCheck(following ? '' : t.permissionChecking);
+            if (following && prompt===null) {
+                heading.hidden=text.hidden=choices.hidden=submit.hidden=true;
+                return waitForCheck('');
+            }
             if (!supported(prompt)) return withdraw();
             const same=offer?.id===prompt.id;
             if (same && JSON.stringify(offer)!==JSON.stringify(prompt)) {
@@ -135,7 +176,15 @@ const terminalPermission = (() => {
                 suspend(t.permissionChanged);
                 return;
             }
-            if (!same) present(prompt);
+            heading.hidden=text.hidden=choices.hidden=submit.hidden=false;
+            if (!same) {
+                if (following && offer?.id!==following.id) {
+                    following=null;
+                    result.hidden=true;
+                    result.textContent='';
+                }
+                present(prompt);
+            }
             else if (choices.disabled) status.textContent=t.permissionVerified;
             const previous=receipts.get(chat);
             if (previous?.id===prompt.id) return showReceipt(previous);

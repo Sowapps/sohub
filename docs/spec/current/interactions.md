@@ -14,6 +14,8 @@ The paired owner can select and submit an option from a recognized live Codex or
 
 From v1.3.0-r4 the [private host journal](../../protocol/permission-evidence.md) separates a claimed shortcut, a guarded tmux send, the next observation and reporting to the server. An unconfirmed outcome cannot establish that the client saved a rule. The [exercise](../../../tests/permission-trace.php) checks privacy, bounds and signal attribution.
 
+The [browser](../../../web/thread-drawer.js) keeps the last result separate from the current permission. It reads again after a choice and never submits the previous answer. A fresh request clears the selection. With live capture available, open the terminal from the request and return to a fresh check. See the [five workshop cases](../../design/permissions-r4.html#permission).
+
 The [terminal adapter](../../../src/Link/TmuxPermission.php) compares two stable observations before reporting a return to the editor or another menu. A new menu, even one that looks identical, needs a fresh manual decision. [Turnover checks](../../../tests/permission.php) distinguish a second call to the same tool from inconclusive evidence. The previous answer is never applied to a fresh observation.
 
 ## Declared work

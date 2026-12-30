@@ -16,6 +16,8 @@ Keep the full-width 44 px decision button in its original slot while sending. Us
 
 ## [Terminal permission](permission-r38.html#permission)
 
+The [next menu](permissions-r4.html#permission) uses a compact receipt above the prompt with a three-pixel leading accent. Reserve the existing status line for verification of the current menu. The full-width outlined terminal button stays independent of the filled submit control. Disable the previous choices until a fresh request is observed.
+
 Use the first position in the Interactions drawer. Put literal terminal text on the inset surface in wrapping monospace. Keep each complete radio label in a single tappable row at least 44 px tall. Leave a line of status at the send control. A fresh read takes at least one row. A background check preserves the content, selection and focus while the same request remains valid.
 
 Use the existing output line to announce a temporary loss of verification. Keep the fieldset visible and disabled while checking the same request. A new request clears the selection. Never reuse the delivery status for a read failure or show a success state for an unobserved decision.

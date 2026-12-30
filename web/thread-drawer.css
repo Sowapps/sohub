@@ -124,3 +124,5 @@
 }
 #threadDrawer .drawerPermission button:disabled { background:var(--floor); color:var(--muted); opacity:1 }
 .drawerPermission output { display:block; min-height:1.45em; font-size:.875rem; color:var(--muted) }
+.drawerPermission .permissionResult { border-inline-start:3px solid var(--primary); padding:4px 10px; margin-bottom:12px }
+#threadDrawer .drawerPermission .permissionTerminal { border:1px solid var(--line); background:var(--surface); color:var(--primary) }

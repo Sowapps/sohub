@@ -9,12 +9,12 @@ module.exports=async(context,base)=>{
     page.on('pageerror',error=>errors.push(error.message));
     const id=crypto.randomUUID();
     const point={id,name:'Sample session',session_until:new Date(Date.now()+3600000).toISOString(),
-        capabilities:['sync.session.v1','text.receive.v1']};
+        capabilities:['sync.session.v1','text.receive.v1','terminal.capture.v1']};
     const sample=()=>({client:'Codex',state:'permission',observed_at:new Date().toISOString()});
     const offer=()=>({id:crypto.randomUUID(),text:'Would you like to run this command?\n\n$ git status -- '+ 'z'.repeat(100)+' <b>literal</b>',
         choices:[{id:2,label:'Allow once'},{id:4,label:'Allow this session'},
             {id:6,label:'Always allow git status -- '+'x'.repeat(160)},{id:7,label:'Deny'}]});
-    let prompt=offer(), outcome='answered', ticket, pending, readOverride, companion;
+    let prompt=offer(), outcome='answered', ticket, pending, readOverride, companion, observation;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -32,7 +32,7 @@ module.exports=async(context,base)=>{
             assert.equal(req.url(),base+'/app/terminal-permission/result/'+ticket);
             const state=pending ? 'pending' : outcome;
             pending=false;
-            return route.fulfill({json:{state}});
+            return route.fulfill({json:{state,observation}});
         }
         assert.equal(req.url(),base+'/app/terminal-permission/'+id);
         if (req.method()==='GET') {
@@ -217,6 +217,36 @@ module.exports=async(context,base)=>{
             await close();
         }
         assert.equal(writes.length,5);
+        for (const [evidence,label] of [['successor',t.permissionSuccessor],['different',t.permissionDifferent],
+            ['identical',t.permissionIdentical],[undefined,t.permissionUncertain]]) {
+            observation=evidence;
+            outcome='unknown';
+            prompt=offer();
+            await open();
+            await inspect();
+            const before=writes.length;
+            await choices.nth(2).tap();
+            await send.evaluate(button=>{button.click();button.click();});
+            await card.getByText(label).waitFor();
+            const old=prompt;
+            prompt=null;
+            await choices.first().waitFor({state:'hidden'});
+            await card.getByText(label).waitFor();
+            prompt={...old,id:crypto.randomUUID()};
+            if (evidence==='different') prompt.text='A different request';
+            await card.getByText(t.permissionReplaced).waitFor();
+            await inspect();
+            await card.getByText(label).waitFor();
+            if (evidence==='identical') {
+                await card.getByRole('button',{name:t.terminalCapture}).tap();
+                await page.locator('#terminalViewer').waitFor();
+                await page.locator('#terminalClose').tap();
+                await card.getByText(t.permissionVerified).waitFor();
+                await inspect();
+            }
+            assert.equal(writes.length,before+1,'The next decision requires another explicit choice');
+            await close();
+        }
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
 };

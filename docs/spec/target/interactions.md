@@ -31,6 +31,8 @@ On a physical handset investigate repeated plan approval taps separately from pr
 
 The 30 December 2026 permission review also requires a comparison of the operator's two adjacent decisions with native events after restart. Cover unchanged prompts, identical consecutive prompts, a different next tool and a lost response. Verify remembered grants on a fresh instance separately. Do not equate transport acceptance with execution.
 
+Check the [mobile follow-up](../../design/permissions-r4.html#permission) against an unchanged screen, a second call with identical options and an unrelated tool. Verify direct terminal access while the prior decision remains uncertain and no second tap is sent automatically.
+
 ## IN-004 Other permission providers
 
 - Status: retained

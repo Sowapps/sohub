@@ -164,12 +164,22 @@
         open.hidden = !eligible(active?.point);
         if (active && !blocked) void refreshCapabilities(active);
     });
-    open.addEventListener('click',()=>{
-        if (blocked || !active?.authorized || !eligible(active.point) || dialog.open || !sheet.open) return;
+    function showLive() {
+        if (blocked || !active?.authorized || !eligible(active.point) || dialog.open) return;
         clear();
         title.textContent = active.point.name;
         dialog.showModal();
         live.start(active);
+    }
+    open.addEventListener('click',()=>{ if (sheet.open) showLive(); });
+    document.addEventListener('sohub-permission-terminal',event=>{
+        const panel=$('#threadDrawer');
+        if (event.detail!==active || !panel?.open || panel.querySelector('.drawerPermission')?.hidden!==false) return;
+        showLive();
+        if (dialog.open) {
+            panel.addEventListener('close',dismiss,{once:true});
+            dialog.addEventListener('close',()=>panel.removeEventListener('close',dismiss),{once:true});
+        }
     });
     zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
     download.addEventListener('click',()=>{ if (shown && !pictures.expired(shown)) attachments.save(pictures.file(shown)); });
