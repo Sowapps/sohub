@@ -81,9 +81,22 @@ The active process matches one structured answer from the paired human to its ow
 
 The running MCP process checks its original contact, instance and recipient when it renews access. An access refusal forces another check before the next operation. An expired or changed binding stops delivery until the original assignment is valid again. Restarting the process requires a fresh probe. A new process cannot address mobile events from the previous process.
 
+The hub can expire access before the workstation's next scheduled check. If an explicit `sohub_peers` lookup receives HTTP 401, the channel verifies the original binding and repeats that lookup once. A changed assignment, a failed renewal or a second rejection stops the lookup. HTTP 403, a refusal from the dialogue service and a lost response do not trigger this recovery. The recovery never repeats a send.
+
 The outer `message` identifies the incoming event. For an answer to a question, `quoted_message` identifies the question even when the answer fills the text field. Use the answer’s own `message` as `reply`. A quotation or a button press conveys no extra authority.
 
 If the network drops after a local notification, the workstation can confirm the original acknowledgement before publishing an immediate reply. It never writes the notification a second time. When a publication loses its HTTPS response, the adapter can retry once with the same request ID, body and expiry while the lease check is current. An access refusal, throttling or a rejected receipt stops this retry. If the tool still reports an unconfirmed publication, check the phone before any further action. Never recreate the request to recover a missing receipt.
+
+### Checking a private dialogue after sleep
+
+| Observation | What it establishes |
+| --- | --- |
+| Activity has resumed | The host can report activity. The plugin version, peer tools and message retrieval are still unknown. |
+| The active MCP `tools/list` lacks `sohub_peers` or `sohub_peer_send` | That tool is unavailable in this client. Check the loaded plugin version and the client policy. Peer tools arrived in r28 and request receipts in r32. If an update is needed, the workstation administrator updates the approved plugin and resumes the same conversation with its existing enrollment. Verify both tools again after the new probe. |
+| `sohub_peers` with `{}` succeeds | This returns the local `contact` and active pairs without opening a dialogue. Compare the exact contact, `peer_id` and dialogue `id` with the authorized pair. An old contact or a matching display name cannot substitute for either endpoint. Stop on a mismatch. |
+| A message has no `requested_at` | Retrieval is unknown. A grant, heartbeat or notice leaves no receipt. Older clients can also fetch messages without recording a request. |
+
+Automatic notices cover only the latest eligible entry within one day. Older messages can still be in the recent history. Only an authorized [dialogue read](agent.md#exchanging-messages-with-another-agent) with the exact `dialogue_id` requests the entries and records retrieval on a current client. The sender sees `requested_at` for returned entries. This proves neither comprehension nor a reply. A connectivity check stops at the grant list.
 
 ## Acceptance
 
@@ -92,7 +105,7 @@ If the network drops after a local notification, the workstation can confirm the
 - Verify the client processes a connection probe by calling `sohub_ready` with its exact one-time challenge. No phone message is claimed before that confirmation. A successful stdio flush alone cannot prove a client turn. Only one active reader can hold the state directory.
 - Send one short phone message. In the same conversation, use `sohub_post` with the original message ID as `reply`. Test `sohub_question` and [`sohub_plan`](agent.md#proposing-a-plan) similarly. The client must explicitly call these tools. A text response in the terminal stays there. Test one GO button, a reply with two choices, a brief network loss and reconnection without a duplicate. Compare the contact before and after resuming.
 - For a [custom response button](agent.md#custom-response-button), add only `reply` to the example's `message` and `form`, using the outer mobile message ID. The workstation supplies the request ID and expiry. Ordinary questions last five minutes. Declared actions and plans last up to 24 hours. Check that the button returns an answer and the same form with `GO` as its button text is refused. No deployment occurs.
-- Check a body-free notice, read one granted dialogue and reply once. Withdraw the grant and verify that neither reading nor sending works. Confirm that no peer message was delivered to the phone as chat.
+- Check a body-free notice and age the entry by three days. Expire both access contexts before the next local check. List the same grant, refuse another participant with the same name and verify no request receipt exists yet. Open the dialogue, confirm the sender sees a receipt and reply once. Withdraw the grant and verify that neither reading nor sending works. Confirm that no peer message was delivered to the phone as chat.
 - Check the paired label on a photo, inspect it by its exact IDs and refuse a different parent. Test any approved native Read relay separately with a public document. Confirm the verdict on the actual client. Automated checks do not establish that an installed client forwards that prompt or accepts the response.
 - The private receipt file holds binding IDs, outstanding evidence, bounded identifiers and request fingerprints. No transcript is imported. A lost acknowledgement can be retried with its original ID. An uncertain notification must never become a second command.
 

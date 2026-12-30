@@ -104,6 +104,10 @@ def attachment(reply):
     return dict(name=name, media=media, digest=digest), body
 
 
+class Unauthenticated(PermissionError):
+    """HTTP 401 rejects the request before MCP executes a tool."""
+
+
 class Gateway:
     def __init__(self, root, factory=http.client.HTTPSConnection):
         self.root, self.factory = root, factory
@@ -140,7 +144,9 @@ class Gateway:
         try:
             connection.request('GET' if body is None else 'POST', path, body=body, headers=fields)
             reply = connection.getresponse()
-            if reply.status in (401, 403):
+            if reply.status == 401:
+                raise Unauthenticated()
+            if reply.status == 403:
                 raise PermissionError()
             if reply.status == 429:
                 raise BlockingIOError()
@@ -401,7 +407,15 @@ class Workstation:
         with self.lock:
             if self.exchange is None or time.time() >= self.refresh_at:
                 self.refresh()
-            return self.exchange.publish(kind, arguments)
+            try:
+                return self.exchange.publish(kind, arguments)
+            except Unauthenticated:
+                # The hub may have expired access while the workstation slept.
+                # Only repeat an explicit peer lookup after checking the original binding.
+                if kind != 'peers':
+                    raise
+                self.refresh()
+                return self.exchange.publish(kind, arguments)
 
     def permission(self, params, emit):
         with self.lock:
