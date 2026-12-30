@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 31 December 2026 · Start time belongs to the operator
+
+The operator requested an immediate start and a separate control to defer work. This qualifies the single GO rule only for proposals explicitly offering both times. [Ordinary GO](planning.md#overnight-work) starts now. The optional [GO Nuit](../protocol/plans.md#optional-night-decision) transmits GON. The holder verifies reservation separately. A preview stays read-only. Check [the server](../../tests/access/night-preview.php), [the browser](../../tests/access/review-plan.cjs) and [the MCP bridge](../../scripts/dev/sohub-mcp.py) together.
+
 ## 30 December 2026 · Optional complete MCP profile
 
 The operator requested a way to authorize the SoHub session tools as a group. The [administrator procedure](../../scripts/dev/README.md#complete-session-tool-profile) supplements the default launch subset. Earlier guidance describing ordinary prompts still applies without the explicit profile. The [policy test](../../tests/mcp-policy.py) checks file safety and conflicts. The [native exercise](../../tests/mcp-launch.py) checks restart, a denied tool and an unrelated server.

@@ -20,7 +20,7 @@ Compare the installed app, PWA and browser on the operator's handset and a recen
 
 Check a locked handset and closed app through the actual provider, including lost subscription, permission denial, offline photos, network switch, process restart, ordered return and no duplicate send. Verify sound, priority, session title, icon visibility, withdrawal and exact opening among same-name sessions in foreground, background and cold start. Review the optional event marker separately.
 
-The operator reported a detour through the session list on 30 December 2026. Include a direct transition from loading to the authorized conversation in the next night proposal. Measure time to first useful message on warm and cold launch. Check a different open conversation, offline wake and access withdrawn while asleep. Never expose cached content from another account.
+The operator reported a detour through the session list on 30 December 2026. Verify the [direct transition](../current/mobile.md#entry-and-return) on a real handset. Measure time to first useful message on warm and cold launch. Check a different open conversation, offline wake and access withdrawn while asleep. Never expose cached content from another account.
 
 ## MB-003 Speech quality and correction
 
@@ -29,7 +29,7 @@ The operator reported a detour through the session list on 30 December 2026. Inc
 - Source: [Release register](../../governance/releases.md) · r30–r37, reproducible echo issue
 - Evidence: [dictation.md](../../dictation.md)
 
-Recover deliberate endings masked by echo. Compare each provider on real French substitutions, quiet endings, silence, unwanted trailing English and deliberate bilingual speech. Exercise delayed edits, erase, partial dictated comments and default streaming on future surfaces. Assess recognition of mixed or corrected dictated ranges without retaining audio by default. Keep live handset quality distinct from reference recordings.
+Compare the [compact and immersive study](../../design/voice-r5.html#full) on a phone before deciding whether to implement a second mode. Recover deliberate endings masked by echo. Compare each provider on real French substitutions, quiet endings, silence, unwanted trailing English and deliberate bilingual speech. Exercise delayed edits, erase, partial dictated comments and default streaming on future surfaces. Assess recognition of mixed or corrected dictated ranges without retaining audio by default. Keep live handset quality distinct from reference recordings.
 
 ## MB-004 Wider native capabilities
 

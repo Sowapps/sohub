@@ -1,6 +1,6 @@
 # Current product
 
-Baseline for this inventory is **v1.3.0-r4** on 30 December 2026, following the [v1.2.0 freeze](../../governance/releases.md). Each domain describes the implemented contract and its limits. Test links identify ways to exercise it. Passing an isolated test cannot establish what a particular phone, provider, client version or live session did.
+Baseline for this inventory is **v1.3.0-r5** on 31 December 2026, following the [v1.2.0 freeze](../../governance/releases.md). Each domain describes the implemented contract and its limits. Test links identify ways to exercise it. Passing an isolated test cannot establish what a particular phone, provider, client version or live session did.
 
 - [Identity and access](access.md) covers accounts, organization grants, device consent, API and MCP.
 - [Agents and connections](sessions.md) covers pairing, renewal, peer messages, workstation and relay.

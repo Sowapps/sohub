@@ -4,7 +4,7 @@
 
 ## Requests and reports
 
-A question, [typed form](../../protocol/forms.md), [plan preview](../../protocol/plans.md) and approval request have different effects. Preview is read-only. An actionable plan offers one GO for the exact revision. Comments use chat. A replaced plan cannot win a new decision. An external resolution refers to the original request. [Plan validation](../../../src/Protocol/Plan.php) and [form validation](../../../src/Protocol/Form.php) bind answers to declared fields and stable values. Files follow the [reception rules](reception.md). Check [plans](../../../tests/access/plan.php), [resolution](../../../tests/access/resolution.php) and [answers](../../../tests/access/forms.php).
+A question, [typed form](../../protocol/forms.md), [plan preview](../../protocol/plans.md) and approval request have different effects. Preview is read-only. An actionable plan offers one immediate GO for the exact revision and can explicitly offer a separate night choice. Comments use chat. A replaced plan cannot win a new decision. An external resolution refers to the original request. [Plan validation](../../../src/Protocol/Plan.php) and [form validation](../../../src/Protocol/Form.php) bind answers to declared fields and stable values. Files follow the [reception rules](reception.md). Check [plans](../../../tests/access/plan.php), [resolution](../../../tests/access/resolution.php) and [answers](../../../tests/access/forms.php).
 
 ### Start choices · v1.3.0-r5
 

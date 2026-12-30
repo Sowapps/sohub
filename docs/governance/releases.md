@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## v1.3.0-r5 · Mobile access and shared guides
+
+31 December 2026 · The approved scope expands from seven journeys to sixteen. The baseline moves from six of seven (86%) to six of sixteen (38%). Nine additions cover direct notification entry, compact and expanded composing, cached agent shortcuts, a separate night decision, grant management, exchange history, authorized document reading, guide adoption and maintenance recovery. Fifteen of sixteen are implemented (94%). The pending visual decision on lot progress remains separate. Studies, packaging and tests do not increase that percentage.
+
+See the [acceptance evidence](acceptance.md#mobile-access-and-shared-guides), [upgrade order](../install.md#upgrading-to-v130-r5) and [operating risks](lessons.md#mobile-and-agent-access--31-december-2026). Check physical device entry and the first gateway switch separately. Keep the [two dictation modes](../design/voice-r5.html#full) under study. The common Android build changes version only. The compatible additions keep the minor target relative to v1.2.0. No stable publication.
+
 ## v1.3.0-r4 · Verifiable permissions
 
 30 December 2026 · A seventh journey adds a traceable mobile decision through adjacent native menus and a check of the actual MCP policy. This expands the baseline from five of six (83%) to five of seven (71%). Six of seven journeys are implemented (86%). Check the [acceptance cases](acceptance.md#verifiable-permissions) separately from implementation. The separate visual decision on lot progress remains open. Keep the minor candidate relative to v1.2.0. No stable tag.
@@ -12,7 +18,7 @@ Follow [evidence on the host](../protocol/permission-evidence.md) and [field ver
 
 See the [contact settings study](../design/reception-r3.html), [adapter contract](../protocol/reception.md), [upgrade order](../install.md#upgrading-to-v130-r3) and [acceptance](acceptance.md#contact-reception). The Android package keeps the same native behavior. A workstation installation and its tool inventory must be checked separately.
 
-The [product map](../spec/README.md) tracks current behavior and remaining differences across releases. Retain [unread references and future representations](../spec/target/reception.md) without a version. Review [modular network practices](../spec/target/services.md#sv-004-voluntary-adoption-of-shared-practices) in the short term. Neither a shared guide nor a new delivery transport is activated by this work.
+The [product map](../spec/README.md) tracks current behavior and remaining differences across releases. Retain [unread references and future representations](../spec/target/reception.md) without a version. Review [modular network practices](../spec/current/services.md#voluntary-adoption-of-shared-practices) in the short term. Neither a shared guide nor a new delivery transport is activated by this work.
 
 ## v1.3.0-r2 · Original delivery recovery
 

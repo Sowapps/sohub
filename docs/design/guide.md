@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Composer focus](composer-r5.html#expanded)
+
+Keep every visible tool in the keyboard order when moving back from the draft. During the browser's focus transfer, the next control must not disappear between blur and focus. When leaving the composer, return to its compact layout without retaining a hidden tab stop.
+
 ## [During an outage](maintenance-r5.html#update)
 
 Keep the original address. Announce an update only while a fresh deployment signal is available. If it expires, show the connection problem instead. Check readiness quietly and resume only the interrupted page read. Never ask a person to retry an uncertain write.

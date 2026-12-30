@@ -8,7 +8,7 @@ SoHub lets you send a message from a phone to a running agent on a connected com
 
 **[v1.2.0](docs/governance/releases.md#v120)** includes the v1.1 work, ordered retries, [Android](docs/android.md), [forms](docs/protocol/forms.md) and [terminal permission decisions](docs/protocol/permission.md) for supported sessions. Check the [client differences](docs/clients.md) and upgrade instructions before updating.
 
-The **[v1.3.0-r4 candidate](docs/governance/releases.md#v130-r4--verifiable-permissions)** adds [permission evidence](docs/protocol/permission-evidence.md) and checks each new request separately, including identical menus. It retains [configurable reception](docs/protocol/reception.md). Read the [upgrade notes](docs/install.md#upgrading-to-v130-r4) before switching the server.
+The **[v1.3.0-r5 candidate](docs/governance/releases.md#v130-r5--mobile-access-and-shared-guides)** opens alerts in their intended conversation and adds cached action shortcuts, [shared guides](docs/protocol/device-guides.md), agent history and an opt-in text viewer. Read the [upgrade notes](docs/install.md#upgrading-to-v130-r5) before switching the server.
 
 ## Using SoHub
 

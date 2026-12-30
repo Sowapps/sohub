@@ -4,6 +4,10 @@
 
 ## Entry and return
 
+An [alert selecting a conversation](../../design/notice-r5.html#opening) bypasses the list on first paint. Resolve the authorized contact before displaying history. A withdrawn or missing contact cannot fall back to another session with the same name.
+
+In the [mobile composer](../../design/composer-r5.html#compact), gallery and camera remain icon shortcuts. The expanded layout adds the round formatting control after More, the timing selector when supported and full-width message and send rows. Keyboard traversal keeps the expanded controls reachable.
+
 A [permission alert](../../protocol/alerts.md) can refer to an exact open menu. The next successful notification sweep retires the previous occurrence after a decision, timeout or replacement, including an identical next menu. The [first receipt](interactions.md#terminal-permission) remains independent.
 
 The same web application serves desktop, mobile browser, installed PWA and the [Android package](../../android.md). The [install flow](../../../web/install.js) and [device profile](../../protocol/device-profile.md) separate installation from association. Local appearance, language, offline state and authorized recent history shape the first view. On return the application refreshes access and preserves recoverable edits within their context.

@@ -1,5 +1,26 @@
 # Acceptance cases
 
+## Mobile access and shared guides
+
+| Scenario | Expected result | Counterexample |
+| --- | --- | --- |
+| [Notification entry](../../tests/access/remote.cjs) | Open the exact conversation before showing a list | No substitution or cross-account preview |
+| [Reconnection](../../tests/access/recovery.cjs) | Reconcile queued uploads with earlier receipts | Never duplicate an uncertain send |
+| [Composer](../../tests/access/session-sheet.cjs) | Reach Aa from expanded keyboard navigation, camera and gallery in either layout | No clipping or compact Aa |
+| [Shortcut](../../tests/access/actions.cjs) | Use the cached icon or label and recheck the grant | Refuse withdrawal without an extra submission |
+| [Night choice](../../tests/access/review-plan.cjs) | GO is immediate and GO Nuit requests a later start | A preview cannot approve. A choice is not a reservation |
+| [Agent management](../../tests/access/peers.cjs) | Open grants separately and confirm withdrawal by name | Stale responses cannot populate another session |
+| [History](../../tests/access/agents.php) | Follow an older page by anchor with author and request evidence | An owner read never creates a receipt |
+| [Handover](../../tests/handover.py) | Resume the verified holder | Refuse a rival or wrong client |
+| [Interrupted read](../../tests/terminal-incoming.py) | Recover every distinct page of A after B arrives | A skipped page cannot complete either read |
+| [Viewer](../../tests/access/shared-text.cjs) | Open authorized text and return to the message | No traversal or active markup |
+| [Guides](../../tests/access/guides.php) | Choose a version per device | Refusal or withdrawal cannot create a grant |
+| [Maintenance](../../tests/maintenance.py) | Resume a navigation after a verified recovery | Never replay an API write or replace an application failure |
+| [Dictation](../dictation.md) | Compare two simulations and assess late speech | Do not trim a deliberate bilingual ending by pattern |
+| [Resource study](lessons.md#mobile-and-agent-access--31-december-2026) | Compare process counters against host pressure | Avoid attributing shared I/O to one client |
+
+The final checks cover a clean integrated candidate and service recovery. Keep the opening review independent of delivery. A browser fixture does not establish a hardware result.
+
 ## Verifiable permissions
 
 | Requirement | Success | Counterexample |

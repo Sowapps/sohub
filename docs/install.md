@@ -1,5 +1,13 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r5
+
+Back up first. Follow earlier upgrade steps as needed. Apply [076](../database/076_device_guides.sql) and [077](../database/077_shared_text.sql) in order. Update the gateway mount and configuration together. Verify the public association and fallback page before stopping application processes. Confirm normal navigation, API responses and a fresh observation for each active binding after the switch. Gateway replacement can briefly interrupt the fallback itself.
+
+Upgrade relays and refresh MCP clients before offering [night choices](protocol/plans.md#optional-night-decision) or action icons. A guide recommendation changes no rights. [Shared text](protocol/launches.md#reading-a-shared-text-file) remains disabled until a dedicated folder and explicit binding exist. Never grant a source checkout, a home directory or a secret store. The Android package follows the candidate version. No new native installation is required.
+
+For rollback, stop new publishers first, retain the database and verify the earlier client's ability to read pending actions. Preserve outstanding decisions and never replay them. Roll back the gateway configuration together with its mount. Recheck the public association and keep any unresolved outcome visible.
+
 ## Upgrading to v1.3.0-r4
 
 Follow the earlier upgrade steps as needed. Verify the backup before applying [074](../database/074_permission_observation.sql) and [075](../database/075_permission_alert.sql) in order. The first adds optional receipt evidence. The second keeps the binding between a permission alert and the current offer. Both changes are additive. Older activity without an offer marker retains advisory notification behavior.

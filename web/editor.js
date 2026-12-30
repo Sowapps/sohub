@@ -189,6 +189,14 @@ function bindDraftEditor(field) {
         replace(item,marker+label+marker,marker.length,label.length);
     }
 
+    // Chromium can recalculate :focus-visible between blur and focus. Keep Aa
+    // in the tab order for that transfer, then let the actual focus decide.
+    form.addEventListener('keydown', event=>{
+        if (event.key!=='Tab' || !event.target.closest('.compose') || !toggle.getClientRects().length) return;
+        toggle.dataset.traversing = '';
+        requestAnimationFrame(()=>delete toggle.dataset.traversing);
+    });
+
     // Keep the draft selection while opening the toolbar with a pointer.
     form.querySelector('.composeTools').addEventListener('pointerdown', event=>{
         if (document.activeElement===field && event.target.closest('button')) event.preventDefault();

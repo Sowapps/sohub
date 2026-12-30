@@ -563,9 +563,17 @@ module.exports = async function settings(context,base) {
         await field.blur();
         assert(await format.isHidden());
         assert((await field.boundingBox()).width>=64);
+        // End the geometry-only simulation before keyboard navigation. A live
+        // capability refresh can otherwise withdraw the artificial timing switch mid-Tab.
+        await page.evaluate(([mic,timing])=>{document.querySelector('#dictate').hidden=mic;document.querySelector('#interrupt').hidden=timing;},hidden);
         await field.focus();
-        await page.keyboard.press('Shift+Tab');
-        assert(await format.isVisible());
+        for (let steps=0;steps<6;steps++) {
+            await page.keyboard.press('Shift+Tab');
+            await page.evaluate(()=>new Promise(requestAnimationFrame));
+            assert(await format.isVisible(),'Keyboard traversal must keep the toolbar expanded');
+            if (await format.evaluate(el=>document.activeElement===el)) break;
+        }
+        assert(await format.evaluate(el=>document.activeElement===el),'Aa must be keyboard reachable');
         await field.focus();
         for (const [index,id] of [[0,'gallery'],[1,'camera']]) {
             const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#shortcuts button').nth(index).tap()]);
@@ -573,7 +581,6 @@ module.exports = async function settings(context,base) {
             await chooser.setFiles([]);
             await field.focus();
         }
-        await page.evaluate(([mic,timing])=>{document.querySelector('#dictate').hidden=mic;document.querySelector('#interrupt').hidden=timing;},hidden);
         await field.blur();
         await page.setViewportSize({width:393,height:487});
         const compact=await field.boundingBox();

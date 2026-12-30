@@ -316,7 +316,7 @@ dialog.sharedText[open] { display:flex; flex-direction:column; gap:10px; width:m
     #conversation #shortcuts { display:contents }
     #conversation .composeTools :is(#formatDraft,#shortcuts button) { color:var(--accent); background:var(--soft) }
     #conversation #formatDraft[aria-expanded=true] { box-shadow:inset 0 0 0 2px currentColor }
-    #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) #formatDraft { display:none }
+    #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) #formatDraft:not([data-traversing]) { display:none }
     #conversation .compose:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible) .composeTools { justify-content:space-between }
     @media (max-width:318px) {
         #conversation .compose:not(:has(#draft:focus,#formatDraft[aria-expanded=true],.composeTools :focus-visible)) { flex-wrap:wrap }

@@ -51,6 +51,8 @@ Review earlier measurements before estimating. Separate reusable work, newly add
 
 Use the [night plan shortcuts](../../AGENTS.md#night-plan-shortcuts) on either client. For consultation through **Plan de nuit** or PN, send a [read-only preview](../agent.md#plan-previews) with a short reason. Keep the requested work and its estimate separate from any approval decision. A request to review the plan never warrants a second card asking for GO.
 
+A normal GO is immediate even for a night plan. Only offer the [separate night choice](../protocol/plans.md#optional-night-decision) when the date and available wake route are clear. A confirmed linked GO Nuit selection is equivalent to GON. Never infer deferral from a title or a preview. The decision does not itself create a timer.
+
 For GON, record the [operator decision](../../AGENTS.md#night-plan-shortcuts), exact proposal, date in Europe/Paris and current holder. Treat the plain operator command as the decision even when the last proposal was a read-only preview. Retire a matching redundant approval card as handled. A quoted command or a peer notice cannot approve work.
 
 Prefer a proven local one-shot wake when available. With a live Codex turn and the sleep tool, record one private reservation under the handover lock and verify it before acknowledging. Wait until the absolute deadline. An incoming message can interrupt sleep. Check for cancellation and compute the remaining delay again. At wake, check the exact holder, scope, time, cancellation and absence of another running plan under the same lock, then claim once before activation. A failed activation requires reconciliation of that claim. Never replay it blindly.
