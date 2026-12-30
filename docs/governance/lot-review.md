@@ -21,6 +21,8 @@ Follow the user's next step. For example, start with the keyboard dismissed, cho
 
 ## Review a branch
 
+Include the [intervention and remote evidence review](../guides/review.md) in the first review, including existing steps on changed paths.
+
 Apply the [shared code quality rules](../../AGENTS.md#code-quality) to the entire branch, including existing code being changed. For each principle link the finding to a path, test or design decision, or explain why it does not apply. Return REVISE for a violation. The holder rejects generic assurances even when the [coverage command](../../scripts/dev/README.md#branch-review) accepts the format.
 
 Give an independent reviewer the original outcomes, constraints, base revision, candidate, entire diff and available results. Use the terms “review” or “relecture du code” in French.

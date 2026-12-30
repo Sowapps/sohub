@@ -10,5 +10,5 @@ interface PermissionTarget
     public function observe(): ?array;
 
     /** Recheck this exact local observation and deadline before answering a displayed choice. */
-    public function answer(string $fingerprint, int $choice, int $until): string;
+    public function answer(string $fingerprint, int $choice, int $until, ?PermissionTrace $trace = null): string;
 }

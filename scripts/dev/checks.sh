@@ -127,6 +127,7 @@ case "$action" in
         if [[ "$action" == permission ]]; then
             SOHUB_TEST_CANCEL=choice python3 -IBu tests/bridge.py codex claude
             python3 -IBu tests/mcp-launch.py scope
+            python3 -IBu tests/mcp-launch.py tasks codex
             exit 0
         fi
         python3 -IBu tests/terminal.py codex-incoming claude-incoming

@@ -51,6 +51,14 @@ Each fingerprint hashes sorted paths, modes and Git object identifiers with SHA-
 
 Android hides the address bar only if the site publishes the certificate of the application at `/.well-known/assetlinks.json`, without a sign-in. The application serves this file from `SOHUB_ANDROID_CERT`. The development host now makes only this exact path readable without signing in. Check GET and HEAD with and without a query string. Only the public association may be returned. Check the actual address bar after opening the signed application on Android, once back on the application origin. A successful JSON request alone cannot establish what the phone displays.
 
+## Offering a download
+
+Keep the common version, signed build and [packaged delivery checks](governance/changes.md#26-december-2026--au--common-version-and-remote-controls) even when no mobile download is offered. Apply the [intervention decision](guides/functional.md#when-to-involve-the-user) before sending a link, card or update notice.
+
+Compare the verified package with the relevant earlier APK. Identify the benefit of installing it on the phone. Send a download through an authorized route only for a useful native change or a specific request for the package. A higher version, a new digest, a build script edit or a web or server update alone gives no such reason. If the benefit is uncertain and nobody requested the APK, leave out the offer.
+
+Describe only what changed in the APK and any required server version or deployment. For a requested rebuild with unchanged native behavior, say so. Keep service release notes separate. Follow the [remote evidence rule](guides/functional.md#evidence-for-remote-actions) through delivery. A posted card cannot establish download or installation.
+
 ## Commands
 
 On the development host the build reads the original signing material directly from the managed project secret directory. Never generate a replacement, copy secrets to a checkout or commit private data. A missing file requires the infrastructure owner to restore the original pair. Verify an update against a previously distributed APK, the application identifier, the signing certificate and the public site association before distributing it.

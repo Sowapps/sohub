@@ -35,7 +35,7 @@ final readonly class TmuxPermission implements PermissionTarget
         return $sample[0] + ['fingerprint'=>$fingerprint];
     }
 
-    public function answer(string $fingerprint, int $choice, int $until): string
+    public function answer(string $fingerprint, int $choice, int $until, ?PermissionTrace $trace = null): string
     {
         $editor = $this->log->editor;
         try {
@@ -46,14 +46,17 @@ final readonly class TmuxPermission implements PermissionTarget
         } catch (\Throwable) {
             return 'failed';
         }
-        $sent = $editor->choosePermission($sample, $columns, $choice, $until, $allowed);
+        $sent = $editor->choosePermission($sample, $columns, $choice, $until, $allowed, $trace);
         if ($sent !== true) return $sent === false ? 'failed' : 'unknown';
         // Confirm only a return to the native editor on this binding. No second press, even if it is slow.
         for ($i = 0; $i < 10 && hrtime(true)+100_000_000 < $until && $this->active(); ++$i) {
             usleep(100_000);
             if (!$editor->matches() && !$editor->matches(null, true)) continue;
             $this->log->verify();
-            if ($this->active() && hrtime(true) < $until) return 'answered';
+            if ($this->active() && hrtime(true) < $until) {
+                $trace?->note(PermissionEvent::EditorObserved);
+                return 'answered';
+            }
         }
         return 'unknown';
     }

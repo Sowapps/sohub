@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 30 December 2026 · User intervention and remote evidence
+
+The operator required both clients to spare users unnecessary steps and distinguish reported effects from verified ones. The [shared procedure](../guides/functional.md#when-to-involve-the-user) applies to new and retained steps through design, development, review and delivery. The [Android decision](../android.md#offering-a-download) supersedes offering a mobile download by default with every packaged delivery. Versioning and signing remain in force. The remote evidence requirement extends existing receipt checks to each affected action.
+
+Enforcement is by [review](../guides/review.md). Compare an authorized requested download with an unsolicited version-only rebuild. Check a confirmed effect and a missing target receipt against the [audit situations](authoring.md#situations). The [structure tests](../../tests/test_policy.py) check the audit format only.
+
 ## 30 December 2026 · Recovering decisions from the repository
 
 The operator required both supervisors to preserve each request from formulation, including needs without a release. To recover the reasoning after a client change, the [shared rule](../../AGENTS.md#specification-maintenance) adds a current specification, a target limited to differences and [guides by task](../guides/README.md). It supersedes reliance on the release register and scattered notes alone for domain recovery. The register still owns release scope and progress.

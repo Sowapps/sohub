@@ -1,5 +1,9 @@
 # Interface guide
 
+## When to show an action
+
+Apply the [decision to involve the user](../guides/functional.md#when-to-involve-the-user) before adding or keeping a prompt. Show the benefit and effect at the point of choice. When a remote result is uncertain, show the [confirmed stage](../guides/functional.md#evidence-for-remote-actions) and a safe way to check it. For example, a verified package can be ready without a reason to [offer a download](../android.md#offering-a-download).
+
 ## [Inherited settings](reception-r3.html#reception)
 
 Show the value that applies at the selected level and name its source per field, including a fallback to another content type. Resetting one field restores its inherited value without changing its neighbours. Keep the destination fixed during edits. Preserve a draft across background updates. A conflict or unknown write result requires a fresh read before another save. Never repeat a write automatically.

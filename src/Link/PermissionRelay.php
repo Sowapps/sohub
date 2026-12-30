@@ -12,7 +12,10 @@ final class PermissionRelay
     private ?array $visible = null;
     private ?string $prompt = null;
 
-    public function __construct(private readonly PermissionChannel $channel, private readonly PermissionTarget $target) {}
+    private ?PermissionTrace $trace = null;
+
+    public function __construct(private readonly PermissionChannel $channel, private readonly PermissionTarget $target,
+        private readonly ?\Closure $record = null) {}
 
     /** A decision takes precedence over dispatch on the same page. */
     public function beforeDelivery(): bool
@@ -20,18 +23,24 @@ final class PermissionRelay
         try {
             $screen = $this->target->observe();
         } catch (\Throwable) {
+            $this->trace?->note(PermissionEvent::ObservationLost);
             $screen = null;
         }
         try {
             if ($screen === null) {
                 if ($this->visible !== null) {
+                    $this->trace?->note(PermissionEvent::Withdrawn);
                     $this->visible = $this->prompt = null;
+                    $this->trace = null;
                     $this->channel->pollPermission(null);
                 }
                 return false;
             }
             if ($this->visible !== $screen) {
+                $this->trace?->note(PermissionEvent::Replaced);
                 $this->prompt = (string) Uuid::v4();
+                $this->trace = new PermissionTrace($this->prompt, $this->record);
+                $this->trace->note(PermissionEvent::Offered);
                 $this->visible = $screen;
             }
             if ($this->prompt === null) return false;
@@ -40,29 +49,42 @@ final class PermissionRelay
                 'id'=>$this->prompt, 'text'=>$screen['text'], 'choices'=>$screen['choices'],
             ]);
         } catch (LinkOutdated) {
+            $this->trace?->note(PermissionEvent::Expired);
+            $this->trace = null;
             // The hub retired the offer before a claim. Only a fresh occurrence can now be answered.
             $this->visible = $this->prompt = null;
             return false;
         } catch (\Throwable) {
             // A lost claim response grants no input. Leave unrelated delivery available.
+            $this->trace?->note(PermissionEvent::PollLost);
             return false;
         }
-        if ($decision === null || count($decision) !== 3 || ($decision['prompt'] ?? null) !== $this->prompt
+        if ($decision === null) return false;
+        if (count($decision) !== 3 || ($decision['prompt'] ?? null) !== $this->prompt
             || !is_string($ticket = $decision['ticket'] ?? null) || strlen($ticket) !== 36
             || strtolower($ticket) !== $ticket || !Uuid::isValid($ticket)
             || !is_int($choice = $decision['choice'] ?? null) || $choice < 1 || $choice > 9
-            || !in_array($choice, array_column($screen['choices'], 'id'), true)) return false;
+            || !in_array($choice, array_column($screen['choices'], 'id'), true)) {
+            $this->trace->note(PermissionEvent::InvalidDecision);
+            return false;
+        }
 
         // Retire this occurrence before the effect, even on a lost receipt or an unchanged screen.
         $this->prompt = null;
+        $this->trace->claim($choice, $ticket);
         try {
-            $state = hrtime(true) < $until ? $this->target->answer($screen['fingerprint'], $choice, $until) : 'failed';
+            $state = hrtime(true) < $until ? $this->target->answer($screen['fingerprint'], $choice, $until, $this->trace) : 'failed';
         } catch (\Throwable) {
             $state = 'unknown';
         }
+        if ($state !== 'answered') {
+            $this->trace->note($state === 'failed' ? PermissionEvent::NotSent : PermissionEvent::Unconfirmed);
+        }
         try {
             $this->channel->reportPermission($ticket, in_array($state, ['answered','failed'], true) ? $state : 'unknown');
+            $this->trace->note(PermissionEvent::Reported);
         } catch (\Throwable) {
+            $this->trace->note(PermissionEvent::ReportLost);
             // A missing receipt is uncertain at the hub. Never retry a decision.
         }
         return true;

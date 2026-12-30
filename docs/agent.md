@@ -1,6 +1,8 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # SoHub in a running agent session
 
+For SoHub development and delivery, apply the [intervention decision](guides/functional.md#when-to-involve-the-user) before requesting a user action and the [evidence checks](guides/functional.md#evidence-for-remote-actions) for every remote operation.
+
 For a delivery choice, use [reception help](protocol/reception.md). Call `sohub_reception` with the kind and byte count. Include the confirmed contact on a terminal. Use the original UUID to recover a missing part. Read private paths promptly, never forward them, and report any inaccessible content. A pointer alone cannot establish reading.
 
 The [standalone Claude channel](workstation.md) identifies itself by the connection probe. Use its own linked tools with the incoming message ID. It has no terminal publisher or automatic final response. The [plan instructions](#proposing-a-plan) cover this channel too.
@@ -26,7 +28,7 @@ For a hierarchy, use the optional [`tree` and icon catalogue](protocol/trees.md)
 {"layout":"card","items":[{"kind":"download","url":"https://example.org/app.apk","label":"Download application","detail":"Android preview"}]}
 ```
 
-For a requested APK that should survive a night away, allow nearly a day for the action (for example 23 hours). An ordinary update request expires within five minutes of sending.
+For SoHub, check [when to offer an APK](android.md#offering-a-download) before using this example. For a requested APK that should survive a night away, allow nearly a day for the action (for example 23 hours). An ordinary update request expires within five minutes of sending.
 
 Choose one of `inline`, `icon`, `full` or `card` for one action. `row` and `stack` hold up to six. An optional icon matches the action, `link` for `open` or `download` for `download`. Keep forms and images separate from this action group. See the [mobile protocol](protocol/mobile-au.md).
 

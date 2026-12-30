@@ -12,6 +12,8 @@ An [operation report](../../protocol/operations.md) carries activity and can inc
 
 The paired owner can select and submit an option from a recognized live Codex or Claude prompt. The [relay](../../../src/Link/PermissionRelay.php) rechecks the exact prompt before input. A changed or expired menu stops the effect. The client owns the meaning and persistence of the choice. This path requires a terminal and has no independent signature of the human gesture. See the [permission contract](../../protocol/permission.md), [browser cases](../../../tests/access/terminal-permission.cjs) and [bridge checks](../../../tests/bridge.cjs).
 
+From v1.3.0-r4 the [private host journal](../../protocol/permission-evidence.md) separates a claimed shortcut, a guarded tmux send, the next observation and reporting to the server. An unconfirmed outcome cannot establish that the client saved a rule. The [exercise](../../../tests/permission-trace.php) checks privacy, bounds and signal attribution.
+
 ## Declared work
 
 An agent publishes a [versioned action](../../protocol/actions.md). The owner selects it and receives a task receipt. The [task state](../../../src/Application/TaskState.php) distinguishes registration, a fresh claim and outcome. Only the matching live binding can take the work. Neither a notification nor a claim supplies plan approval. The hub stores task state without interpreting commands. See [action checks](../../../tests/access/actions.php) and [publisher substitution](../../../tests/task-publisher.php).

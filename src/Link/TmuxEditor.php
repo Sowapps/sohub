@@ -331,13 +331,27 @@ final readonly class TmuxEditor
     }
 
     /** Both pinned clients submit a numbered permission directly. Never append Enter. */
-    public function choosePermission(array $sample, int $columns, int $choice, int $until, callable $allowed): ?bool
+    public function choosePermission(array $sample, int $columns, int $choice, int $until, callable $allowed,
+        ?PermissionTrace $trace = null): ?bool
     {
-        if ($choice < 1 || $choice > 9 || hrtime(true) >= $until || !($frame = $this->frame($width))
+        if ($choice < 1 || $choice > 9 || hrtime(true) >= $until) return false;
+        // Journal the intended shortcut before the final guard. Disk latency must
+        // never widen the interval from verifying a prompt to writing its key.
+        $trace?->note(PermissionEvent::SignalAttempt, $choice);
+        if (hrtime(true) >= $until || !($frame = $this->frame($width))
             || $columns !== $width || $sample !== NativePermission::snapshot($this->client, $frame)
             || !in_array($choice, array_column($sample[0]['choices'], 'id'), true)
             || !$allowed() || hrtime(true) >= $until) return false;
-        return $this->write(null, false, [$frame[1], $frame[2], $columns], (string)$choice);
+        $sent = null;
+        try {
+            return $sent = $this->write(null, false, [$frame[1], $frame[2], $columns], (string)$choice);
+        } finally {
+            $trace?->note(match ($sent) {
+                true => PermissionEvent::SignalAccepted,
+                false => PermissionEvent::SignalRefused,
+                null => PermissionEvent::SignalUnknown,
+            }, $choice);
+        }
     }
 
     // Recheck the process and pane modes inside tmux as well. Only a

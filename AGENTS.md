@@ -83,6 +83,8 @@ Use the [four review stages](docs/governance/planning.md#systematic-review) on e
 
 ## Architecture and rule changes
 
+Before introducing or retaining a user intervention, apply the [decision and evidence procedure](docs/guides/functional.md#when-to-involve-the-user). Apply its [remote action checks](docs/guides/functional.md#evidence-for-remote-actions) even when no prompt appears. Both supervisors, contributors and reviewers follow it for new work and changes to existing behavior, including [Android delivery](docs/android.md#offering-a-download).
+
 ### Code quality
 
 Codex and Claude apply these five principles to every change, including fixes to existing code, tests, scripts and delegated work. At design time identify the affected behavior and its owner. During implementation check the callers. In the first independent [branch review](docs/governance/lot-review.md#review-a-branch), cover each principle across the entire diff. Record either concrete evidence or a specific reason it has no bearing on the change. A missing assessment blocks integration. The holder checks the reasoning and addresses violations within scope. Record unrelated debt for later.

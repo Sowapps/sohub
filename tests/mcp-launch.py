@@ -68,11 +68,22 @@ class Model(BaseHTTPRequestHandler):
         else:
             server, tool, payload, index = own, 'sohub_plan', PLAN, 1
         args = dict(contact=str(uuid.uuid4()), request=str(uuid.uuid4()), expires_at='2030-01-01T00:00:00Z', **payload)
+        if hasattr(self.server, 'task_id'):
+            server = own
+            if verb == 'tasks':
+                args = dict(contact=self.server.contact, task_id=self.server.task_id)
+            elif verb == 'task_update':
+                args = dict(contact=self.server.contact, task_id=self.server.task_id,
+                            request=str(uuid.uuid4()), expires_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time()+120)),
+                            state='running', expected_revision=1)
         name = 'mcp__'+server+'__'+tool
         tag = str(index)
         if codex:
             item = dict(id='fc_'+tag, type='function_call', namespace='mcp__'+server, name=tool,
                         call_id='call_'+tag, arguments=json.dumps(args))
+            if tool == 'sohub_done':
+                item = dict(id='msg_'+tag, type='message', role='assistant', status='completed',
+                            content=[dict(type='output_text',text='Fixture complete',annotations=[])])
             response = dict(id='resp_'+tag, object='response')
             events = [
                 dict(type='response.created', response=dict(response, status='in_progress', output=[])),
@@ -94,7 +105,7 @@ class Model(BaseHTTPRequestHandler):
             self.wfile.write(('event: '+event['type']+'\ndata: '+json.dumps(event)+'\n\n').encode())
 
 
-def command(client, root, work, url, explicit):
+def command(client, root, work, url, explicit, tasks=None):
     """Use the launcher's options with fresh threads and two harmless stdio bridges."""
     args = ['-IB', str(HERE)]
     other = dict(command=sys.executable, args=[*args,'other'])
@@ -117,6 +128,20 @@ wire_api = "responses"
 supports_websockets = false
 [projects."{work}"]
 trust_level = "trusted"
+""")
+            if tasks:
+                # Exercise a client started before automatic per-tool approvals.
+                if tasks == 'stored':
+                    with (cfg/'config.toml').open('a') as config:
+                        config.write(f"""
+[mcp_servers.sohub_session]
+command = {json.dumps(sys.executable)}
+args = {json.dumps([*args,'own'])}
+""")
+                with patch.dict(ADP['codex_command'].__globals__, mcp_permissions=lambda _: []):
+                    return [shutil.which(client),'--no-daemon',*ADP['codex_command']('unused')[2:-1]]
+            with (cfg/'config.toml').open('a') as config:
+                config.write(f"""
 [mcp_servers.other]
 command = {json.dumps(other['command'])}
 args = {json.dumps(other['args'])}
@@ -172,7 +197,7 @@ def start(pane, mux, work):
     raise RuntimeError('Client did not become ready in the fixture')
 
 
-def probe(client, explicit=False, scope=False):
+def probe(client, explicit=False, scope=False, tasks=None):
     with tempfile.TemporaryDirectory(prefix='sohub-mcp-') as name, ThreadingHTTPServer(('127.0.0.1',0),Model) as model:
         root = Path(name)
         work = root/'test'
@@ -187,8 +212,8 @@ def probe(client, explicit=False, scope=False):
         diagnostic = io.StringIO()
         homes = {key:env[key] for key in ('HOME','CLAUDE_CONFIG_DIR','CODEX_HOME')}
         with patch.dict(os.environ,homes), redirect_stderr(diagnostic):
-            launch = command(client, root, work, url, explicit)
-        assert 'sohub_peer_send' in diagnostic.getvalue()
+            launch = command(client, root, work, url, explicit, tasks)
+        assert tasks or 'sohub_peer_send' in diagnostic.getvalue()
         assert ('sohub_plan' in diagnostic.getvalue()) == explicit
         assert 'sohub_question' not in diagnostic.getvalue()
         if client == 'claude':
@@ -201,9 +226,12 @@ def probe(client, explicit=False, scope=False):
         threading.Thread(target=model.serve_forever, daemon=True).start()
         model.tools = []
         try:
-            if scope:
+            if tasks:
+                model.contact = str(uuid.uuid4())
+                model.task_id = str(uuid.uuid4())
+            if scope or tasks:
                 exercise = runpy.run_path(str(HERE.with_name('permission-scope.py')))['exercise']
-                return exercise(client,root,launch,model,mux,start)
+                return exercise(client,root,launch,model,mux,start,tasks)
             pane = mux('new-session','-dP','-F','#{pane_id}','-x','135','-y','38','exec '+shlex.join(launch))
             calls = root/'calls'
             start(pane, mux, work)
@@ -240,6 +268,9 @@ def probe(client, explicit=False, scope=False):
 if __name__ == '__main__':
     if sys.argv[1:] in (['own'],['other']):
         fake_bridge(sys.argv[1])
+    elif sys.argv[1:]==['tasks','codex']:
+        for mode in ('stored','launcher'):
+            probe('codex',tasks=mode)
     elif sys.argv[1:2]==['scope']:
         for name in sys.argv[2:] or ['codex','claude']:
             assert name in ('codex','claude')

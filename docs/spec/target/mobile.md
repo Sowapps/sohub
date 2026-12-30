@@ -20,6 +20,8 @@ Compare the installed app, PWA and browser on the operator's handset and a recen
 
 Check a locked handset and closed app through the actual provider, including lost subscription, permission denial, offline photos, network switch, process restart, ordered return and no duplicate send. Verify sound, priority, session title, icon visibility, withdrawal and exact opening among same-name sessions in foreground, background and cold start. Review the optional event marker separately.
 
+The operator reported a detour through the session list on 30 December 2026. Include a direct transition from loading to the authorized conversation in the next night proposal. Measure time to first useful message on warm and cold launch. Check a different open conversation, offline wake and access withdrawn while asleep. Never expose cached content from another account.
+
 ## MB-003 Speech quality and correction
 
 - Status: retained

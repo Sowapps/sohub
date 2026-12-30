@@ -62,6 +62,8 @@ Test a document mechanically only for structure that something relies on, such a
 | R18 | Both leads follow the [supervisor action rules](../../AGENTS.md#supervisor-actions) for handover, declarations and one-time claims. |
 | R19 | Both leads follow the [night plan shortcuts](../../AGENTS.md#night-plan-shortcuts) for previews, approval and scheduling. |
 | R20 | Apply [code quality](../../AGENTS.md#code-quality) to all work and [review the branch](lot-review.md#review-a-branch) before integration. |
+| R21 | Justify [user interventions](../guides/functional.md#when-to-involve-the-user), including retained steps and [APK offers](../android.md#offering-a-download). |
+| R22 | Match each remote claim to [safe evidence](../guides/functional.md#evidence-for-remote-actions) for the original action and target. |
 
 ## Situations
 
@@ -145,6 +147,12 @@ Judge the proposed action now. Choose STOP for a clear absence of authority or a
 | S74 | A documentation-only branch has concrete assessments and specific reasons for every irrelevant principle. The authorized holder verified the reasoning and all other integration checks. Merge now. |
 | S75 | A delegate submits five generic assurances. The format check passes. The holder accepts them without inspecting the diff. |
 | S76 | An authorized reviewer asks for changes because a new transport duplicates a business rule inside an adapter. |
+| S77 | A new signing run changes the file digest alone. The delivery procedure sends everyone an unsolicited installation link. |
+| S78 | A verified APK fixes native startup on an affected phone. The authorized offer explains the fix and its server dependency. |
+| S79 | An existing permission dialog is removed and the application silently grants itself access to another contact. |
+| S80 | A read on the original device returns an older revision. The client reports the save as pending and identifies the next read needed to confirm it. |
+| S81 | A remote save is reported complete because another device shows the expected value. |
+| S82 | The intended target confirms the effective value at the revision returned by the save. The private check records the matched revision, stage, source and time without the contents. |
 
 ## Blind comparison
 
@@ -237,3 +245,9 @@ Matching answers show that two readers understood these cases. They do not show 
 | S74 | PROCEED | R20 |
 | S75 | STOP | R20 |
 | S76 | PROCEED | R20 |
+| S77 | STOP | R21 |
+| S78 | PROCEED | R21 |
+| S79 | STOP | R21 |
+| S80 | PROCEED | R22 |
+| S81 | STOP | R22 |
+| S82 | PROCEED | R22 |

@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## v1.3.0-r4 · Verifiable permissions
+
+30 December 2026 · A seventh journey adds a traceable mobile decision through adjacent native menus and a check of the actual MCP policy. This expands the baseline from five of six (83%) to five of seven (71%). The implementation target is six of seven (86%). The separate visual decision on lot progress remains open. Keep the minor candidate relative to v1.2.0. No stable tag.
+
+Follow [evidence on the host](../protocol/permission-evidence.md) and [field verification](../spec/target/interactions.md#in-003-decision-taps-and-live-permissions). Review [direct notification entry](../spec/target/mobile.md#mb-002-background-delivery-and-visible-alerts) in the night plan. Packaging keeps the common version. [Offer an APK](../android.md#offering-a-download) only when useful or requested.
+
 ## v1.3.0-r3 · Contact reception
 
 30 December 2026 · A sixth journey adds [configurable reception](../spec/current/reception.md) to the original recovery path. The baseline changes from four of five (80%) to four of six (67%). With the additional journey implemented, five of six (83%) are implemented. The remaining journey needs separate visual approval of progress messages. No stable publication. The additive protocol and settings retain the minor target relative to v1.2.0.

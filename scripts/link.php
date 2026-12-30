@@ -183,8 +183,9 @@ try {
         $draft = new Sowapps\SoHub\Link\TmuxDraft($session, $log, $stopping);
         $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic(), resume: true);
         $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
+        $journal = new Sowapps\SoHub\Link\LocalPermissionJournal($ledger, $session->contact, $session->instance, $editor->client);
         $permissions = new Sowapps\SoHub\Link\PermissionRelay($host,
-            new Sowapps\SoHub\Link\TmuxPermission($session, $log, $stopping));
+            new Sowapps\SoHub\Link\TmuxPermission($session, $log, $stopping), $journal->record(...));
     }
     $link = new MachineLink($host, [$session->contact => $driver], $channel ? null : $prompt, $cancel, $draft, $permissions);
     // Only discovery and an identical, unconfirmed reply can use this policy.

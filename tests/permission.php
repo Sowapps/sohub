@@ -93,7 +93,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
         public array $attempts = [];
         public bool $changed = false;
         public function observe(): ?array { return $this->visible; }
-        public function answer(string $fingerprint, int $choice, int $until): string
+        public function answer(string $fingerprint, int $choice, int $until, ?Sowapps\SoHub\Link\PermissionTrace $trace = null): string
         {
             if ($this->changed || $fingerprint !== $this->visible['fingerprint'] || hrtime(true) >= $until) return 'failed';
             $this->attempts[] = $choice;
@@ -121,7 +121,10 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
             if ($this->lost) throw new RuntimeException();
         }
     };
-    $relay = new PermissionRelay($channel, $target);
+    $events = [];
+    $relay = new PermissionRelay($channel, $target, static function ($prompt, $event, $ticket, $choice, $digit, $elapsed) use (&$events) {
+        $events[] = [$prompt, $event->value, $ticket, $choice, $digit, $elapsed];
+    });
     $check(!$relay->beforeDelivery() && !$channel->polls, 'No idle announcements');
     $target->visible = $prompt + ['fingerprint'=>'exact-local-identity'];
     $check(!$relay->beforeDelivery() && !$relay->beforeDelivery() && count($channel->polls) === 2
@@ -163,5 +166,12 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
     $channel->decision = ['ticket'=>$ticket=(string) Uuid::v4(), 'prompt'=>end($channel->polls)['id'], 'choice'=>4];
     $check($relay->beforeDelivery() && !$relay->beforeDelivery() && $channel->receipts[$ticket] === 'unknown'
         && $target->attempts === [2,4], 'Uncertain refusal never retried');
+    $claims = array_values(array_filter($events, static fn ($row) => $row[1] === 'claimed'));
+    $check(array_column($claims, 3) === [2,1,4] && count(array_unique(array_column($claims, 0))) === 3
+        && end($claims)[2] === hash('sha256', $ticket), 'Independent claim traces, even for adjacent menu choices');
+    $check(!array_filter(array_column($events, 4)), 'An abstract target must not invent a tmux key');
+    foreach (['offered','invalid_decision','not_sent','report_lost','unconfirmed','poll_lost','expired'] as $required) {
+        $check(in_array($required, array_column($events, 1), true), 'Missing evidence for '.$required);
+    }
     echo "Native permission layouts, scopes, stale decisions, substitute ports and uncertain results passed.\n";
 })();
