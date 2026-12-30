@@ -612,7 +612,7 @@
     "permissionSubmit": "Send my response",
     "permissionChecking": "Checking the request…",
     "permissionReconnect": "Connection interrupted. Checking automatically…",
-    "permissionReplaced": "New request. Check the choices before responding.",
+    "permissionReplaced": "Request refreshed. Check the choices before responding.",
     "permissionVerified": "Request verified.",
     "permissionChanged": "Request changed or unavailable. Reopen interactions to check.",
     "permissionSending": "Sending to the terminal…",

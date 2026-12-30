@@ -245,6 +245,22 @@ module.exports=async(context,base)=>{
                 await inspect();
             }
             assert.equal(writes.length,before+1,'The next decision requires another explicit choice');
+            if (evidence==='identical') {
+                await choices.first().tap();
+                prompt={...prompt,id:crypto.randomUUID()};
+                await send.tap();
+                await card.getByText(t.permissionReplaced).waitFor();
+                await inspect();
+                await card.getByText(label).waitFor();
+                assert.equal(writes.length,before+1,'A second refresh cannot erase uncertainty or submit a stale decision');
+                observation=undefined;
+                outcome='answered';
+                await choices.last().tap();
+                await send.tap();
+                await card.getByText(t.permissionSent).waitFor();
+                assert.equal(writes.length,before+2);
+                assert.deepEqual(writes.at(-1),{prompt:prompt.id,choice:7});
+            }
             await close();
         }
         assert.deepEqual(errors,[]);

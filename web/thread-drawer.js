@@ -177,14 +177,7 @@ const terminalPermission = (() => {
                 return;
             }
             heading.hidden=text.hidden=choices.hidden=submit.hidden=false;
-            if (!same) {
-                if (following && offer?.id!==following.id) {
-                    following=null;
-                    result.hidden=true;
-                    result.textContent='';
-                }
-                present(prompt);
-            }
+            if (!same) present(prompt);
             else if (choices.disabled) status.textContent=t.permissionVerified;
             const previous=receipts.get(chat);
             if (previous?.id===prompt.id) return showReceipt(previous);

@@ -612,7 +612,7 @@
     "permissionSubmit": "Envoyer ma réponse",
     "permissionChecking": "Vérification de la demande…",
     "permissionReconnect": "Connexion interrompue. Vérification automatique…",
-    "permissionReplaced": "Nouvelle demande. Vérifie les choix avant de répondre.",
+    "permissionReplaced": "Demande actualisée. Vérifie les choix avant de répondre.",
     "permissionVerified": "Demande vérifiée.",
     "permissionChanged": "Demande modifiée ou indisponible. Rouvre les interactions pour vérifier.",
     "permissionSending": "Transmission au terminal…",
