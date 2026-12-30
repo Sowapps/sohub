@@ -1,5 +1,9 @@
 # Resume here · 30 December 2026
 
+Start with the [documentation map](../../docs/README.md) and [source reconciliation](../../docs/specification-sources.md). The last stable release is v1.2.0. Candidate v1.3.0-r2 at 0f1d95a380 added original reads after interruption. Check the [release register](../../docs/governance/releases.md) and the version in the checkout for later changes. The visual presentation of progress remains subject to separate approval. An old plan never grants execution rights on a new checkout.
+
+On a fresh machine compare the current contract with its remaining target before designing a change. Check the positive and refusal cases against the relevant revision. Recover private authority and live bindings separately using [recovery](../operations/recovery.md). Never recreate a grant from a name, an old receipt or a documentation example.
+
 For [night controls](../../docs/governance/releases.md), verify migrations 068 and 069 before enabling any new host capability. Follow the [night approval rule](../../AGENTS.md#night-plan-shortcuts). A wake-up in a live session does not demonstrate unattended recovery after exit. Keep the two handset observations, spoken endings with echo and explicit approval of the [progress sample](../../docs/design/etapes-r35-bleu.html) open.
 
 For [daytime controls](../../docs/governance/releases.md), check the [read-only preview](../../docs/protocol/plans.md), the [task projection](../../docs/protocol/actions.md) and [action handover](../../docs/agent.md#supervisor-action-handover). Verify a local wake-up before offering scheduling. The preview is never approval. Keep the two physical Android checks open until observed.

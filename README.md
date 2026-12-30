@@ -1,5 +1,7 @@
 # SoHub
 
+[Documentation by task](docs/README.md)
+
 SoHub lets you send a message from a phone to a running agent on a connected computer and read its reply in the same conversation. The web client, API and MCP share a versioned protocol. A host operator selects which existing tmux sessions can receive messages.
 
 **[v1.0.0](docs/governance/v1.0.0.md)** · The first stable release supports direct conversations with verified Codex and Claude Code sessions. The browser works on desktop and phone and can be installed as a PWA. [Read about delivery choices and synchronization](docs/protocol/continuity.md#delivery-preferences) and check the [tested client versions](docs/clients.md) before connecting a session.
