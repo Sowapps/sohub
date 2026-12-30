@@ -3,6 +3,38 @@
 const assert = require('node:assert/strict');
 const t = require('../../web/locales/fr.json');
 
+// A new page has none of the simulated responses or session routes.
+async function serverThreshold(context,base) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(7500);
+    const panel = page.locator('#reception');
+    const limit = panel.locator('input');
+    const reset = panel.getByRole('button',{name:t.receptionInherit+' · '+t.receptionLimit,exact:true});
+    async function read() {
+        await page.goto(base+'/app/access');
+        await panel.locator('summary').click();
+        await limit.waitFor();
+        return limit.inputValue();
+    }
+    async function save() {
+        await panel.getByRole('button',{name:t.receptionSave,exact:true}).click();
+        await panel.getByText(t.receptionSaved,{exact:true}).waitFor();
+    }
+    try {
+        const before = await read(), inherited = await reset.isDisabled();
+        const changed = before==='3072' ? '3073' : '3072';
+        await limit.fill(changed);
+        await save();
+        const saved = await read();
+        if (inherited) await reset.click();
+        else await limit.fill(before);
+        await save();
+        assert.equal(await read(),before);
+        assert.equal(await reset.isDisabled(),inherited);
+        assert.equal(saved,changed);
+    } finally {await page.close();}
+}
+
 module.exports = async function(context,base) {
     const page = await context.newPage(), errors = [], writes = [];
     page.setDefaultTimeout(7500);
@@ -14,7 +46,7 @@ module.exports = async function(context,base) {
     const server = {editable:true,revision:0,settings:{}};
     const device = {editable:false,revision:1,settings:{text_limit:8192}};
     const contact = {editable:true,revision:3,settings:{image:'reference'}};
-    let status = 200;
+    let status = 200, delayedRead, reads = 0;
     await page.route(base+'/app/v1/**',route=>{
         const url = route.request().url();
         const result = url.includes('contacts.list') ? {items:[point]} : url.includes('messages.list')
@@ -24,6 +56,10 @@ module.exports = async function(context,base) {
     await page.route(url=>url.origin===base && url.pathname==='/app/reception',route=>{
         const request = route.request();
         assert.ok(request.headers()['x-sohub-view']);
+        if (request.method()==='GET') {
+            ++reads;
+            if (delayedRead) return delayedRead(route);
+        }
         const query = new URL(request.url()).search;
         if (query) assert.equal(query,'?contact_point_id='+point.id);
         const levels = query ? {server,device,contact} : {server};
@@ -95,7 +131,25 @@ module.exports = async function(context,base) {
         assert.ok(await limit.isHidden());
         status=200;
         await page.goto(base+'/app/access');
-        await panel.locator('summary').click();
+        const summary = panel.locator('summary');
+        const held = new Promise(resolve=>{ delayedRead = resolve; });
+        await summary.click();
+        await result(t.settingsLoading);
+        const pending = await held;
+        delayedRead = null;
+        const count = reads;
+        const cancelled = page.waitForEvent('requestfailed',request=>request===pending.request());
+        await summary.click();
+        await page.waitForFunction(()=>!document.querySelector('#reception [role=status]').textContent);
+        await pending.fulfill({status:503,body:''});
+        await cancelled;
+        // Wait beyond the first retry interval while the section is closed.
+        await page.waitForTimeout(1800);
+        assert.equal(reads,count);
+        status=503;
+        await summary.click();
+        await result(t.receptionFailed.replace('{seconds}','1,5'));
+        status=200;
         await result(t.receptionServer);
         assert.equal(await panel.locator('#reception-level').count(),0);
         await fit(320);
@@ -109,4 +163,5 @@ module.exports = async function(context,base) {
         assert.equal(await panel.locator('#reception-_large').inputValue(),'refuse');
         assert.deepEqual(errors,[]);
     } finally {await page.close();}
+    await serverThreshold(context,base);
 };

@@ -59,7 +59,7 @@
     editor.append(label(kind,'kind',t.receptionKind),kind,fields,make('small',t.receptionHelp),actions);
     panel.append(editor,result,reload);
 
-    let data, draft, contact, visit = 0, retry, busy = false, dirty = false;
+    let data, draft, contact, visit = 0, retry, reading, busy = false, dirty = false;
     const selected = () => data.levels[level.value];
     const current = () => sheet ? sheet.open && !blocked && active?.point.id===contact : !stopped;
     const controls = [];
@@ -124,14 +124,19 @@
     function clear() {
         ++visit;
         clearTimeout(retry);
+        reading?.abort();
+        reading = null;
         data = draft = null;
         busy = dirty = false;
         editor.hidden = reload.hidden = true;
         result.textContent = '';
     }
     async function exchange(change,delay = 1500) {
-        if (busy || !current()) return;
+        if (busy || !current() || !panel.open) return;
         const request = ++visit;
+        const controller = new AbortController();
+        if (!change) reading = controller;
+        const timeout = setTimeout(()=>controller.abort(),8000);
         busy = true;
         if (change) update(t.receptionSaving);
         else if (delay===1500) result.textContent = t.settingsLoading;
@@ -140,7 +145,7 @@
             const response = await fetch(path,{
                 method:change?'POST':'GET',body:change && JSON.stringify(change),
                 headers:{'X-SoHub-View':scope,...(change?{'Content-Type':'application/json'}:{})},
-                signal:AbortSignal.timeout(8000),redirect:'error',cache:'no-store'
+                signal:controller.signal,redirect:'error',cache:'no-store'
             });
             if (!response.ok) throw Object.assign(new Error(),{status:response.status});
             const view = await response.json();
@@ -159,9 +164,13 @@
                 reload.hidden = false;
                 update(error.status===409 ? t.receptionConflict : t.receptionUnknown);
             } else {
-                result.textContent = t.receptionFailed;
+                const seconds = (delay/1000).toLocaleString(document.documentElement.lang);
+                result.textContent = t.receptionFailed.replace('{seconds}',seconds);
                 retry = setTimeout(()=>exchange(undefined,Math.min(delay*2,30000)),delay);
             }
+        } finally {
+            clearTimeout(timeout);
+            if (reading===controller) reading = null;
         }
     }
 
@@ -176,7 +185,8 @@
     };
     panel.ontoggle = () => {
         if (!panel.open) {
-            if (!dirty && !busy) clear();
+            // Cancel reads and retries. A pending save owns its draft until the response.
+            if (!dirty) clear();
             return;
         }
         if (!dirty && !busy) {

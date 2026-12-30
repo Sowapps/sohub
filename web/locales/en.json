@@ -745,7 +745,7 @@
     "receptionSaved": "Settings saved.",
     "receptionInvalid": "Enter a whole number of bytes between 0 and {max}.",
     "receptionDenied": "These settings are unavailable for this account or session.",
-    "receptionFailed": "Could not read settings. Retrying automatically.",
+    "receptionFailed": "Could not read settings. Retrying in {seconds} s.",
     "receptionConflict": "Settings changed elsewhere. Check the current version before editing again.",
     "receptionUnknown": "Save unconfirmed. Check the current version before editing again.",
     "receptionReload": "Discard edits and reload",
