@@ -81,6 +81,8 @@ class AuditTest(unittest.TestCase):
         self.write(PAGE, REQUEST.replace('001', '002') + REQUEST.replace('001', '003'))
         self.write(HISTORY, '- Superseded: DV-001 -> DV-002, DV-003')
         self.check()
+        self.write(HISTORY, '- Superseded: DV-001 -> DV-002, DV-002')
+        self.check('duplicate replacement')
         self.write(HISTORY, '- Superseded: DV-001 -> DV-004')
         self.check('missing replacement')
         self.write(HISTORY, '- Superseded: DV-001 -> DV-004\n- Superseded: DV-004 -> DV-001')

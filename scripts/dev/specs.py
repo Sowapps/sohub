@@ -111,7 +111,10 @@ def entries(path, text):
                     or outcome != 'Delivered' and path != HISTORY
                     or bool(successors) != (outcome == 'Superseded')):
                 raise ValueError(f'misplaced or incomplete disposition for {entry}')
-            yield entry, outcome, tuple(successors.split(', ')) if successors else ()
+            replacements = tuple(successors.split(', ')) if successors else ()
+            if len(replacements) != len(set(replacements)):
+                raise ValueError(f'duplicate replacement for {entry}')
+            yield entry, outcome, replacements
 
 
 def catalogue(pages):
