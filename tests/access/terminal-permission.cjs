@@ -14,12 +14,13 @@ module.exports=async(context,base)=>{
     const offer=()=>({id:crypto.randomUUID(),text:'Would you like to run this command?\n\n$ git status -- '+ 'z'.repeat(100)+' <b>literal</b>',
         choices:[{id:2,label:'Allow once'},{id:4,label:'Allow this session'},
             {id:6,label:'Always allow git status -- '+'x'.repeat(160)},{id:7,label:'Deny'}]});
-    let prompt=offer(), outcome='answered', ticket, pending, readOverride;
+    let prompt=offer(), outcome='answered', ticket, pending, readOverride, companion;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
         if (url.includes('contacts.list') && !url.includes('filed=true')) result={items:[{...point,activity:sample()}]};
         if (url.includes('messages.list')) result={items:[],session_until:point.session_until,activity:sample()};
+        if (companion && url.includes('category=interactions')) result.items=[companion];
         if (url.includes('sessions.preferences')) result={id,mode:'explicit',detail:'dialogue',catch_up:5,revision:1};
         return route.fulfill({json:{result}});
     });
@@ -135,14 +136,55 @@ module.exports=async(context,base)=>{
         await open();
         await inspect();
         await choices.first().tap();
-        readOverride=route=>route.fulfill({status:403});
-        await send.tap();
-        await card.getByText(t.permissionChanged).waitFor();
-        assert.equal(await choices.count(),0,'Revoked access discards every option');
-        assert.equal(await card.locator('pre').textContent(),'');
-        readOverride=null;
-        await close();
+        for (const code of [403,404]) {
+            readOverride=route=>route.fulfill({status:code});
+            await send.tap();
+            await panel.locator('.drawerTerminal').waitFor();
+            assert.equal(await card.locator('input').count(),0,'Revoked access discards every option');
+            assert.equal(await card.locator('pre').textContent(),'');
+            readOverride=null;
+            await close();
+            if (code===403) {
+                prompt=offer();
+                await open();
+                await inspect();
+                await choices.first().tap();
+            }
+        }
         assert.equal(writes.length,0);
+
+        prompt=null;
+        readOverride=route=>route.fulfill({status:503});
+        await open();
+        await card.getByText(t.permissionReconnect).waitFor();
+        readOverride=null;
+        await panel.locator('.drawerTerminal').waitFor();
+        prompt=offer();
+        await inspect();
+        await close();
+
+        companion={id:crypto.randomUUID(),contact_point_id:id,direction:'incoming',
+            created_at:new Date().toISOString(),content:{text:'Another question',form:[
+                {id:'one',kind:'text',required:true,label:'Another question'}]},deliveries:[{state:'received'}]};
+        await open();
+        await inspect();
+        await choices.first().tap();
+        const reading=Promise.withResolvers(), delayed=Promise.withResolvers();
+        readOverride=async route=>{
+            reading.resolve();
+            await delayed.promise;
+            await route.fulfill({json:{prompt}});
+        };
+        await send.tap();
+        await reading.promise;
+        await panel.locator('.drawerMessage').first().tap();
+        readOverride=null;
+        delayed.resolve();
+        await panel.locator('.drawerBack').tap();
+        await card.getByText(t.permissionVerified).waitFor();
+        assert.equal(writes.length,0,'Opening another question cancels an outstanding decision check');
+        companion=null;
+        await close();
 
         for (const [result,index,label] of [['answered',3,t.permissionSent],['failed',1,t.permissionFailed],
             ['unknown',0,t.permissionUncertain],['replaced',2,t.permissionChanged],['lost',3,t.permissionUncertain]]) {

@@ -41,7 +41,7 @@ const terminalPermission = (() => {
         return t.permissionUncertain;
     }
 
-    return (chat,root,current,background,reveal) => {
+    return (chat,root,current,background,reveal,fallback) => {
         const contact=chat.point.id, visit=chat.visit;
         const here=()=>current() && chat.point.id===contact && chat.visit===visit;
         const available=()=>here() && pendingRequest(chat) && canWrite(chat.point)
@@ -60,7 +60,7 @@ const terminalPermission = (() => {
         text.hidden=true;
         heading.after(text);
         choices.setAttribute('aria-label',t.permissionTitle);
-        let timer,epoch=0,offer,closed=false;
+        let timer,epoch=0,offer,closed=false,covered=false;
         const selected=()=>choices.querySelector('input:checked');
         function suspend(message) {
             clearTimeout(timer);
@@ -101,10 +101,19 @@ const terminalPermission = (() => {
             suspend(message);
             if (!document.hidden && navigator.onLine) timer=setTimeout(()=>read(),pollInterval);
         }
+        function withdraw() {
+            close();
+            suspend(t.permissionChanged);
+            offer=null;
+            text.textContent='';
+            choices.replaceChildren();
+            root.hidden=true;
+            fallback();
+        }
         // Every observation belongs to one visit and epoch. Going away cancels
         // a preflight even if it completes after the phone has returned.
-        async function read(choice,initial=false) {
-            if (closed || !here()) return;
+        async function read(choice) {
+            if (closed || covered || !here()) return;
             if (!available()) return waitForCheck(t.permissionChecking);
             const attempt=++epoch;
             clearTimeout(timer);
@@ -113,31 +122,13 @@ const terminalPermission = (() => {
                 prompt=(await exchange(contact)).prompt;
             } catch (error) {
                 if (closed || attempt!==epoch || !here()) return;
-                if ([401,403].includes(error?.status)) {
-                    close();
-                    text.textContent='';
-                    choices.replaceChildren();
-                    suspend(t.permissionChanged);
-                    return;
-                }
-                return waitForCheck(error?.status===404 ? t.permissionChanged : t.permissionReconnect);
+                // A missing binding and a hidden refusal can both return 404.
+                if ([401,403,404].includes(error?.status)) return withdraw();
+                return waitForCheck(t.permissionReconnect);
             }
             if (closed || attempt!==epoch || !here()) return;
             if (!available()) return waitForCheck(t.permissionChecking);
-            if (!supported(prompt)) {
-                if (!offer) {
-                    root.hidden=prompt===null;
-                    if (root.hidden) {
-                        if (initial) {close();return false;}
-                        waitForCheck(t.permissionChecking);
-                        return;
-                    }
-                    status.textContent=t.terminalOnly;
-                    close();
-                    return;
-                }
-                return waitForCheck(t.permissionChanged);
-            }
+            if (!supported(prompt)) return withdraw();
             const same=offer?.id===prompt.id;
             if (same && JSON.stringify(offer)!==JSON.stringify(prompt)) {
                 close();
@@ -171,13 +162,20 @@ const terminalPermission = (() => {
             void read(choice);
         };
         function resume() {
+            if (closed || covered) return;
             suspend(t.permissionChecking);
             if (here() && !document.hidden && navigator.onLine) void read();
+        }
+        function cover(hidden) {
+            if (closed) return;
+            covered=hidden;
+            if (hidden) suspend(t.permissionChecking);
+            else resume();
         }
         for (const [target,event] of [[document,'visibilitychange'],[document,'resume'],[window,'offline'],[window,'online']])
             target.addEventListener(event,resume,{signal:events.signal});
         document.addEventListener('freeze',()=>suspend(t.permissionChecking),{signal:events.signal});
-        return {ready:read(undefined,true),close};
+        return {ready:read(),close,cover};
     };
 })();
 
@@ -459,6 +457,7 @@ const threadDrawer = (() => {
 
     function showDetail(state,item,trigger) {
         if (!valid(state) || state.detail || closing) return;
+        state.permission?.cover(true);
         const page = state.detail = {item,trigger,position:body.scrollTop};
         viewport.hidden = tabs.hidden = search.hidden = true;
         detail.hidden = source.hidden = back.hidden = false;
@@ -484,6 +483,7 @@ const threadDrawer = (() => {
         detail.hidden = source.hidden = back.hidden = true;
         viewport.hidden = tabs.hidden = search.hidden = false;
         if (restoreFocus) {
+            current.permission?.cover(false);
             const badge = current.badges.find(({item})=>item.id===page.item.id);
             if (badge) {
                 if (decision === 'answered') badge.answered = true;
@@ -603,13 +603,16 @@ const threadDrawer = (() => {
             terminal.hidden=empty.hidden=true;
             if (status.textContent===t.drawerNoInteractions) status.textContent='';
         };
-        state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing,background,reveal);
-        const shown=await state.permission.ready;
-        if (shown===false) {
+        const fallback=()=>{
+            if (!valid(state)) return;
             state.permission=null;
             state.retryPermission=Date.now()+3000;
-            return false;
-        }
+            terminal.hidden=!pendingRequest(chat);
+        };
+        state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing,background,reveal,fallback);
+        const control=state.permission;
+        await control.ready;
+        if (control!==state.permission) return false;
         if (valid(state) && !permission.hidden) reveal();
         return true;
     }
