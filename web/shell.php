@@ -101,6 +101,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php endif ?>
     <link rel="stylesheet" href="/app/layout.css">
     <link rel="stylesheet" href="/app/preferences.css">
+    <?php if (!empty($preferenceScope)): ?><script defer src="/app/reception.js"></script><?php endif ?>
     <script defer src="/app/personal.js"></script>
     <link rel="stylesheet" href="/app/inbox.css">
     <link rel="stylesheet" href="/app/quota.css">
@@ -256,6 +257,9 @@ $connection = static function () use ($offers, $escape, $label) {
                 <?= $label('administration') ?>
             </h2>
             <?php $connection() ?>
+            <?php if ($can(Operation::Locks) && !empty($preferenceScope)): ?>
+            <details id="reception" class="card"><summary><?= $label('reception') ?></summary></details>
+            <?php endif ?>
             <div id="adminSections"></div>
         </section>
         <?php endif ?>

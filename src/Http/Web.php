@@ -427,6 +427,7 @@ final readonly class Web
                 'offer'=>$offers[0] ?? null], 200, $headers);
         }
         foreach (['network.js' => 'text/javascript', 'offer.js' => 'text/javascript', 'install.js' => 'text/javascript', 'scope.js' => 'text/javascript', 'app.css' => 'text/css', 'app.js' => 'text/javascript',
+            'reception.js' => 'text/javascript',
             'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'theme.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'foreground.js' => 'text/javascript', 'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'device-profile.js' => 'text/javascript',

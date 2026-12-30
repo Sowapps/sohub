@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Réception des messages</title>
+<style>
+:root{font:100%/1.35 system-ui,sans-serif;--surface:#fff;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;--success:#066659;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#142732;--floor:#0b1821;--ink:#eaf6ff;--accent:#7dceff;--success:#83dfcf}}
+*{box-sizing:border-box}body{max-width:460px;margin:12px auto;border-top:4px solid var(--accent);border-radius:16px;background:var(--surface);padding:16px}
+h1{font-size:1.1rem;margin:0 0 12px}summary{cursor:pointer;min-height:44px;font-weight:700;color:var(--accent);padding-block:10px}
+label{font-weight:600;font-size:.9rem;display:block;margin:10px 0 4px}small,output{display:block;font-size:.84rem;margin-top:3px}
+select,input,button{width:100%;min-height:44px;padding:8px;font:inherit;color:inherit;background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 61%,var(--surface));border-radius:10px;min-width:0}
+button{color:var(--accent);font-size:.875rem;cursor:pointer;font-weight:700;width:auto}
+button:disabled,select:disabled{opacity:.62;cursor:default}
+section{margin:12px 0;background:var(--floor);padding:2px 12px 12px;border-radius:12px}
+div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}footer button{flex:auto}
+#save{background:var(--accent);color:var(--surface)}output{color:var(--success)}
+</style>
+<h1>Atlas · Codex</h1>
+<details id="reception" open><summary>Réception des messages</summary>
+<label for="level">Appliquer à</label>
+<select id="level"><option value="contact">Cette session</option><option value="device">Cet appareil</option><option value="server">Tout le serveur</option></select>
+<label for="kind">Contenu</label>
+<select id="kind"><option value="text">Texte</option><option value="code">Bloc de code</option><option value="image">Image</option><option value="form_file">Fichier de formulaire</option></select>
+<section></section>
+<small>En mode automatique, le client choisit. Un mode imposé incompatible entraîne un refus.</small>
+<footer><button id="discard">Annuler</button><button id="save">Enregistrer</button></footer>
+<output></output>
+</details>
+<script>
+const find = query => document.querySelector(query);
+const level = find('#level'), kind = find('#kind'), fields = find('section');
+const original = {defaults:{text_limit:4096,image_limit:2097152,form_file_limit:8388608},
+    server:{text_large:'Référence'},device:{text_limit:8192},contact:{text_large:'Fichier'}};
+const sources = {defaults:'SoHub',server:'Serveur',device:'Appareil',contact:'Session'};
+const draft = structuredClone(original);
+function refresh(){
+    const scope = level.value, type = kind.value;
+    const keys = Object.keys(draft).slice(0,Object.keys(draft).indexOf(scope)+1).reverse();
+    fields.replaceChildren();
+    for(const [suffix,caption] of [['_limit','Seuil en octets'],['','Jusqu’au seuil inclus'],['_large','Au-delà du seuil']]){
+        const key = type+suffix;
+        let source = keys.find(k=>key in draft[k]), fallback = !source && type==='code';
+        const prop = fallback?'text'+suffix:key;
+        source = source || keys.find(k=>prop in draft[k]) || 'defaults';
+        const label = document.createElement('label'), row = document.createElement('div');
+        label.htmlFor = 'value'+suffix;
+        label.textContent = caption;
+        const field = document.createElement(suffix==='_limit'?'input':'select');
+        if(suffix==='_limit'){
+            field.type='number'; field.min='0'; field.max='8388608'; field.required=true;
+        }else for(const mode of ['Automatique','En ligne','Fichier','Référence','Refuser']) field.add(new Option(mode));
+        field.id = label.htmlFor;
+        field.value = draft[source][prop] ?? 'Automatique';
+        const origin = document.createElement('small'), reset = document.createElement('button');
+        const describe = () => {
+            reset.disabled = !(key in draft[scope]);
+            origin.textContent = reset.disabled ? 'Hérité · '+(fallback?'Texte · ':'')+sources[source] : sources[scope];
+        };
+        reset.textContent = 'Hériter';
+        reset.onclick = () => { delete draft[scope][key]; refresh(); };
+        field.oninput = () => { draft[scope][key]=field.value; describe(); state(); };
+        describe(); row.append(field,reset); fields.append(label,row,origin);
+    }
+    state();
+}
+function state(){
+    const dirty = JSON.stringify(draft)!==JSON.stringify(original);
+    level.disabled = dirty; kind.disabled = dirty;
+    find('#save').disabled = !dirty || !!find('input:invalid');
+    find('#discard').disabled = !dirty;
+    find('output').textContent = dirty?'Modifications en attente':'';
+}
+level.onchange = kind.onchange = refresh;
+find('#discard').onclick = () => {Object.assign(draft,structuredClone(original));refresh()};
+find('#save').onclick = () => {Object.assign(original,structuredClone(draft));refresh();find('output').textContent='Réglages enregistrés dans la maquette.'};
+refresh();
+</script></html>

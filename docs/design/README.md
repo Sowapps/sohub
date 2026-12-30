@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Receiving a message](reception-r3.html#reception)
+
+From session settings, select the receiving session, its device or the server. Server administrators can also open the server defaults from Administration. Inspect one content type at a time. Set the byte threshold, choose how to receive content on either side and save. Restore inheritance independently on each field. A code field follows the corresponding text field until someone specifies it at any applicable level.
+
 ## [Following a long message](receipt-r2.html#message)
 
 The sender needs to tell a reference from a complete text transfer and actual processing. Use the existing message line. Its details retain each observed timestamp and explain recovery with the original identifier. Opening details and copying that identifier can never repeat the request.

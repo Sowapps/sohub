@@ -1,4 +1,21 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
+#reception { margin-block:8px; overflow-wrap:anywhere }
+#reception summary { cursor:pointer; min-height:44px; font-weight:700; color:var(--accent); padding-block:10px }
+:is(#access,#sessionDetails) #reception label { display:block; font-size:.9rem; font-weight:600; margin:10px 0 4px }
+#reception small, #reception [role=status] { display:block; font-size:.84rem; margin-top:3px }
+#reception .receptionFields { margin:12px 0; background:var(--floor); padding:2px 12px 12px; border-radius:12px }
+#reception .receptionFields > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px }
+#reception .receptionActions:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+#reception :is(input,select) {
+    width:100%; min-width:0; min-height:44px; padding:8px; font:inherit; font-size:1rem;
+    color:inherit; background:var(--card); border:1px solid var(--border); border-radius:10px;
+}
+#sessionDetails #reception select { margin:0; font-size:1rem }
+:is(#access,#sessionDetails) #reception button {
+    flex:auto; width:auto; min-width:44px; margin:0; padding:8px;
+    color:var(--accent); border:1px solid var(--border); background:var(--card)
+}
+:is(#access,#sessionDetails) #reception button.primary { color:var(--card); background:var(--accent); border-color:var(--accent) }
 #appearance { border-top:1px solid var(--line); margin-top:14px; padding-top:14px }
 #appearance [role=group] { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px }
 #access #appearance button { flex:1 1 auto; width:auto; margin:0; min-width:44px; padding:8px 6px; color:var(--ink) }

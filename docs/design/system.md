@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Reception settings](reception-r3.html#reception)
+
+Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.
+
 ## [Text delivery](receipt-r2.html#message)
 
 Keep the existing single check and one short status for a reference or a full text receipt. Reserve two checks for a start observation. Use the existing message information sheet, timestamp pairs and copy control. Place a brief explanation inside that sheet while retrieval remains unconfirmed. Keep chat geometry, theme tokens and notification policy unchanged.

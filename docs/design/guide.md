@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Inherited settings](reception-r3.html#reception)
+
+Show the value that applies at the selected level and name its source per field, including a fallback to another content type. Resetting one field restores its inherited value without changing its neighbours. Keep the destination fixed during edits. Preserve a draft across background updates. A conflict or unknown write result requires a fresh read before another save. Never repeat a write automatically.
+
 ## [Partial delivery](receipt-r2.html#message)
 
 Give each claim its own evidence. Receipt of a pointer, complete text retrieval and work beginning are distinct. A reply still takes precedence. Keep an unconfirmed read explicit in details even after an intervention or a start. Show recovery guidance only for the current live endpoint. Protect the original request from accidental resubmission. Never infer a read from elapsed time, message size or an open conversation.

@@ -106,6 +106,7 @@ declare(strict_types=1);
                         <div class="preferenceFeedback" hidden></div>
                     </div>
                     <div id="timingUnavailable" class="unavailable" hidden><strong><?= $label('interruptWork') ?></strong><span></span></div>
+                    <details id="reception" hidden><summary><?= $label('reception') ?></summary></details>
                     <div id="sharing" hidden>
                         <label><?= $label('shareMode') ?>
                             <select id="shareMode">

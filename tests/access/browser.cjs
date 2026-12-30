@@ -30,7 +30,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert(share >= 1 && share <= of && of <= 6);
         parts.push('android-transfer');
         parts.push('ongoing');
-        parts.push('links','terminal-permission');
+        parts.push('links','terminal-permission','reception-ui');
         if (process.env.SOHUB_BROWSER_ONLY) {
             assert(parts.includes(process.env.SOHUB_BROWSER_ONLY),'Unknown browser case');
         }
