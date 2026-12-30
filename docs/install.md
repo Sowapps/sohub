@@ -1,5 +1,13 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r4
+
+Follow the earlier upgrade steps as needed. Verify the backup before applying [074](../database/074_permission_observation.sql) and [075](../database/075_permission_alert.sql) in order. The first adds optional receipt evidence. The second keeps the binding between a permission alert and the current offer. Both changes are additive. Older activity without an offer marker retains advisory notification behavior.
+
+Upgrade the server and worker together before the relays. Preserve the active binding and verify the same contact after a fresh poll. Refresh the session MCP at the next client start for [local evidence](protocol/permission-evidence.md). Using [all SoHub tools](../scripts/dev/README.md) remains an administrator decision. Existing permissions stay unchanged. A package version change alone requires no Android action.
+
+If switching back, stop updated relays first. An older server may reject new observation fields and cannot check alerts by occurrence. Keep both columns, check migration compatibility and never restore a backup over newer data as a routine rollback. Treat any pending decision as uncertain until the live request is checked again.
+
 ## Upgrading to v1.3.0-r3
 
 Verify a database backup, then apply outstanding migrations through [073](../database/073_reception.sql). The new table holds per-field overrides with unique scopes, using PostgreSQL 15 or newer. An empty table selects the factory behavior. Keep the table during a compatible rollback. Stop on a failed migration and review recovery separately before any restore.

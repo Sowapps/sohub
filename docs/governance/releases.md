@@ -2,7 +2,7 @@
 
 ## v1.3.0-r4 · Verifiable permissions
 
-30 December 2026 · A seventh journey adds a traceable mobile decision through adjacent native menus and a check of the actual MCP policy. This expands the baseline from five of six (83%) to five of seven (71%). The implementation target is six of seven (86%). The separate visual decision on lot progress remains open. Keep the minor candidate relative to v1.2.0. No stable tag.
+30 December 2026 · A seventh journey adds a traceable mobile decision through adjacent native menus and a check of the actual MCP policy. This expands the baseline from five of six (83%) to five of seven (71%). Six of seven journeys are implemented (86%). Check the [acceptance cases](acceptance.md#verifiable-permissions) separately from implementation. The separate visual decision on lot progress remains open. Keep the minor candidate relative to v1.2.0. No stable tag.
 
 Follow [evidence on the host](../protocol/permission-evidence.md) and [field verification](../spec/target/interactions.md#in-003-decision-taps-and-live-permissions). Review [direct notification entry](../spec/target/mobile.md#mb-002-background-delivery-and-visible-alerts) in the night plan. Packaging keeps the common version. [Offer an APK](../android.md#offering-a-download) only when useful or requested.
 
