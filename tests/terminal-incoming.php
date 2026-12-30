@@ -104,7 +104,7 @@ switch (trim($line)) {
         };
         $journal = new Sowapps\SoHub\Link\LocalPermissionJournal($directory.'/ledger', $session->contact,
             $session->instance, $editor->client, (new NativeTranscript($editor,$argv[6]))->threadKey());
-        if (trim($line)==='incoming-interrupted') {
+        if ($native || trim($line)==='incoming-interrupted') {
             $audit = new Sowapps\SoHub\Link\PermissionTrace((string) Symfony\Component\Uid\Uuid::v4(), $journal->record(...));
             $audit->claim(2,(string) Symfony\Component\Uid\Uuid::v4());
             $audit->note(Sowapps\SoHub\Link\PermissionEvent::SignalAttempt,2);

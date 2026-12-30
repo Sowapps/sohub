@@ -18,7 +18,7 @@ def launch(client, root, args):
     # Disposable client settings and a private ledger. Exercise only these fixture calls.
     bridge = ['-IB', str(Path('scripts/dev/sohub-mcp.py').resolve())]
     env = dict(SOHUB_REMOTE_LEDGER=str(root/'ledger'))
-    tools = ['sohub_route', 'sohub_message', 'sohub_photo', 'sohub_captures']
+    tools = ['sohub_route', 'sohub_message', 'sohub_photo', 'sohub_captures', 'sohub_status']
     if client == 'claude':
         config = dict(type='stdio', command=sys.executable, args=bridge, env=env)
         args += ['--mcp-config', json.dumps({'mcpServers': {'sohub-session':config}}),
@@ -225,11 +225,12 @@ def exercise(client, root, server, adapter, check):
     screen_id='909ab3a4-20a0-4b56-a583-7783e8842048'
     calls.append(('sohub_captures', dict(contact=contact)))
     calls.append(('sohub_captures', dict(contact=contact, image_id=screen_id)))
+    calls.append(('sohub_status', dict(permission_for=contact)))
     seen = Event()
     received = []
 
     def mobile_call(chat):
-        if len(calls) < 7:
+        if len(calls) < 8:
             outputs = [record for record in chat if record.get('type') == 'function_call_output']
             if client == 'claude':
                 outputs = [item for record in chat if isinstance(record.get('content'), list)
@@ -245,17 +246,20 @@ def exercise(client, root, server, adapter, check):
     # Even a correct tuple on a foreign socket must fail the native process check.
     with patch.dict(bridge.__globals__, run=run), patch.dict(agent.__globals__, MCP=True, resolve=lambda: binding):
         assert read(message_id=message_id)['isError']
+        assert bridge('sohub_status',dict(permission_for=contact))['isError']
     check('incoming-status', 'absent')
     command('listen')
     server.release.set()
     assert seen.wait(18), 'No native tool result'
-    assert len(received) == 7
+    assert len(received) == 8
     for i, response in enumerate(received[:4], 1):
         assert message_id in response and 'wxyz'[i-1]*4096 in response and f'sohub_message_{i}' in response, response[-240:]
     assert 'sohub_photo_0' in received[4] and 'image' in received[4] and 'iVBORw0KGgo' in received[4], received[4][:160]
     # Clients may append a local cache annotation. No relay transfer path can be in the MCP result.
     assert 'folder'*32 not in received[4] and 'Photo unavailable' not in received[4]
     assert screen_id in received[5] and 'iVBORw0KGgo' in received[6], [r[:120] for r in received[5:]]
+    assert 'tmux_accepted' in received[7] and 'report_lost' in received[7], received[7][:240]
+    assert 'instance_hash' not in received[7] and 'thread_key' not in received[7]
     check('incoming-status', 'started')
     time.sleep(1.2)
     check('answer', 'sent')
