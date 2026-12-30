@@ -194,6 +194,17 @@ A normal termination of `scripts/link.php` closes the pairing. To load new relay
 
 After a session is closed from the phone, `python3 -IB scripts/dev/links.py start NAME` offers it again. The phone continues the same thread when the name and conversation are unchanged.
 
+## Specification audit
+
+Follow [specification maintenance](../../AGENTS.md#specification-maintenance) and the [entry format](../../docs/guides/evolution.md). Run each command from the checkout being reviewed.
+
+- `python3 -IB scripts/dev/specs.py --base REV` compares the working tree with the commit immediately before the lot. Use the plan base again for delivery. Without `--base` the comparison starts at HEAD and misses earlier commits. Use a clean checkout of the reviewed revision for final verification.
+- `python3 -IB tests/specs.py` runs positive and negative checks in disposable Git repositories.
+
+The audit reads the documentation index, specifications and guides. Use simple inline Markdown links with relative paths and plain heading fragments. It checks local destinations, domain indexes, entry fields, uniqueness, lost IDs and replacement chains. It includes new non-ignored files. Commit needed files before relying on a fresh checkout. External destinations, arbitrary Markdown syntax, raw private sources and actual behavior remain outside this check.
+
+Inspect the printed code and configuration changes even if the command succeeds. Record the [review](../../docs/guides/review.md) or a reason for no specification impact. Compare requests received since the baseline with the private record. The script cannot detect a need never entered or prove that a status change was justified. It runs on demand and grants no authority.
+
 ## Repeatable checks
 
 Use `bash scripts/dev/checks.sh interactions` for the working copy's form schemas, launch behavior, draft continuation, uploads, agent actions and receipts against disposable PostgreSQL. `bash scripts/dev/checks.sh browser` includes the corresponding rendered flows. For a narrow observation set `SOHUB_BROWSER_ONLY` to an entry from `tests/access/browser.cjs`. Archive checks use the committed revision.

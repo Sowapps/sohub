@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 30 December 2026 · Recovering decisions from the repository
+
+The operator required both supervisors to preserve each request from formulation, including needs without a release. To recover the reasoning after a client change, the [shared rule](../../AGENTS.md#specification-maintenance) adds a current specification, a target limited to differences and [guides by task](../guides/README.md). It supersedes reliance on the release register and scattered notes alone for domain recovery. The register still owns release scope and progress.
+
+At each lot boundary the [audit](../../scripts/dev/README.md#specification-audit) checks links and identifier continuity. Run [its tests](../../tests/specs.py). Review determines whether the source supports a change. Check that a suggestion with no horizon remains a proposal and that delivery of one clause preserves the rest. Reject disappearance of an unresolved ID. A later sketch that conflicts with a standing decision requires clarification before implementing the disputed behavior.
+
 ## 30 December 2026 · Reference recovery
 
 Following a missing long input, the operator required a recovery check for each delivery type. The [acceptance matrix](acceptance.md#recovering-an-original-delivery) defines scope, evidence and refusals. The development launcher groups existing fixtures under `checks.sh recovery`. It includes native readers with isolated providers. Review remains responsible for case coverage and for distinguishing observable transport from actual work.
