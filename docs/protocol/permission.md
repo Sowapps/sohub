@@ -17,6 +17,8 @@ The browser uses the current login and matching X-SoHub-View. Only a direct owne
 
 Use the opaque UUID from the current browser response. A stale UUID, another view’s ticket, absent option, double submission or lost binding returns 404. Lost authentication or view ownership can return 403. Malformed input returns 400. A failed submission or a lost receipt never authorizes a retry. Refresh the displayed request before any new human decision.
 
+Visibility loss, a stale activity sample and a failed read suspend the view. A later successful read may enable input for the same contact, visit, UUID, command and ordered options. A new UUID starts a new decision with nothing selected. An interrupted preflight never resumes a write. After a POST only a ticket lookup can establish delivery. A client receipt does not establish command execution.
+
 ## Host
 
 The paired host uses its bearer credential. A regular [control poll](cancel.md) establishes the current contact, instance, client and process link. A missed ten-second heartbeat or a change to any of them invalidates all earlier phone decisions, including after a switch back to the original link.

@@ -14,7 +14,7 @@ module.exports=async(context,base)=>{
     const offer=()=>({id:crypto.randomUUID(),text:'Would you like to run this command?\n\n$ git status -- '+ 'z'.repeat(100)+' <b>literal</b>',
         choices:[{id:2,label:'Allow once'},{id:4,label:'Allow this session'},
             {id:6,label:'Always allow git status -- '+'x'.repeat(160)},{id:7,label:'Deny'}]});
-    let prompt=offer(), outcome='answered', ticket, pending;
+    let prompt=offer(), outcome='answered', ticket, pending, readOverride;
     await page.route(base+'/app/v1/**',async route=>{
         const url=route.request().url();
         let result={items:[]};
@@ -34,7 +34,10 @@ module.exports=async(context,base)=>{
             return route.fulfill({json:{state}});
         }
         assert.equal(req.url(),base+'/app/terminal-permission/'+id);
-        if (req.method()==='GET') return route.fulfill({json:{prompt}});
+        if (req.method()==='GET') {
+            if (readOverride) return readOverride(route);
+            return route.fulfill({json:{prompt}});
+        }
         assert.equal(req.method(),'POST');
         writes.push(req.postDataJSON());
         if (outcome==='replaced') return route.fulfill({status:404});
@@ -82,11 +85,64 @@ module.exports=async(context,base)=>{
         await inspect();
         assert(await panel.locator('.drawerTerminal').isHidden());
         await choices.first().tap();
+        const hidden=value=>page.evaluate(value=>{
+            Object.defineProperty(document,'hidden',{configurable:true,value});
+            document.dispatchEvent(new Event('visibilitychange'));
+        },value);
+        await hidden(true);
+        assert(await choices.first().isDisabled());
+        await hidden(false);
+        await card.getByText(t.permissionVerified).waitFor();
+        assert(await choices.first().isChecked() && await send.isEnabled());
+        readOverride=route=>route.fulfill({status:503});
+        await send.tap();
+        await card.getByText(t.permissionReconnect).waitFor();
+        assert(await send.isDisabled());
+        readOverride=null;
+        await card.getByText(t.permissionVerified).waitFor();
+        assert.equal(writes.length,0,'Recovery cannot replay the interrupted tap');
+        assert(await send.isEnabled());
+
+        // A preflight returning after an entire hide/show cycle cannot send.
+        const paused=Promise.withResolvers(), checking=Promise.withResolvers();
+        readOverride=async route=>{
+            checking.resolve();
+            await paused.promise;
+            await route.fulfill({json:{prompt}});
+        };
+        await send.tap();
+        await checking.promise;
+        await hidden(true);
+        readOverride=null;
+        await hidden(false);
+        await card.getByText(t.permissionVerified).waitFor();
+        paused.resolve();
+        await page.evaluate(()=>{delete document.hidden;});
         prompt=offer();
         await send.tap();
-        await card.getByText(t.permissionChanged).waitFor();
+        await card.getByText(t.permissionReplaced).waitFor();
+        await inspect();
         assert.equal(writes.length,0,'A replacement cannot use the old selection');
+        await choices.first().tap();
+        prompt={...prompt,text:'Different command under the same ID'};
+        await send.tap();
+        await card.getByText(t.permissionChanged).waitFor();
+        assert(await send.isDisabled());
+        assert.equal(writes.length,0,'Changed content under the same ID is never safe');
         await close();
+
+        prompt=offer();
+        await open();
+        await inspect();
+        await choices.first().tap();
+        readOverride=route=>route.fulfill({status:403});
+        await send.tap();
+        await card.getByText(t.permissionChanged).waitFor();
+        assert.equal(await choices.count(),0,'Revoked access discards every option');
+        assert.equal(await card.locator('pre').textContent(),'');
+        readOverride=null;
+        await close();
+        assert.equal(writes.length,0);
 
         for (const [result,index,label] of [['answered',3,t.permissionSent],['failed',1,t.permissionFailed],
             ['unknown',0,t.permissionUncertain],['replaced',2,t.permissionChanged],['lost',3,t.permissionUncertain]]) {

@@ -4,6 +4,8 @@
 
 Show the exact request and all native labels, including any scope or command prefix, before a response. Keep terminal text inert and separate from the controls. Open without a default. Only the explicit send action transmits the selected choice. Lock the choices on submission or a changed request. Distinguish a queued response, confirmed delivery, refusal and an uncertain result. Never resend automatically.
 
+Suspend input on a hidden, offline or unverified view. Recheck on return. Restore the selection only for the exact same offer. Replace a new offer in place with no selection and explain the change. A check interrupted before submission always requires another tap. See the [recovery example](permission-r38.html#recovery).
+
 ## [Correcting a dictation](voice-r37.html)
 
 Capture the selection when recording begins. Wait for actual words before replacing it. Keep typed corrections when clearing a take. Make undo and redo local to the current draft. Identify dictated or mixed text while editing and on the delivered message. A plausible ending such as “Thank you” can be intentional. Leave it available for review.

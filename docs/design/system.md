@@ -4,6 +4,8 @@
 
 Use the first position in the Interactions drawer. Put literal terminal text on the inset surface in wrapping monospace. Keep each complete radio label in a single tappable row at least 44 px tall. Leave a line of status at the send control. A fresh read takes at least one row. A background check preserves the content, selection and focus while the same request remains valid.
 
+Use the existing output line to announce a temporary loss of verification. Keep the fieldset visible and disabled while checking the same request. A new request clears the selection. Never reuse the delivery status for a read failure or show a success state for an unobserved decision.
+
 ## [Voice input](voice-r37.html)
 
 Keep the microphone, live meter, eraser and send control in their usual positions. Add a single contextual line with a plain origin label and a 44 px undo or redo control. Use the existing return arrow in opposite directions and keep the verb visible. Echo the origin alongside delivery information.

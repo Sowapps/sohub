@@ -34,10 +34,29 @@ $ git status --short</pre>
 </section>
 <label><input type="checkbox" disabled>En attente de réponse</label>
 <small>Maquette interactive · Aucun envoi réel</small>
+<button id="recovery" type="button">Simuler une coupure</button>
+<button id="replacement" type="button">Simuler une nouvelle demande</button>
 <script>
-const send=document.querySelector('button'), result=document.querySelector('output');
+const send=document.querySelector('section button'), result=document.querySelector('output');
+const recovery=document.querySelector('#recovery'), replacement=document.querySelector('#replacement');
+const options=[...document.querySelectorAll('section input')];
+recovery.onclick=()=>{
+    const paused=!options[0].disabled;
+    for (const option of options) option.disabled=paused;
+    send.disabled=paused||!options.some(option=>option.checked);
+    result.textContent=paused?'Connexion interrompue. Vérification automatique…':'Demande vérifiée.';
+    recovery.textContent=paused?'Rétablir la connexion':'Simuler une coupure';
+    replacement.disabled=paused;
+};
+replacement.onclick=()=>{
+    for (const option of options) option.checked=false;
+    send.disabled=true;
+    result.textContent='Nouvelle demande. Vérifie les choix avant de répondre.';
+    document.querySelector('pre').textContent='Would you like to run the following command?\n\n$ git status --short';
+};
 document.onchange=()=>{send.disabled=false;result.textContent='';};
 send.onclick=()=>{
+    recovery.disabled=replacement.disabled=true;
     send.disabled=true;
     for(const input of document.querySelectorAll('input')) input.disabled=true;
     result.textContent='Transmission au terminal…';

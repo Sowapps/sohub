@@ -1,5 +1,9 @@
 # Release scope and deferred work
 
+## v1.3.0-r1 · Mobile control candidate
+
+30 December 2026 · Start from v1.2.0. The optional lot identity in work reports is an additive contract, so this line targets a minor release. Verify unchanged terminal prompts after an interruption, renewed workstation dialogues, per-lot history identity and grouped replies with a single plan decision. Keep the existing progress presentation until separate visual approval. No stable publication is implied.
+
 ## v1.2.0
 
 30 December 2026 · The operator selected the functionality of v1.2.0-r38 for the stable tag, including the [v1.1 work](v1.1.md) without a separate v1.1.0 release. Web, the [workstation connector](../workstation.md) and [Android](../android.md#product-and-source-versions) share this version. The APK advances the installation code with the same signing identity. No native behavior changes from r38. The shared [review rules](../../AGENTS.md#code-quality) also apply to maintenance work.

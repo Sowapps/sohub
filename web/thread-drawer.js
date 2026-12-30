@@ -41,7 +41,7 @@ const terminalPermission = (() => {
         return t.permissionUncertain;
     }
 
-    return (chat,root,current,background) => {
+    return (chat,root,current,background,reveal) => {
         const contact=chat.point.id, visit=chat.visit;
         const here=()=>current() && chat.point.id===contact && chat.visit===visit;
         const available=()=>here() && pendingRequest(chat) && canWrite(chat.point)
@@ -54,37 +54,35 @@ const terminalPermission = (() => {
         const heading=element('strong',t.permissionTitle);
         root.replaceChildren(heading,choices,submit,status);
         root.hidden=background;
-        let timer,locked=false,offer;
-        function lock(message) {
+        const events=new AbortController();
+        const pollInterval=3000;
+        const text=element('pre','');
+        text.hidden=true;
+        heading.after(text);
+        choices.setAttribute('aria-label',t.permissionTitle);
+        let timer,epoch=0,offer,closed=false;
+        const selected=()=>choices.querySelector('input:checked');
+        function suspend(message) {
             clearTimeout(timer);
-            locked=true;
+            ++epoch;
             choices.disabled=submit.disabled=true;
             status.textContent=message;
         }
+        function close() {
+            closed=true;
+            clearTimeout(timer);
+            events.abort();
+        }
         function showReceipt(receipt) {
-            lock(t.permissionSending);
+            close();
+            suspend(t.permissionSending);
             receipt.result.then(message=>{if (here()) status.textContent=message;});
         }
-        async function confirm(choice) {
-            if (locked || submit.disabled || !here()) return;
-            lock(t.permissionChecking);
-            // Re-read before committing. A replacement needs its own review,
-            // even if the labels and the chosen number appear identical.
-            let latest;
-            if (available()) {
-                try { latest=(await exchange(contact)).prompt; } catch { /* No submission. */ }
-            }
-            if (!available() || JSON.stringify(latest)!==JSON.stringify(offer)) return lock(t.permissionChanged);
-            const receipt={contact,visit,id:offer.id};
-            receipts.set(chat,receipt);
-            receipt.result=transmit(chat,receipt,choice);
-            showReceipt(receipt);
-        }
-        function display(prompt) {
+        function present(prompt) {
+            const replaced=!!offer;
             offer=prompt;
-            const text=element('pre',prompt.text);
-            heading.after(text);
-            choices.setAttribute('aria-label',t.permissionTitle);
+            text.textContent=prompt.text;
+            choices.replaceChildren();
             for (const item of prompt.choices) {
                 const label=element('label','');
                 const radio=element('input','');
@@ -92,37 +90,94 @@ const terminalPermission = (() => {
                 radio.name='terminalPermission';
                 radio.value=String(item.id);
                 radio.autocomplete='off';
-                radio.onchange=()=>{
-                    if (locked || !radio.checked) return;
-                    status.textContent='';
-                    submit.disabled=false;
-                    submit.onclick=()=>{if (radio.checked) void confirm(item.id);};
-                };
                 label.append(radio,element('bdi',item.label));
                 choices.append(label);
             }
-            choices.hidden=submit.hidden=false;
-            status.textContent=t.permissionChoose;
-            const previous=receipts.get(chat);
-            if (previous?.id===prompt.id) showReceipt(previous);
+            root.hidden=text.hidden=choices.hidden=submit.hidden=false;
+            reveal();
+            status.textContent=replaced ? t.permissionReplaced : t.permissionChoose;
         }
-        async function read() {
-            if (!available()) return lock(t.permissionChanged);
+        function waitForCheck(message) {
+            suspend(message);
+            if (!document.hidden && navigator.onLine) timer=setTimeout(()=>read(),pollInterval);
+        }
+        // Every observation belongs to one visit and epoch. Going away cancels
+        // a preflight even if it completes after the phone has returned.
+        async function read(choice,initial=false) {
+            if (closed || !here()) return;
+            if (!available()) return waitForCheck(t.permissionChecking);
+            const attempt=++epoch;
+            clearTimeout(timer);
             let prompt;
-            try { prompt=(await exchange(contact)).prompt; } catch { /* No verified request. */ }
-            if (!here() || locked) return;
-            if (!available()) return lock(t.permissionChanged);
-            if (!offer && prompt===null) {
-                root.hidden=true;
-                return false;
+            try {
+                prompt=(await exchange(contact)).prompt;
+            } catch (error) {
+                if (closed || attempt!==epoch || !here()) return;
+                if ([401,403].includes(error?.status)) {
+                    close();
+                    text.textContent='';
+                    choices.replaceChildren();
+                    suspend(t.permissionChanged);
+                    return;
+                }
+                return waitForCheck(error?.status===404 ? t.permissionChanged : t.permissionReconnect);
             }
-            if (!supported(prompt)) return lock(offer ? t.permissionChanged : t.terminalOnly);
-            root.hidden=false;
-            if (!offer) display(prompt);
-            else if (JSON.stringify(offer)!==JSON.stringify(prompt)) return lock(t.permissionChanged);
-            if (!locked) timer=setTimeout(read,3000);
+            if (closed || attempt!==epoch || !here()) return;
+            if (!available()) return waitForCheck(t.permissionChecking);
+            if (!supported(prompt)) {
+                if (!offer) {
+                    root.hidden=prompt===null;
+                    if (root.hidden) {
+                        if (initial) {close();return false;}
+                        waitForCheck(t.permissionChecking);
+                        return;
+                    }
+                    status.textContent=t.terminalOnly;
+                    close();
+                    return;
+                }
+                return waitForCheck(t.permissionChanged);
+            }
+            const same=offer?.id===prompt.id;
+            if (same && JSON.stringify(offer)!==JSON.stringify(prompt)) {
+                close();
+                suspend(t.permissionChanged);
+                return;
+            }
+            if (!same) present(prompt);
+            else if (choices.disabled) status.textContent=t.permissionVerified;
+            const previous=receipts.get(chat);
+            if (previous?.id===prompt.id) return showReceipt(previous);
+            if (same && choice!==undefined && Number(selected()?.value)===choice) {
+                const receipt={contact,visit,id:offer.id};
+                receipts.set(chat,receipt);
+                receipt.result=transmit(chat,receipt,choice);
+                showReceipt(receipt);
+                return;
+            }
+            choices.disabled=false;
+            submit.disabled=!selected();
+            timer=setTimeout(()=>read(),pollInterval);
         }
-        return {ready:read(),close:()=>{locked=true;clearTimeout(timer);}};
+        choices.onchange=()=>{
+            if (closed || choices.disabled) return;
+            status.textContent='';
+            submit.disabled=!selected();
+        };
+        submit.onclick=()=>{
+            if (closed || submit.disabled || !selected() || !here()) return;
+            const choice=Number(selected().value);
+            suspend(t.permissionChecking);
+            void read(choice);
+        };
+        function resume() {
+            suspend(t.permissionChecking);
+            if (here() && !document.hidden && navigator.onLine) void read();
+        }
+        for (const [target,event] of [[document,'visibilitychange'],[document,'resume'],[window,'offline'],[window,'online']])
+            target.addEventListener(event,resume,{signal:events.signal});
+        document.addEventListener('freeze',()=>suspend(t.permissionChecking),{signal:events.signal});
+        return {ready:read(undefined,true),close};
     };
 })();
 
@@ -544,17 +599,18 @@ const threadDrawer = (() => {
 
     async function checkPermission(state,background=false) {
         const {chat}=state;
-        state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing,background);
+        const reveal=()=>{
+            terminal.hidden=empty.hidden=true;
+            if (status.textContent===t.drawerNoInteractions) status.textContent='';
+        };
+        state.permission ??= terminalPermission(chat,permission,()=>valid(state) && !closing,background,reveal);
         const shown=await state.permission.ready;
         if (shown===false) {
             state.permission=null;
             state.retryPermission=Date.now()+3000;
             return false;
         }
-        if (valid(state) && !permission.hidden) {
-            terminal.hidden=empty.hidden=true;
-            if (status.textContent===t.drawerNoInteractions) status.textContent='';
-        }
+        if (valid(state) && !permission.hidden) reveal();
         return true;
     }
 
@@ -696,6 +752,7 @@ const threadDrawer = (() => {
                 return;
             }
             if (checking) {
+                if (state.permission && state.scope!==page.history_scope) return select(state.section);
                 if (state.detail || body.scrollTop || gesture || closing) {
                     state.dirty = true;
                     return;
@@ -801,6 +858,9 @@ const threadDrawer = (() => {
         if (document.hidden && gesture) finish({type:'cancel'},true);
         if (!current || !valid(current) || document.hidden || closing || !navigator.onLine) return;
         if (current.detail) return questionRefresh(current.chat);
+        // A visibility change must not destroy the live decision or its receipt.
+        // Refresh the surrounding list independently of the prompt check.
+        if (current.permission && current.first) return schedule(current);
         if (gesture) gesture.refresh = current;
         else select(current.section);
     }
