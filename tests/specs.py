@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise the audit through its CLI using a disposable repository."""
 from pathlib import Path
 import shutil

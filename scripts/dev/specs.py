@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @author Florent HAZARD <f.hazard@sowapps.com>
 """Check the tracked specification and guide conventions against a lot baseline."""
 import argparse
 from pathlib import Path
