@@ -24,6 +24,7 @@ if in_part core; then
     step bash -c "find tests src scripts public web -name '*.php' -print0 | xargs -0 -n1 -P4 php -l >/dev/null"
     step php tests/run.php --http
     step php tests/editor.php
+    step php tests/permission.php
     step php tests/reactions.php
     step python3 -IB tests/icons.py
     step php tests/terminal-batch.php

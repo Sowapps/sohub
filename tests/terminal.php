@@ -41,6 +41,10 @@ $host = new class implements DeliveryTransport {
 };
 $session = TmuxSession::register($host, $pane, 'Temporary agent', gmdate('Y-m-d\TH:i:s\Z', time() + 600),
     static function () {});
+if ($sample === 'isolated-mcp') {
+    require __DIR__.'/permission-scope.php';
+    exit;
+}
 $images = new class implements Sowapps\SoHub\Link\ImageTransport {
     public array $downloads = [];
     public function image(string $id, string $attempt): array

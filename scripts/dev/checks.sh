@@ -124,7 +124,11 @@ case "$action" in
     outage) SOHUB_TEST_OFFER=1 python3 -IBu tests/bridge.py codex; exit ;;
     permission|terminal)
         SOHUB_TEST_CANCEL=1 python3 -IBu tests/bridge.py codex claude
-        if [[ "$action" == permission ]]; then exit 0; fi
+        if [[ "$action" == permission ]]; then
+            SOHUB_TEST_CANCEL=choice python3 -IBu tests/bridge.py codex claude
+            python3 -IBu tests/mcp-launch.py scope
+            exit 0
+        fi
         python3 -IBu tests/terminal.py codex-incoming claude-incoming
         python3 -IB tests/interrupt.py
         php tests/editor.php

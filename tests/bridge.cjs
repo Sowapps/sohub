@@ -745,6 +745,32 @@ async function exchange(phone, token, renewed=false) {
             await phone.locator('article.outgoing').filter({hasText:e.TEST_SAMPLE}).waitFor();
             await phone.waitForTimeout(1200);
             assert(screen().includes('esc to cancel'),'Queued chat must not answer a permission');
+            if (e.TEST_CHOICE) {
+                const writes=[];
+                phone.on('request',req=>{
+                    if (req.url().includes('/terminal-permission/') && req.method()==='POST') writes.push(req.postDataJSON());
+                });
+                await phone.locator('#history #operationStatus').tap();
+                const card=phone.locator('#threadDrawer .drawerPermission');
+                const choices=card.getByRole('radio');
+                await choices.last().waitFor();
+                assert((await card.locator('pre').textContent()).includes('fixture.txt'));
+                assert.equal(await choices.count(),3);
+                assert.equal(await card.locator(':checked').count(),0);
+                assert.match(await card.locator('label').last().textContent(),/^No\b/);
+                await choices.last().tap();
+                assert.equal(writes.length,0);
+                await card.getByRole('button',{name:copy.permissionSubmit}).tap();
+                await card.getByText(copy.permissionSent).waitFor();
+                assert(!screen().includes('esc to cancel'));
+                await phone.locator('#threadDrawer').evaluate(node=>node.close());
+                await phone.locator('article.incoming').filter({hasText:'Echo local 42'}).waitFor();
+                await phone.locator('#activity[data-state=idle]').waitFor();
+                assert.deepEqual(writes.map(input=>input.choice),[3]);
+                await expectStatus(lines,'Reply confirmed.');
+                console.log('One mobile refusal, no fixture write, ordinary chat resumed');
+                return phone;
+            }
             await phone.locator('#details').click();
             const requests=[];
             phone.on('response',resp=>{

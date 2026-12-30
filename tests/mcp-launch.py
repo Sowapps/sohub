@@ -55,7 +55,13 @@ class Model(BaseHTTPRequestHandler):
                                  for k in data['tools'] if k.get('name') in ('mcp__sohub_session','mcp__other')}
         else:
             self.server.tools = [k['name'] for k in data['tools'] if k['name'].startswith('mcp__')]
-        if 'receipt-own-question' in history:
+        # Supply a finite sequence of calls for the permission lifetime exercise.
+        if hasattr(self.server, 'prompts'):
+            if not self.server.prompts:
+                return self.send_error(400)
+            verb = self.server.prompts.pop(0)
+            server, tool, payload, index = 'other', 'sohub_'+verb, PLAN if verb=='plan' else QUESTION, len(self.server.prompts)
+        elif 'receipt-own-question' in history:
             server, tool, payload, index = 'other', 'sohub_plan', PLAN, 3
         elif 'receipt-own-plan' in history:
             server, tool, payload, index = own, 'sohub_question', QUESTION, 2
@@ -95,6 +101,8 @@ def command(client, root, work, url, explicit):
     with patch.dict(ADP['codex_command'].__globals__, mcp_server=lambda:(sys.executable,[*args,'own'])):
         if client == 'codex':
             cfg = root/'.codex'
+            # Even with CLI overrides, Codex must be able to parse the stored transport
+            # before it can persist a tool decision across launches.
             cfg.mkdir()
             (cfg/'config.toml').write_text(f"""
 model_provider = "fixture"
@@ -113,6 +121,7 @@ trust_level = "trusted"
 command = {json.dumps(other['command'])}
 args = {json.dumps(other['args'])}
 [mcp_servers.sohub_session]
+command = {json.dumps(sys.executable)}
 enabled_tools = ["sohub_plan", "sohub_question", "sohub_peer_send"]
 disabled_tools = ["sohub_peer_send"]
 """)
@@ -138,7 +147,32 @@ disabled_tools = ["sohub_peer_send"]
         return [*launch, '--strict-mcp-config', '--permission-mode', 'manual']
 
 
-def probe(client, explicit=False):
+def start(pane, mux, work):
+    setup = set()
+    time.sleep(2.4)
+    deadline = time.monotonic()+20
+    while time.monotonic() < deadline:
+        screen = mux('capture-pane','-p','-t',pane)
+        if ('folder' not in setup and 'Yes, I trust this folder' in screen
+              and str(work) in (row.strip() for row in screen.splitlines())):
+            setup.add('folder')
+            mux('send-keys','-t',pane,'Down','Enter')
+            time.sleep(2)
+        elif 'fixture' not in setup and 'Do you want to use this API key?' in screen and 'local-only' in screen:
+            setup.add('fixture')
+            mux('send-keys','-t',pane,'Up','Enter')
+            time.sleep(2)
+        elif ('› Ask Codex' in screen or ('❯' in screen and 'Claude Code' in screen
+              and 'trust this folder' not in screen and 'API key?' not in screen)):
+            mux('send-keys','-t',pane,'Test local permissions')
+            time.sleep(.35)
+            mux('send-keys','-t',pane,'Enter')
+            return
+        time.sleep(.15)
+    raise RuntimeError('Client did not become ready in the fixture')
+
+
+def probe(client, explicit=False, scope=False):
     with tempfile.TemporaryDirectory(prefix='sohub-mcp-') as name, ThreadingHTTPServer(('127.0.0.1',0),Model) as model:
         root = Path(name)
         work = root/'test'
@@ -167,50 +201,35 @@ def probe(client, explicit=False):
         threading.Thread(target=model.serve_forever, daemon=True).start()
         model.tools = []
         try:
+            if scope:
+                exercise = runpy.run_path(str(HERE.with_name('permission-scope.py')))['exercise']
+                return exercise(client,root,launch,model,mux,start)
             pane = mux('new-session','-dP','-F','#{pane_id}','-x','135','-y','38','exec '+shlex.join(launch))
-            setup = set()
-            sent = False
             calls = root/'calls'
-            time.sleep(2.4)
+            start(pane, mux, work)
             deadline = time.monotonic()+14
             while time.monotonic() < deadline:
                 screen = mux('capture-pane','-p','-t',pane)
-                if sent:
-                    if explicit:
-                        assert not calls.exists(), 'Client-specific plan prompt was replaced'
-                        if 'Allow the sohub_session MCP server to run tool "sohub_plan"?' in screen:
-                            print('codex kept the explicit per-tool prompt.')
-                            return
-                    if calls.exists() and 'other-' in calls.read_text():
-                        raise AssertionError('Unrelated server received permission')
-                    if ('Allow the other MCP server to run tool "sohub_plan"?' in screen
-                            or 'other — Sohub Plan Tool:' in screen and 'Do you want to proceed?' in screen):
-                        assert calls.read_text().splitlines() == ['own-plan','own-question']
-                        names = set(runpy.run_path(str(DEV/'mcp-policy.py'))['TOOLS'])
-                        allowed = names-{'sohub_peer_send'}
-                        if client == 'codex':
-                            assert set(model.tools['mcp__sohub_session']) == {'sohub_plan','sohub_question'}
-                            assert set(model.tools['mcp__other']) == names
-                        else:
-                            expected = {'mcp__sohub-session__'+v for v in allowed} | {'mcp__other__'+v for v in names}
-                            assert set(model.tools) == expected, model.tools
-                        print(client, 'passed. Plan, question, explicit denial and unrelated server prompt.')
+                if explicit:
+                    assert not calls.exists(), 'Client-specific plan prompt was replaced'
+                    if 'Allow the sohub_session MCP server to run tool "sohub_plan"?' in screen:
+                        print('codex kept the explicit per-tool prompt.')
                         return
-                elif ('folder' not in setup and 'Yes, I trust this folder' in screen
-                      and str(work) in (row.strip() for row in screen.splitlines())):
-                    setup.add('folder')
-                    mux('send-keys','-t',pane,'Down','Enter')
-                    time.sleep(2)
-                elif 'fixture' not in setup and 'Do you want to use this API key?' in screen and 'local-only' in screen:
-                    setup.add('fixture')
-                    mux('send-keys','-t',pane,'Up','Enter')
-                    time.sleep(2)
-                elif ('› Ask Codex' in screen or ('❯' in screen and 'Claude Code' in screen
-                      and 'trust this folder' not in screen and 'API key?' not in screen)):
-                    sent = True
-                    mux('send-keys','-t',pane,'Test local permissions')
-                    time.sleep(.35)
-                    mux('send-keys','-t',pane,'Enter')
+                if calls.exists() and 'other-' in calls.read_text():
+                    raise AssertionError('Unrelated server received permission')
+                if ('Allow the other MCP server to run tool "sohub_plan"?' in screen
+                        or 'other — Sohub Plan Tool:' in screen and 'Do you want to proceed?' in screen):
+                    assert calls.read_text().splitlines() == ['own-plan','own-question']
+                    names = set(runpy.run_path(str(DEV/'mcp-policy.py'))['TOOLS'])
+                    allowed = names-{'sohub_peer_send'}
+                    if client == 'codex':
+                        assert set(model.tools['mcp__sohub_session']) == {'sohub_plan','sohub_question'}
+                        assert set(model.tools['mcp__other']) == names
+                    else:
+                        expected = {'mcp__sohub-session__'+v for v in allowed} | {'mcp__other__'+v for v in names}
+                        assert set(model.tools) == expected, model.tools
+                    print(client, 'passed. Plan, question, explicit denial and unrelated server prompt.')
+                    return
                 time.sleep(.15)
             raise RuntimeError(str(model.tools)+' '+(calls.read_text() if calls.exists() else 'no calls')+' '+screen[-1400:])
         finally:
@@ -221,6 +240,10 @@ def probe(client, explicit=False):
 if __name__ == '__main__':
     if sys.argv[1:] in (['own'],['other']):
         fake_bridge(sys.argv[1])
+    elif sys.argv[1:2]==['scope']:
+        for name in sys.argv[2:] or ['codex','claude']:
+            assert name in ('codex','claude')
+            probe(name,scope=True)
     else:
         for name in sys.argv[1:] or ['codex','claude']:
             assert name in ('codex','claude')
