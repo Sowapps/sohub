@@ -11,11 +11,12 @@ import subprocess as sp
 import sys
 import tomllib
 
-# Discovery must include every tool. Scoped startup permissions cover the original nine only.
+# Keep in-memory reads separate from file downloads and task mutations.
+MOBILE_READS = ('sohub_message', 'sohub_photo', 'sohub_captures')
 APPROVED = sorted(('sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
-                   'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'))
+                   'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send', *MOBILE_READS))
 TOOLS = sorted([*APPROVED, 'sohub_file', 'sohub_declare', 'sohub_tasks', 'sohub_task_update',
-                'sohub_reactions', 'sohub_react', 'sohub_message', 'sohub_photo', 'sohub_captures'])
+                'sohub_reactions', 'sohub_react'])
 CLAUDE = ['mcp__sohub-session__'+name for name in TOOLS]
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT/'scripts/dev/sohub-mcp.py'

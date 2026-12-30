@@ -11,7 +11,10 @@ import tempfile
 from unittest.mock import patch
 
 policy = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/mcp-policy.py'))
-assert {'sohub_reactions','sohub_react','sohub_message','sohub_photo', 'sohub_captures'} <= set(policy['TOOLS']) - set(policy['APPROVED'])
+reads = {'sohub_message', 'sohub_photo', 'sohub_captures'}
+assert set(policy['APPROVED']) == reads | {
+    'sohub_status', 'sohub_route', 'sohub_start', 'sohub_post', 'sohub_plan',
+    'sohub_question', 'sohub_resolve', 'sohub_peers', 'sohub_peer_send'}
 for client in ('claude','codex'):
     content = policy['render'](client)
     check = policy['matches']
@@ -35,6 +38,16 @@ with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, CODEX_HO
                                                             CLAUDE_CONFIG_DIR=directory):
     toml = Path(directory,'config.toml')
     settings = Path(directory,'settings.json')
+    for client in ('claude','codex'):
+        options, _ = diagnostic(client)
+        for name in reads:
+            assert name in str(options) and name in policy['render'](client)
+    toml.write_text('[mcp_servers.sohub_session.tools.sohub_message]\napproval_mode = "prompt"\n')
+    settings.write_text(json.dumps({'permissions': {'ask': ['mcp__sohub-session__sohub_message']}}))
+    for client in ('claude','codex'):
+        options, _ = diagnostic(client)
+        assert 'sohub_message' not in str(options) and 'sohub_photo' in str(options)
+    settings.write_text('{}')
     toml.write_text('[mcp_servers.sohub_session]\ndefault_tools_approval_mode = "prompt"\n')
     options, message = diagnostic('codex')
     assert not options and 'sohub_plan' in message
