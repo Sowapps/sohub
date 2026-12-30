@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Dictée en direct</title>
+<style>
+:root{font:100%/1.45 system-ui,-apple-system,sans-serif;color-scheme:light;--floor:#edf5f8;--surface:#fff;--ink:#122f40;--primary:#075e93;--success:#066659;--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));--line:color-mix(in srgb,var(--ink) 15%,var(--surface));--soft:color-mix(in srgb,var(--primary) 12%,var(--surface));--band:linear-gradient(110deg,var(--primary),var(--success));color:var(--ink);background:var(--floor)}
+:root[data-mode=dark]{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--primary:#7dceff;--success:#57debf}
+*{box-sizing:border-box}
+body{margin:auto;max-width:480px;min-height:100dvh;background:var(--surface);display:flex;flex-direction:column;border-top:4px solid var(--primary)}
+button,select{font:inherit;color:var(--primary);border:none;background:none;min-height:44px;min-width:44px;cursor:pointer;border-radius:12px;padding:6px 10px;overflow-wrap:anywhere}
+button{font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover{background:var(--floor)}:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+header,nav,footer,.line,.controls{display:flex;align-items:center;gap:8px}
+header,footer{justify-content:space-between;padding:6px 14px;flex-wrap:wrap;font-size:.875rem;color:var(--muted)}
+header b{font-size:1.125rem;color:var(--ink)}header b span{color:var(--primary)}
+nav{margin:0 12px 10px;background:var(--floor);border-radius:14px;padding:4px}
+nav button{flex:1;font-size:.9375rem}
+nav [aria-pressed=true]{background:var(--surface);box-shadow:0 1px 5px var(--line)}
+main{flex:1;display:flex;flex-direction:column;background:var(--floor);min-height:0}
+#chat{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+h1{font-size:1rem;background:var(--surface);margin:0;padding:12px 16px;border-top:1px solid var(--line)}
+.messages{display:flex;flex-direction:column;gap:10px;padding:20px 14px}
+article{background:var(--surface);padding:10px 14px;border-radius:17px 17px 17px 4px;max-width:85%;align-self:flex-start;overflow-wrap:anywhere}
+article:first-child{align-self:flex-end;background:var(--soft);border-radius:17px 17px 4px 17px}
+time{display:block;color:var(--muted);font-size:.8125rem;text-align:right}
+#voice{display:flex;flex-direction:column;padding:14px;gap:12px;background:var(--surface);border-top:1px solid var(--line)}
+.line{gap:14px;padding:4px 6px}
+.mark{width:44px;flex:none;position:relative}
+.mark svg{display:block;border-radius:26%;box-shadow:0 2px 6px var(--line)}
+.mark:before,.mark:after{content:"";position:absolute;inset:0;border:2px solid var(--primary);border-radius:30%;opacity:0}
+.running .mark svg{animation:pulse 1.65s ease-in-out infinite}
+.running .mark:before,.running .mark:after{animation:wave 2.4s ease-out infinite}
+.running .mark:after{animation-delay:1.2s}
+@keyframes pulse{50%{transform:scale(1.055)}}
+@keyframes wave{from{transform:scale(1);opacity:.5}to{transform:scale(1.65);opacity:0;border-radius:50%}}
+#stage{font-size:.9375rem;font-weight:600;color:var(--success)}
+#level{display:flex;align-items:center;gap:3px;height:24px;flex:1;justify-content:center}
+#level i{width:3px;height:18px;border-radius:4px;background:var(--primary);transform:scaleY(.18)}
+.running #level i{animation:meter .85s ease-in-out infinite alternate;animation-delay:var(--delay)}
+@keyframes meter{to{transform:scaleY(1)}}
+textarea{font:inherit;line-height:1.5;resize:vertical;min-height:86px;width:100%;padding:12px;color:inherit;background:var(--floor);border-radius:15px;border:1px solid var(--line)}
+.controls{flex-wrap:wrap}.controls button{flex:auto;border:1px solid var(--line)}
+#stop{background:var(--primary);color:var(--surface)}#stop svg{width:16px;height:16px;fill:currentColor}
+.full #chat{display:none}.full #voice{flex:1;text-align:center;padding:clamp(14px,5vw,24px)}
+.full .line{flex:1;justify-content:center;flex-direction:column;padding:22px 0 0}
+.full .mark{width:clamp(72px,16dvh,124px);margin:20px auto 28px}
+.full #level{flex:none}.full #level i{height:24px}.full #stage{font-size:1.125rem}
+.full textarea{background:transparent;font-size:1.25rem;min-height:8em;text-align:center;border-color:transparent}
+footer{border-top:1px solid var(--line)}footer span{flex:1;min-width:130px}
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important}.running #level i:nth-child(3n){transform:scaleY(.75)}.running #level i:nth-child(even){transform:scaleY(.45)}}
+</style></head>
+<body>
+<header><b><span>So</span>Hub</b><label>Thème <select id="theme"><option value="auto">Système</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label></header>
+<nav aria-label="Affichage de la dictée">
+<button id="discrete" aria-pressed="true">Discrète</button><button id="full" aria-pressed="false">Plein écran</button>
+</nav>
+<main>
+<div id="chat">
+<h1>Atelier · Codex</h1>
+<div class="messages">
+<article>Tu as reçu les photos du chantier ?<time>14:06</time></article>
+<article>Oui, les trois photos sont arrivées. Je les ajoute au compte rendu ?<time>14:07</time></article>
+</div></div>
+<section id="voice" aria-label="Dictée simulée">
+<div class="line"><div class="mark" aria-hidden="true">
+<!-- Original paths from web/icon.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="white"/>
+  <g stroke-width="8" fill="none" stroke-linecap="round">
+    <path stroke="#075e93" d="M41 32C20 20 9 44 31 50S42 81 18 68"/>
+    <path stroke="#222" d="M59 29V71M82 29V71M59 50H82"/>
+  </g>
+</svg></div>
+<span id="stage" role="status"></span><span id="level" aria-hidden="true"></span></div>
+<textarea id="draft" rows="3" aria-label="Transcription modifiable" aria-describedby="hint"></textarea>
+<div class="controls"><button id="undo">Annuler la dictée</button><button id="stop">
+<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3"/></svg><span>Arrêter</span></button></div>
+</section></main>
+<footer><span id="hint">Simulation sans micro ni envoi. Touchez le texte pour le corriger.</span><button id="repeat">Rejouer</button></footer>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const prefs=matchMedia('(prefers-color-scheme: dark)');
+function color(){document.documentElement.dataset.mode=get('theme').value==='auto'?(prefs.matches?'dark':'light'):get('theme').value}
+get('theme').onchange=color;prefs.addEventListener('change',color);color();
+function mode(){
+    const full=location.hash==='#full';
+    document.body.classList.toggle('full',full);
+    get('full').setAttribute('aria-pressed',String(full));
+    get('discrete').setAttribute('aria-pressed',String(!full));
+}
+for(const id of ['discrete','full'])get(id).onclick=()=>{location.hash=id};
+addEventListener('hashchange',mode);mode();
+for(let i=0;i<13;i++){
+    const bar=document.createElement('i');
+    bar.style.setProperty('--delay',-(i*7%13)/8+'s');get('level').append(bar);
+}
+const draft=get('draft'),voice=get('voice'),stop=get('stop'),undo=get('undo');
+const words='Oui, ajoute les trois photos au compte rendu et garde celle de la façade pour la première page.'.split(' ');
+let timer,index,previous;
+function pause(){
+    clearTimeout(timer);
+    voice.classList.remove('running');
+    get('stage').textContent='Brouillon modifiable';
+    stop.querySelector('svg').style.display='none';
+    stop.querySelector('span').textContent=index===words.length?'Corriger':'Reprendre';
+}
+function play(){
+    previous=undefined;undo.textContent='Annuler la dictée';
+    voice.classList.add('running');
+    get('stage').textContent='Dictée simulée';
+    stop.querySelector('svg').style.display='';
+    stop.querySelector('span').textContent='Arrêter';
+    function tick(){
+        const word=words[index++];
+        draft.value+=(draft.value && !/\s$/.test(draft.value)?' ':'')+word;
+        draft.scrollTop=draft.scrollHeight;
+        if(index===words.length) pause();
+        else timer=setTimeout(tick,/[,.;]$/.test(word)?1100:580);
+    }
+    tick();
+}
+function replay(){clearTimeout(timer);index=0;draft.value='';play()}
+draft.onfocus=pause;
+draft.oninput=()=>{previous=undefined;undo.textContent='Annuler la dictée';undo.disabled=true};
+stop.onclick=()=>{
+    if(voice.classList.contains('running'))pause();
+    else if(index===words.length)draft.focus();
+    else play();
+};
+undo.onclick=()=>{
+    if(previous===undefined){
+        previous={value:draft.value,index};draft.value='';index=0;
+        undo.textContent='Rétablir la dictée';
+    }else{
+        draft.value=previous.value;index=previous.index;previous=undefined;
+        undo.textContent='Annuler la dictée';
+    }
+    pause();
+};
+get('repeat').onclick=()=>{undo.disabled=false;replay()};
+replay();
+</script></body></html>

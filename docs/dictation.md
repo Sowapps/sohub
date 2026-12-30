@@ -1,5 +1,31 @@
 # Local dictation
 
+## Live dictation and French endings · r5 study
+
+The operator asked to compare two views and investigate unexpected words after a French utterance. This is a study. The [compact view](design/voice-r5.html#discrete) keeps the conversation visible for replies. The [full-screen view](design/voice-r5.html#full) gives the draft more room for long passages but hides the question. Prefer compact by default and expand on request. Switching views should keep a single take, its draft and its insertion position. The demonstration uses the [SH mark](../web/icon.svg), Boréal colors and a scripted French reply. Stop, resume, correct the draft, replay and compare both themes. Reduced motion keeps a static mark. No microphone, recognition, persistence or message delivery occurs. The animated level is illustrative.
+
+### Path to inspect
+
+1. In [the editor](../web/dictation.js), `look` checks installation availability. `start` saves the selection. `capture` requests one microphone stream with automatic gain and without browser echo cancellation or noise suppression. Actual device settings may differ. The temporary processor and [worklet](../web/recorder.js) feed the same take.
+2. `speak` checks every 250 ms between serial passes. It requires 0.8 s of material and 0.9 s of fresh input before considering a preview. It checks cuts and settled phrases, prepares PCM with `dictationAudio`, skips an identical window and ignores late segment results. This is repeated recognition of windows. The composer calls `ask` on the selected phone first, with installation fallback via POST `/app/dictation` in [the HTTP adapter](../src/Http/Dictation.php). The separate live endpoint does not supply these previews.
+3. `finish` stops capture. A remaining take longer than a quarter second can enter `hand` for final recognition. `insert` reconciles text with manual edits. Compare the last provisional text, the final result and the draft separately. `names` normalizes known project names and contains no English ending rule.
+
+### Checks and priorities
+
+On the r5 study branch the following seven synthetic checks passed without a microphone or service. They exercise microphone batches, edit preservation, quiet edges, sustained hiss, louder noise and a generated ending with and without reflections.
+
+```sh
+python3 -IB tests/test_speech.py Speech.test_isolated_ending Speech.test_silence Speech.test_quiet_end_and_internal_pause Speech.test_sustained_hiss Speech.test_quiet_speech_and_louder_noise Speech.test_dictation_edits Speech.test_microphone_batches
+```
+
+| Priority | Risk and observation | Next discriminating check |
+| --- | --- | --- |
+| High | An invented “Thank you” changes the message. The earlier [model comparison](#ending-comparison-in-the-r37-candidate) did not reproduce insertion. It did lose real words under reflections. A resonant tail with automatic gain may extend an apparent speech boundary. | Keep one French reference fixed. Cross dry and reflected endings with absent and genuinely spoken English words. Compare partial and final windows on each decoder using the existing offline tail probe when available. Count both insertion and omission. |
+| High | Silence can dilute quiet speech. Digital silence and sustained soft hiss are handled, while irregular room sound may survive preparation. | Vary the trailing pause independently of reflections. Compare the sample count before and after preparation, the last cut, and whether a request was made. Include a quiet final syllable as a counterexample. |
+| Medium | An unexpected ending could first appear during a final pass, provider change or editor merge. The fixture checks preparation only. | Compare the same synthetic windows before and after Stop, with and without a delayed preview. Record provider, segment, timing and word differences on synthetic material only. Check reversal and manual edits. |
+
+No original recording or decoder trace establishes the cause. The current run did not exercise a model or a handset. Keep the ending editable. A phrase blacklist could erase a real bilingual ending.
+
 The [composer](design/voice-r37.html) records the caret or selected range when the microphone starts. Moving the caret later does not retarget the first words. Editing the selection before recognition keeps the edit. The next words follow it. Starting and cancelling an empty take leaves the selection intact.
 
 **Undo dictation** stops a live take, cancels pending recognition and restores the previous draft. Manual edits within provisional words survive clearing. After a take, **Undo** and **Redo** alternate between two local snapshots until another edit. Sending discards these snapshots. Encrypted draft recovery keeps only the origin of each UTF-16 position alongside the existing text. Audio never enters the draft.
