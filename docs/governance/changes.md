@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 30 December 2026 · Reference recovery
+
+Following a missing long input, the operator required a recovery check for each delivery type. The [acceptance matrix](acceptance.md#recovering-an-original-delivery) defines scope, evidence and refusals. The development launcher groups existing fixtures under `checks.sh recovery`. It includes native readers with isolated providers. Review remains responsible for case coverage and for distinguishing observable transport from actual work.
+
 ## 30 December 2026 · Code quality across clients
 
 The operator reaffirmed five existing design principles after finding that some survived only as informal practice. Previously a review could cover all files and criteria while omitting a principle. The [shared rule](../../AGENTS.md#code-quality) now applies to both clients and all changes. The [branch review check](../../scripts/dev/README.md#branch-review) requires an assessment for each principle. Run `python3 -IB tests/branch-review.py` and compare situations S73–S76 in the [writing guide](authoring.md). The holder evaluates the substance even when the report passes the format check.

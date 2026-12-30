@@ -30,6 +30,12 @@ The optional [native queue port](../src/Link/NativeQueue.php) represents separat
 3. Compose adapters at the edge, such as [the foreground launcher](../scripts/link.php). Keep the [outgoing HTTPS connection](remote.md) independent of local input. A client making MCP calls has no implied inbound handler.
 4. Prove successful substitution and refusal on lost identity or authority. Exercise the real client before claiming compatibility. A synthetic driver cannot establish vendor support.
 
+## Recovery by design
+
+Each reference crossing an adapter needs a read path independent of the current turn. Keep a single authoritative original and verify the binding and live access on each read. A queue cursor, an expiring dispatch window and a conversation identifier have different lifetimes. A new turn may stop automatic replies without destroying read access. An identity change must never inherit the previous recipient's rights.
+
+Keep the original order, group head, per-item references, typed values and attachments. A reader must distinguish complete data from a hint or partial stream. A read grants no write, claim, execution or new approval. Apply the [delivery checks](governance/acceptance.md#recovering-an-original-delivery) to new paths and changes to existing paths.
+
 ## Review
 
 Run `python3 -IB tests/architecture.py` and the core acceptance suite. The lexical checks catch direct references on the listed boundaries. Review indirect calls and assembly separately. A new boundary needs both a rule and a substitution case.

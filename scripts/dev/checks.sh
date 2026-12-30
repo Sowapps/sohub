@@ -52,8 +52,8 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
+    recovery|interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -158,6 +158,17 @@ case "$action" in
         node tests/access/push-recovery.cjs
         node tests/access/background.cjs ;;
     activity) php tests/access.php --activity ;;
+    recovery)
+        # A shared entry point for the same scenarios used in full acceptance.
+        # Each fixture creates its own schema or private provider.
+        for scenario in batch activity images forms agents offers; do
+            php tests/access.php "--$scenario"
+        done
+        python3 -IB tests/form-files-r27.py
+        python3 -IB tests/workstation-exchange.py
+        python3 -IB tests/standalone-channel.py
+        python3 -IB tests/test_mcp_client.py
+        python3 -IBu tests/terminal.py codex-incoming claude-incoming ;;
     peers)
         node tests/peer-start.cjs
         php tests/access.php --agents

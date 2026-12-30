@@ -1,5 +1,7 @@
 # Development
 
+For code touching a reference, a receipt or a transfer, include the [recovery matrix](governance/acceptance.md#recovering-an-original-delivery) in the branch review. Keep transport evidence separate from native work. See [recovery by design](architecture.md#recovery-by-design).
+
 [Client versions, launch modes, limits and reproduction](clients.md)
 
 Use PHP 8.5 with pdo_pgsql, Composer and a dedicated PostgreSQL 18 test database. Set PGUSER and PGPASSWORD through the environment if needed. The test role needs permission to create a schema. Tests use a fresh randomly named schema and remove it on exit.

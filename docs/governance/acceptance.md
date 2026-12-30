@@ -1,5 +1,22 @@
 # Acceptance cases
 
+## Recovering an original delivery
+
+On 30 December 2026 the operator required complete delivery after a second input displaced an unread reference. This rule applies to every new or modified delivery path, across clients. It supersedes the assumption that a current terminal turn is the only permitted reading window. An adapter with narrower access must declare the limitation. A lost or ambiguous write never authorizes a second submission.
+
+The implementer runs [the recovery group](../../scripts/dev/README.md#repeatable-checks) on the integrated candidate. The reviewer checks both directions of each applicable case and records missing coverage. The group exercises the scenarios below. Review also checks the scope of each adapter manually.
+
+| Content | What must survive | What must stop |
+| --- | --- | --- |
+| [Ordered texts and quotes](../../tests/access/batch.php) | Another message arrives before page one. Reconstruct the original ordered group with its quotes, even after the dispatch window. | A different binding, withdrawn member or membership guessed from timestamps. |
+| [Terminal pages](../../tests/terminal-incoming.py) | Resume an interrupted read after another turn or a restart. Compare the full result in the receiving client. | Skipping a page, lost pairing or treating a reference as complete. |
+| [Images](../../tests/access/images.php) | Retrieve the image for its original authorized message after the normal dispatch ticket ends. | A ticket for a different purpose, message, image or attempt. |
+| [Answers and files](../../tests/form-files-r27.py) | After another answer or a reconnect, retain types and verify all bytes across an interrupted transfer. | A changed owner, mismatched answer, incomplete digest or second execution of a decision. |
+| [Private messages](../../tests/access/agents.php) | After a burst and sleep, fetch an older message by ID or page under the same grant. | A foreign dialogue, revoked grant or automatic repeat of a send. |
+| [Sender evidence](../../tests/access/session-sheet.cjs) | Preserve first receipt times and the recovery reference even after the session moves on. | An archive promising active access, or a full text receipt presented as a start. |
+
+Use the same sequence for each content type during integration. Queue two inputs, postpone reading the first, reconnect to the same binding, recover the original, change identity and require refusal. Treat unsupported combinations as evidence gaps. A size check alone cannot establish that the text entered the model context.
+
 ## Mobile permissions · v1.2.0-r38
 
 | Case | Expected | Counterexample |
