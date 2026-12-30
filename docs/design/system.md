@@ -392,3 +392,7 @@ Use the existing recent panel, message alignment and muted 14 px heading. Keep e
 ## [Task review](tasks-r29.html#result)
 
 Use one ordinary full-width row with the prior time and state, distinct from the filled request button. Give the input, reply and result their own short labels in the existing action sheet. A result stays plain text. Use the existing muted status area for temporary refresh failures and a retry row for unavailability. Preserve the back route to the initiating form or drawer.
+
+## [Opening an alert](notice-r5.html)
+
+Reuse the conversation surface and existing back control. A short status replaces the thread during verification. Keep the network status visible and use the same space for withdrawal. On success the regular conversation owns the first content and focus. No contact name or message comes from the notification.

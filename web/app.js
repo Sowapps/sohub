@@ -61,6 +61,7 @@ function element(tag, text, className = '') {
 
 function endAccess(preserve = false) {
     if (blocked) return;
+    delete document.body.dataset.notice;
     recovery.close(preserve);
     // Leaving the page is not signing out.
     if (!preserve) try { localStorage.removeItem(listStore); } catch {}
@@ -1354,6 +1355,12 @@ function directory(name) {
 
 function navigate(name) {
     if (blocked || (!navigator.onLine && name !== view)) return;
+    if (document.body.dataset.notice) {
+        delete document.body.dataset.notice;
+        history.replaceState({scope,view:name},'');
+        directory(name);
+        return;
+    }
     if (active && name === 'contacts' && history.state?.contact) {
         history.back();
         return;
@@ -1365,6 +1372,7 @@ function navigate(name) {
     directory(name);
 }
 let restoring, pendingDestination;
+$('#noticeReturn')?.addEventListener('click', () => navigate(view));
 // A tap identifies one exact contact in the current authenticated view. Drop
 // the launch hint once the directory has revalidated it, including on resume.
 function openNotification(destination) {
@@ -1388,6 +1396,15 @@ function openNotification(destination) {
 async function restoreThread(state) {
     if (!state?.contact || state.scope !== scope || blocked || $('#search').value
         || active && (!state.notice || active.point.id!==state.contact)) return;
+    if (state.notice) {
+        if (!rights.includes('contacts.list') || !rights.includes('messages.list')) {
+            delete document.body.dataset.notice;
+            history.replaceState({scope,view},'');
+            return;
+        }
+        document.body.dataset.notice = 'loading';
+        $('#noticeStatus').textContent = t.loading;
+    }
     if (view!=='contacts') {
         if (state.notice && !navigator.onLine) pendingDestination = state.contact;
         if (!state.notice || !navigator.onLine) return;
@@ -1404,41 +1421,36 @@ async function restoreThread(state) {
     const current = ()=>restoring === owner && !lateRead(epoch) && active===previous && !blocked
         && pendingDestination===state.contact && history.state?.contact===state.contact
         && view==='contacts' && !$('#search').value;
-    let cursor;
     try {
-        do {
-            const query = new URLSearchParams({limit:'100',sessions:'continuous'});
-            if (cursor) query.set('cursor',cursor);
-            const page = await request('contacts.list.v1?'+query);
-            if (!current()) return;
-            const point = page.items.find(item=>item.id===state.contact);
-            if (point) {
-                if (!state.notice) return select(point);
-                if (point.archived_at) break;
-                pendingDestination = null;
-                history.replaceState({scope,contact:point.id},'');
-                let reading;
-                if (!active) reading = select(point,null,false,state.message);
-                else {
-                    active.point = point;
-                    if (state.message) active.pendingJump=state.message;
-                    controls();
-                    showActivity();
-                    reading = syncHistory(false,true);
-                }
-                if (state.notice==='permission' && active?.point.id===point.id) {
-                    // The drawer compares its page with the last work report.
-                    // A cold launch does not know that report until the first read.
-                    const visit = active.visit;
-                    if (reading) await reading;
-                    if (restoring===owner && active?.visit===visit && active?.point.id===point.id && !lateRead(epoch)
-                        && activityState(active.point)==='permission')
-                        document.dispatchEvent(new Event('sohub-permission-notice'));
-                }
-                return;
+        const query = new URLSearchParams({sessions:'continuous',contact_point_id:state.contact,limit:'1'});
+        const page = await request('contacts.list.v1?'+query);
+        if (!current()) return;
+        const point = page.items.find(item=>item.id===state.contact);
+        if (point && !state.notice) return select(point);
+        if (point && !point.archived_at) {
+            pendingDestination = null;
+            delete document.body.dataset.notice;
+            history.replaceState({scope,contact:point.id},'');
+            let reading;
+            if (!active) reading = select(point,null,false,state.message);
+            else {
+                active.point = point;
+                if (state.message) active.pendingJump=state.message;
+                controls();
+                showActivity();
+                reading = syncHistory(false,true);
             }
-            cursor = page.next_cursor;
-        } while (cursor);
+            if (state.notice==='permission' && active?.point.id===point.id) {
+                // The drawer compares its page with the last work report.
+                // A cold launch does not know that report until the first read.
+                const visit = active.visit;
+                if (reading) await reading;
+                if (restoring===owner && active?.visit===visit && active?.point.id===point.id && !lateRead(epoch)
+                    && activityState(active.point)==='permission')
+                    document.dispatchEvent(new Event('sohub-permission-notice'));
+            }
+            return;
+        }
         if (!state.notice && rights.includes('messages.list') && current()) {
             const target = await replacement(state.contact);
             if (!current()) return;
@@ -1452,6 +1464,10 @@ async function restoreThread(state) {
         pendingDestination = null;
         history.replaceState({scope,view},'');
         if (active) directory(view);
+        if (state.notice) {
+            document.body.dataset.notice = 'missing';
+            $('#noticeStatus').textContent = t.missing;
+        }
     } catch { /* The next visible refresh retries only this exact pending destination. */ }
     finally { if (restoring === owner) restoring = null; }
 }
@@ -1460,6 +1476,7 @@ window.addEventListener('popstate',event=>{
     // Let the fragment handler check the exact view before leaving this chat.
     if (location.hash && new URLSearchParams(location.hash.slice(1)).has('contact')) return;
     const state = event.state?.scope === scope ? event.state : null;
+    delete document.body.dataset.notice;
     directory(state?.view === 'devices' ? 'devices' : 'contacts');
     $('#title').focus({preventScroll:true});
     void restoreThread(state);

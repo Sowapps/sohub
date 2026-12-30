@@ -54,11 +54,36 @@ async function destinations() {
     await settle();
     assert.equal(reviews.length,1,'A stale observation cannot open a permission review');
     context.openNotification({view:'other',contact:a});
-    context.openNotification({view:'phone',contact:crypto.randomUUID()});
+    const absent=crypto.randomUUID();
+    context.openNotification({view:'phone',contact:absent});
     await settle();
     assert.deepEqual(opened,[b]);
     assert.equal(reads.length,3);
     assert(reads.every(path=>path.startsWith('contacts.list.v1?')),'Never redirect an obsolete tap through a successor');
+    assert.deepEqual(reads.map(path=>new URLSearchParams(path.split('?')[1]).get('contact_point_id')),[b,b,absent]);
+    assert.equal(context.document.body.dataset.notice,'missing');
+    peers[0].archived_at=new Date().toISOString();
+    context.openNotification({view:'phone',contact:a});
+    await settle();
+    assert.deepEqual(opened,[b]);
+    assert.equal(context.document.body.dataset.notice,'missing');
+    delete peers[0].archived_at;
+    // The first lookup finishes after a newer tap on the namesake.
+    let release;
+    context.request=path=>{
+        const params=new URLSearchParams(path.split('?')[1]);
+        assert.equal(params.get('limit'),'1');
+        assert(!params.has('cursor'));
+        if (params.get('contact_point_id')===a) return new Promise(resolve=>{release=resolve;});
+        return {items:[peers[1]]};
+    };
+    context.openNotification({view:'phone',contact:a});
+    context.openNotification({view:'phone',contact:b});
+    await settle();
+    release({items:[peers[0]]});
+    await settle();
+    assert.deepEqual(opened,[b,b]);
+    assert.equal(context.document.body.dataset.notice,undefined);
     console.log('Cold permission tap, controller isolation, stale sample and missing target passed');
 }
 

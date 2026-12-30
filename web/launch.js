@@ -5,6 +5,12 @@
 // The line counts what is really loaded: the scripts of the page, then its first list.
 (() => {
     const cover = document.querySelector('#launch'), line = cover.querySelector('i');
+    // This parser-blocking script runs before the directory exists. A hint
+    // may hide the list, but only the authenticated app can reveal a thread.
+    const body = document.body.dataset;
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.has('contact') && params.get('view') === body.scope ||
+        !location.hash && history.state?.notice && history.state.scope === body.scope) body.notice = 'loading';
     // A release published while the page loads refuses the files of the former one. One reload gets the whole new set.
     // Only a confirmed other release reloads: a lost network or an ended sign-in does not.
     let checked = false;
@@ -32,9 +38,10 @@
     // An empty list draws no row. Its answer, with a moment to draw it, is enough.
     const answered = () => performance.getEntriesByType('resource').some(entry =>
         /\/app\/v1\/(contacts|devices)\.list\.v1\?/.test(entry.name) && entry.responseEnd > 0 && performance.now()-entry.responseEnd > 150);
-    const ready = () => document.querySelector('#rows .row') ? 'rows'
-        : document.querySelector('#access') ? 'access'
+    const ready = () => document.querySelector('#access') ? 'access'
+        : body.notice ? body.notice==='missing' || performance.now()-start >= 6000 ? 'notice' : null
         : document.querySelector('#conversation:not([hidden])') ? 'conversation'
+        : document.querySelector('#rows .row') ? 'rows'
         : answered() ? 'empty'
         // Six seconds at most: the page then says itself what is missing.
         : performance.now()-start < 6000 ? null : 'limit';

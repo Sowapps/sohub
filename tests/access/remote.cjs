@@ -23,9 +23,7 @@ module.exports = async function remote(context,base,cycles=1) {
         if (!['contacts.list.v1','messages.inbox.v1','messages.list.v1','messages.receive.v1'].includes(op)) {
             return route.continue();
         }
-        if (op==='contacts.list.v1' && url.searchParams.get('limit')==='100' && retry) {
-            // The unread preview and the notification can look up contacts
-            // concurrently. Both face the same outage until recovery.
+        if (op==='contacts.list.v1' && url.searchParams.has('contact_point_id') && retry) {
             return route.fulfill({status:503,headers:{'Retry-After':'1'}});
         }
         if (op==='contacts.list.v1') result.items=[peers[0],{...peers[1],unread:unopened().length+pending().length}];
@@ -116,15 +114,36 @@ module.exports = async function remote(context,base,cycles=1) {
         assert.equal(unopened().length,1);
         // An interrupted notification lookup must retry the exact ID even if names collide.
         retry=true;
+        await page.addInitScript(()=>{
+            if (!new URLSearchParams(location.hash.slice(1)).has('contact')) return;
+            const visible=id=>document.getElementById(id)?.getClientRects().length;
+            requestAnimationFrame(function firstContent() {
+                if (!visible('launch')) {
+                    if (visible('conversation')) {
+                        window.firstNoticeFrame=active.point.id;
+                        return;
+                    }
+                    if (visible('directory')) {
+                        window.firstNoticeFrame='directory';
+                        return;
+                    }
+                }
+                requestAnimationFrame(firstContent);
+            });
+        });
         await page.goto(base+'/app/#'+new URLSearchParams({view,contact:b}));
         await page.waitForFunction(()=>retryAt>0);
         assert(await page.locator('#conversation').isHidden());
+        assert(await page.locator('#directory').isHidden());
+        assert(await page.locator('#noticeStatus').isVisible());
         retry=false;
         await page.waitForFunction(()=>Date.now()>=retryAt);
         const opened = page.waitForResponse(response=>response.url().endsWith('/messages.receive.v1')
             && response.request().postDataJSON().input.presentation==='opened' && response.ok());
         await page.evaluate(()=>window.dispatchEvent(new Event('online')));
         await page.getByText('From another conversation',{exact:true}).waitFor();
+        await page.waitForFunction(()=>window.firstNoticeFrame);
+        assert.equal(await page.evaluate(()=>window.firstNoticeFrame),b);
         assert.equal(await page.evaluate(()=>active.point.id),b);
         await opened;
         await page.locator('#back:not([data-new])').waitFor();
@@ -156,6 +175,8 @@ module.exports = async function remote(context,base,cycles=1) {
         await hidden(true);
         assert.equal(await tap(a),true);
         assert.deepEqual(await page.evaluate(()=>[active?.point.id??null,pendingDestination]),[null,a]);
+        assert(await page.locator('#directory').isHidden());
+        assert(await page.locator('#conversation').isHidden());
         await hidden(false);
         await page.waitForFunction(id=>active?.point.id===id && !active.syncing,a);
         await draft.fill('Still here');

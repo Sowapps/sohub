@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync(__dirname + '/../../web/launch.js', 'utf8');
 
-function start({standalone = true, found = [], resources = [], status = 204, next = 'r1', offline = false, store = new Map()} = {}) {
+function start({standalone = true, found = [], resources = [], status = 204, next = 'r1', offline = false, store = new Map(), hash = '', state = null} = {}) {
     const listeners = {}, frames = [], seen = {removed: false, classes: [], reloads: 0, measures: []};
     let now = 100;
     const cover = {querySelector: () => ({style: {}}), classList: {add: name => seen.classes.push(name)},
@@ -13,7 +13,7 @@ function start({standalone = true, found = [], resources = [], status = 204, nex
     const elements = new Set(found);
     vm.runInNewContext(source, {
         document: {
-            body: {dataset: {scope: 'view', version: 'r1'}},
+            body: {dataset: seen.body = {scope: 'view', version: 'r1'}},
             querySelector: name => name === '#launch' ? cover : elements.has(name) ? {} : null,
             querySelectorAll: () => [],
             addEventListener: (name, callback) => { listeners[name] = callback; },
@@ -29,7 +29,7 @@ function start({standalone = true, found = [], resources = [], status = 204, nex
         },
         requestAnimationFrame: callback => frames.push(callback),
         setTimeout: callback => callback(),
-        location: {reload: () => seen.reloads++},
+        URLSearchParams, history: {state}, location: {hash, reload: () => seen.reloads++},
         fetch: async () => {
             if (offline) throw Error('offline');
             return {status, headers: {get: () => next}};
@@ -41,6 +41,20 @@ function start({standalone = true, found = [], resources = [], status = 204, nex
 }
 
 (async () => {
+    const fragment = '#view=view&contact=peer';
+    for (const options of [{hash:fragment}, {state:{scope:'view',notice:'message',contact:'peer'}}]) {
+        const pending = start({...options,found:['#rows .row','#conversation:not([hidden])']});
+        pending.frame(400);
+        assert(!pending.removed);
+        delete pending.body.notice;
+        pending.frame(500);
+        assert.equal(pending.measures[0].state,'conversation');
+    }
+    assert.equal(start({standalone:false,hash:fragment}).body.notice,'loading');
+    assert.equal(start({hash:'#view=elsewhere&contact=peer'}).body.notice,undefined);
+    const delayed = start({hash:fragment,found:['#rows .row']});
+    delayed.frame(6200);
+    assert.equal(delayed.measures[0].state,'notice');
     const rows = start({found: ['#rows .row'], resources: [
         {name: 'https://x/app/app.js?v=r1', transferSize: 0},
         {name: 'https://x/app/app.css?v=r1', transferSize: 500}
