@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Shared text](viewer-r5.html#file)
+
+Use the message link color and underline for the file label and relative path. Open a sheet over the conversation. Show the name in a wrapping heading, a short status and selectable plain text on the existing quiet background. Keep the return control outside the scrolling content. Use the same neutral refusal for a missing file and a withdrawn share.
+
 ## [Start choice](night-r5.html#choice)
 
 Use the existing full-width GO button followed by a full-width outlined night button. Keep at least 44 px of height per button. Give the primary button an explicit immediate label only when the second button is available. Use a single live status and one receipt lookup for both choices. Keep closed cards legible with disabled controls.

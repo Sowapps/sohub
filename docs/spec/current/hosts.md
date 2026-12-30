@@ -4,6 +4,8 @@
 
 ## Authorized folders
 
+The [read-only viewer](../../protocol/launches.md#reading-a-shared-text-file) uses an explicit local text share for one context, contact and inspection target. Opening a relative link from an authorized message shows bounded plain text. The [reader](../../../src/Infrastructure/LocalTextReader.php) rejects hidden, linked or oversized files. [Browser checks](../../../tests/access/shared-text.cjs) cover return to the same message and interruption. [Remaining checks](../target/conversation.md#cv-005-relative-links-and-shared-folders) cover the installed folder and handset.
+
 The [inspection worker](../../../src/Application/InspectionWorker.php) handles declared folders through a [reader port](../../../src/Application/FolderReader.php). A person can explore names and search beyond the visible page. Hidden listings require both host and context permission. Empty, refused and interrupted results differ. Outbound inspection can run on a host without a database driver. See [folder checks](../../../tests/access/inspection-search.php) and [outbound checks](../../../tests/access/inspection-outbound.php).
 
 ## One start

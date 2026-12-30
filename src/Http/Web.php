@@ -35,6 +35,7 @@ final readonly class Web
         private ?EnrollmentOffers $enrollment = null,
         private ?FolderAgents $agents = null,
         private ?\Sowapps\SoHub\Application\SavedCaptures $saved = null,
+        private bool $sharedText = false,
     ) {}
 
     /** Removes the last list kept on this device, then goes on. */
@@ -452,6 +453,7 @@ final readonly class Web
             'saved-screens.js' => 'text/javascript',
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
             'folder-runs.js' => 'text/javascript', 'folder-runs.css' => 'text/css',
+            'shared-text.js' => 'text/javascript',
             'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'trees.css' => 'text/css', 'trees.js' => 'text/javascript',

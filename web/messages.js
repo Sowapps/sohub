@@ -101,9 +101,9 @@ const messageView = (() => {
 
     // A delimiter stack lets an emphasized span contain links and code.
     // Unclosed delimiters stay literal. Never feed message text to an HTML parser.
-    function inline(node, value, plain = false, links = true) {
+    function inline(node, value, plain = false, links = true, file = null) {
         const bare = /\ue200genui\ue202[^\ue200\ue201]*\ue201|https?:\/\/[^\s<>"'`\ue200]+/ig;
-        const tokens = /\\([\\`*_[\]|])|(`+)|\ue200genui\ue202[^\ue200\ue201]*\ue201|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+)\)|https?:\/\/[^\s<>"'`\ue200]+|\*{1,3}|_{1,3}/ig;
+        const tokens = /\\([\\`*_[\]|])|(`+)|\ue200genui\ue202[^\ue200\ue201]*\ue201|\[([^\]\n]{1,512})\]\((https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))+|(?:\.\/)?[\p{L}\p{N}_-][\p{L}\p{N}_.\/-]{0,508}\.(?:txt|md))\)|https?:\/\/[^\s<>"'`\ue200]+|\*{1,3}|_{1,3}/igu;
         const stack = [];
         let offset = 0;
         function close(matched) {
@@ -139,7 +139,7 @@ const messageView = (() => {
                 if (link) {
                     inline(link,label,false,false);
                     node.append(link);
-                } else node.append(text);
+                } else node.append(links && file && value[match.index-1]!=='!' && file(href,label) || text);
             } else if (text.startsWith('*') || text.startsWith('_')) {
                 const before = value[match.index-1] || '', after = value[offset] || '';
                 if (text[0]==='_' && /[\p{L}\d]/u.test(before) && /[\p{L}\d]/u.test(after)) {
@@ -229,7 +229,7 @@ const messageView = (() => {
         return wrap;
     }
 
-    function render(body, text, source) {
+    function render(body, text, source, file = null) {
         body.replaceChildren();
         body.classList.toggle('source', source);
         // A complete serialized example is data, including any client
@@ -253,7 +253,7 @@ const messageView = (() => {
         function flush() {
             if (paragraph.length) {
                 const p = element('p','');
-                inline(p, paragraph.join('\n'));
+                inline(p, paragraph.join('\n'),false,true,file);
                 body.append(p);
                 paragraph = [];
             }
@@ -287,7 +287,7 @@ const messageView = (() => {
                         const cell = element(type,'');
                         if (type==='th') cell.scope='col';
                         cell.style.textAlign=align[tr.cells.length] || 'left';
-                        inline(cell,value);
+                        inline(cell,value,false,true,file);
                         tr.append(cell);
                     }
                 }
@@ -304,7 +304,7 @@ const messageView = (() => {
                 flush();
                 const part = element(title ? 'h3' : 'blockquote','');
                 if (title) part.dataset.level=String(title[1].length);
-                inline(part,title ? title[2] : line.slice(2));
+                inline(part,title ? title[2] : line.slice(2),false,true,file);
                 body.append(part);
             } else if (bullet) {
                 flush();
@@ -319,7 +319,7 @@ const messageView = (() => {
                     lists.push({indent,list});
                 }
                 const li = element('li','');
-                inline(li,bullet[3]);
+                inline(li,bullet[3],false,true,file);
                 lists.at(-1).list.append(li);
             } else if (!line.trim()) flush();
             else paragraph.push(line);
@@ -334,7 +334,9 @@ const messageView = (() => {
             return;
         }
         const label = !source && item.decision && questionBoard.summary(item,chat.history);
-        if (!label) return render(body,item.text,source);
+        if (!label) return render(body,item.text,source,
+            typeof sharedText==='function' && !item.earlier && body.classList.contains('messageBody') &&
+            !body.classList.contains('selectable') ? (href,name)=>sharedText(chat,item,href,name) : null);
         // A plan title is plain text, even when it contains Markdown delimiters.
         body.classList.remove('source');
         body.replaceChildren(element('p',label));

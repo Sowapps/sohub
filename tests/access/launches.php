@@ -27,6 +27,7 @@ foreach (['target','group','network','all'] as $scope) {
         if ($scope==='target') break;
     }
 }
+require __DIR__.'/shared-text.php';
 $choose=static function ($scope) use ($call) {
     $offers=array_column($call(Operation::Launches,[])['offers'],null,'scope');
     return ['offer_id'=>$offers[$scope]['id'],'revision'=>$offers[$scope]['revision'],'kind'=>'documents'];

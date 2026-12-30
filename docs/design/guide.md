@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Reading a shared text file](viewer-r5.html#message)
+
+The recipient decides whether to open the file. Show the relative name with the link so that a label cannot disguise the requested document. A tap checks the current share, with no second confirmation. Never read a file in a preview or treat its text as another action. Keep one way back to the original message available on success, refusal and interruption.
+
 ## [One decision with two start times](night-r5.html#choice)
 
 Name the time on each alternative when a decision can take effect now or later. Give each a full touch target. Keep the primary action's existing meaning. Lock all alternatives together as soon as one is sent. Identify the selected option while sending and in its receipt. Never show a scheduling confirmation based on transmission alone. A read-only preview cannot offer a start time.

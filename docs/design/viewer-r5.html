@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Shared text</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;--line:color-mix(in srgb,var(--ink) 15%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--accent:#7dceff}}
+*{box-sizing:border-box}body{max-width:430px;min-height:100dvh;margin:0 auto;background:var(--surface);padding:0 14px;overflow-wrap:anywhere}
+header,nav{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+h1,h2{font-size:1.125rem;margin:10px 0}nav{justify-content:space-around;font-size:.875rem;flex-wrap:wrap}
+article{background:var(--floor);padding:12px 16px;border-radius:16px;margin-top:18px;width:fit-content}
+section{display:none;position:fixed;inset:auto 0 0;margin:auto;width:min(100%,430px);max-height:88dvh;background:var(--surface);box-shadow:0 0 0 100vmax #0b182173;border-radius:22px 22px 0 0;padding:12px 16px 16px;flex-direction:column}
+section:target{display:flex}section a{flex:none;justify-content:center}pre{white-space:pre-wrap;overflow:auto;background:var(--floor);padding:12px;font:.9375rem/1.45 monospace;border-radius:10px}
+</style>
+<header><h1>Atelier</h1></header>
+<article id="message"><div data-fr="La nouvelle version est prête.">The new version is ready.</div>
+<a href="#file" data-fr="Lire le guide · docs/guide.md">Read the guide · docs/guide.md</a></article>
+<nav><a href="#file" data-fr="Lecture">Reader</a><a href="#refused" data-fr="Accès retiré">Access withdrawn</a></nav>
+<section id="file"><h2>docs/guide.md</h2><span data-fr="Lecture seule">Read only</span>
+<pre data-fr="# Bienvenue&#10;&#10;Ouvrez la discussion depuis Messages."># Welcome
+
+Open the conversation from Messages.</pre>
+<a href="#message" data-fr="Retour au message">Back to message</a></section>
+<section id="refused"><h2>docs/guide.md</h2><p data-fr="Ce fichier est indisponible.">This file is unavailable.</p>
+<a href="#message" data-fr="Retour au message">Back to message</a></section>
+<script>
+if(navigator.language.startsWith('fr')){
+ document.documentElement.lang='fr';
+ document.querySelectorAll('[data-fr]').forEach(node=>node.textContent=node.dataset.fr);
+}
+</script></html>

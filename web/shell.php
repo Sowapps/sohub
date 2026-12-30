@@ -62,6 +62,9 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
     <?php if (!$managing): ?><script defer src="/app/messages.js"></script>
+    <?php if ($this->sharedText && $can(Operation::Launches) && $can(Operation::History) && $can(Operation::Contacts)): ?>
+    <script defer src="/app/shared-text.js"></script>
+    <?php endif ?>
     <script defer src="/app/trees.js"></script>
     <link rel="stylesheet" href="/app/trees.css">
     <script defer src="/app/emoji-data.js"></script>
