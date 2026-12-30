@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Declared actions and task tracking
 
+## Recover a missing preview
+
+If a client denies a request, read the exact task to distinguish registration from execution. Report the refusal to the owner. Never retry a cancelled permission. If the owner explicitly requests another attempt after a known refusal, verify that the same declaration, task, parameters, message and revision are still current. Only a fresh claim can start the consultation. When a claim receipt is lost, a running state or a repeated response cannot substitute for it. Inspect the existing result and report uncertainty if necessary.
+
+The [night preview case](../../tests/access/night-preview.php) demonstrates independent selection after a lost claim and a read-only preview. The [bridge case](../../tests/task-bridges.py) reconstructs the adapter between requests. A plain preview, a claim and reopening a result authorize neither scheduling nor development.
+
+## Contract
+
 [Agent example](../agent.md#declared-session-actions) · [Workshop](../design/actions-r27.html#actions) · [Wire schemas](../../src/Protocol/ActionContract.php)
 
 A registered session may offer an action to the original owner of its live binding. The owner chooses an exact version from **+ → Actions**. The same panel opens from a linked event in the thread or Interactions. An action requests work from an agent. The hub stores the request and its status. It never interprets a command or launches an agent.

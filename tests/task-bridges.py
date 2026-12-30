@@ -140,3 +140,47 @@ for kind,request,bad in [('tasks',calls[1][1],dict(actions=[],items=[dict(id=tas
         pass
 
 print('Session tools, closed schemas, channel parent, attachment provenance and lost claim passed.')
+
+
+def recover_consultation():
+    """Recreate the stdio bridge between requests. The task store survives, no reader gets the missing claim."""
+    events = []
+    current = dict(id=uid(),action_id=uid(),key='night-plan',version=1,revision=1,message_id=uid(),state='recorded')
+
+    def exchange(argv, raw):
+        operation, target, *write = argv
+        assert target == contact and operation in ('tasks','task-update')
+        events.append(operation)
+        if operation=='tasks':
+            assert not write and json.loads(raw)=={'task_id': current['id']}
+            return 0,json.dumps(dict(actions=[],items=[current]))
+        assert json.loads(raw)==dict(task_id=current['id'],state='running',expected_revision=1)
+        assert current['state']=='recorded'
+        if events.count(operation)==1:
+            return 1,'Refused'
+        current.update(state='running',revision=2)
+        raise subprocess.TimeoutExpired('fixture',1)
+
+    def fresh(tool, **params):
+        call = runpy.run_path(str(ROOT/'scripts/dev/sohub-mcp.py'))['call']
+        with patch.dict(call.__globals__,run=exchange):
+            return call('sohub_'+tool,dict(contact=contact,task_id=current['id'],**params))
+
+    def read_only():
+        response = fresh('tasks')
+        assert not response['isError']
+        return json.loads(response['content'][0]['text'])['items'][0]
+
+    initial = read_only()
+    assert initial==current
+    for reason in ('Refused','Do not execute or replay'):
+        attempt = fresh('task_update',request=uid(),expires_at=deadline,state='running',expected_revision=1)
+        assert attempt['isError'] and reason in attempt['content'][0]['text']
+        reread = read_only()
+        assert reread==current and 'claimed' not in reread
+        assert reread['state']==('recorded' if reason=='Refused' else 'running')
+    assert events==['tasks','task-update','tasks','task-update','tasks']
+
+
+recover_consultation()
+print('Fresh bridge recovered night consultation after denial and interruption without an automatic write.')

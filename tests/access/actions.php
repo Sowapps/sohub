@@ -206,6 +206,7 @@ $call(Operation::Declare,$edit,409,bearer:$session);
 $f->check(!$call(Operation::Actions,$point)['actions'] && $loadTask($task)['version']===1,'Withdrawal preserves the original receipt');
 $call(Operation::Actions,$lookup,404);
 $call(Operation::Execute,$lookup+['version'=>2],409,revision:$new['revision']);
+require __DIR__.'/night-preview.php';
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$active['id'],$f->id('phone.point')]);
 $call(Operation::Actions,$point,404);
 $call(Operation::Tasks,$id,404,bearer:$session);
