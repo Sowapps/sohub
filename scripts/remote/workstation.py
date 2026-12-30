@@ -282,7 +282,7 @@ class Workstation:
                                  state=self.state.setdefault('exchange', {}), save=self.save,
                                  paired_author='paired-author' in features,
                                  photos=self.collect if 'images' in features else None,
-                                 permissions=self.permissions)
+                                 permissions=self.permissions, prepare_message=self._represent)
         if 'notices' in self.state:
             self.exchange.state['notices'] = self.state.pop('notices')
         self.save()
@@ -393,7 +393,7 @@ class Workstation:
         self.downloads.append((handle, len(body), until))
         return dict(path=handle.name, until=until)
 
-    def _represent(self, event, opening):
+    def _represent(self, event, opening=False):
         if event.get('kind') == 'peer':
             return event
         text = event['text']
@@ -482,7 +482,7 @@ class Workstation:
                     # The normal poll and linked replies are independent of this receipt.
                     print('First contact unconfirmed.', file=sys.stderr)
 
-            return self.exchange.step(lambda event: emit(self._represent(event, False)))
+            return self.exchange.step(emit)
 
     def run(self, on_event, stop):
         retry = 1

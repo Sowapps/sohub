@@ -99,6 +99,29 @@ class ExchangeTest(unittest.TestCase):
     def reply(self, **args):
         return self.exchange.publish('reply', dict({'reply': self.message, 'message': 'Terminé'}, **args))
 
+    def test_prepare_quoted_code_before_emission(self):
+        source = '~~~php\necho 12;\n~~~'
+        self.dispatch['content']['text'] = source
+        self.dispatch['reply_context'] = dict(id=uid(), excerpt='An earlier comment')
+        def prepare(event):
+            self.assertEqual(event['text'],source)
+            self.assertEqual(event['quoted_message'],self.dispatch['reply_context']['id'])
+            if self.error:
+                raise self.error()
+            return dict(event,text='File prepared')
+        self.exchange.prepare_message = prepare
+        for self.error, status in ((OSError,'deferred'), (ValueError,'failed')):
+            with self.assertRaises(self.error):
+                self.exchange.step(self.receive)
+            self.assertEqual(self.calls[-1][1]['input']['evidence'],status)
+            self.assertNotIn(self.message,self.state.get('attempted',[]))
+            self.assertFalse(self.events)
+        self.error = None
+        self.exchange.step(self.receive)
+        self.assertIn('An earlier comment',self.events[0]['text'])
+        self.assertNotIn(source,self.events[0]['text'])
+        self.assertEqual(self.calls[-1][1]['input']['evidence'],'transmitted')
+
     def test_delivery_followed_by_linked_reply(self):
         self.item.update(batch_limit=5, batch_replies=True)
         self.dispatch['reply_context'] = dict(id=uid(), excerpt='À vérifier')

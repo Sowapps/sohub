@@ -215,9 +215,15 @@ final class LocalPublisher
                 if (!$accepted) @fwrite($client,"stop\n");
                 return;
             }
-            if (isset($data->form_file) && count((array) $data) === 2) {
+            if (isset($data->form_file)) {
+                $bound = $this->incoming instanceof ReceptionTarget;
+                if ($bound && (!$this->reader || !is_array($data->process ?? null)
+                    || !LocalPeer::paired($client,$this->reader) || !$this->incoming->pairedReader($data->process))) return;
+                if (count((array)$data) !== ($bound ? 3 : 2)) return;
                 $result = $this->download($data->form_file);
-                if ($this->session->observe()) @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
+                if ($this->session->observe() && (!$bound || $this->incoming->pairedReader($data->process))) {
+                    @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
+                }
                 return;
             }
             if (isset($data->resolve) && count((array) $data) === 2) {

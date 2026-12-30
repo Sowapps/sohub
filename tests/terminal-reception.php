@@ -24,6 +24,17 @@ $image = new class implements ImageTransport {
     public function image(string $id, string $attempt): array { return ['png', 'fixture']; }
 };
 $stored = [];
+$broken = new class implements ImageTransport {
+    public function image(string $id, string $attempt): array { throw new JsonException('Interrupted ticket'); }
+};
+$interrupted = new TerminalEnvelope(new TerminalReception([],true,true,true),$broken,AgentClient::Codex->literal(...),
+    static fn () => throw new LogicException('Incomplete bytes reached storage.'));
+try {
+    $interrupted->prepare(SubmissionRequest::fromDispatch($batch, $batch['request_id'], batch: true));
+    throw new LogicException('A broken image was submitted.');
+} catch (Sowapps\SoHub\Link\LinkUnavailable $error) {
+    expectReception($error->getPrevious() instanceof JsonException, 'Expected a deferrable staging failure.');
+}
 $render = static function (array $payload, array $settings, bool $paired=true) use (&$stored, $image): ?array {
     $stored = [];
     $receiver = new TerminalReception($settings, $paired, true, true);

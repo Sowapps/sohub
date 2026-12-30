@@ -19,4 +19,8 @@ foreach (ReceptionPolicy::KINDS as $kind) {
         }
     }
 }
-echo json_encode(compact('cases','defaults'), JSON_THROW_ON_ERROR);
+$classifications = [];
+foreach (["~~~php\na();\n~~~", "~~~\na\n~~~\nwords\n~~~\nb\n~~~", "\n```\r\ncode\r\n``` ", "~~~"] as $sample) {
+    $classifications[$sample] = ReceptionPolicy::kind($sample);
+}
+echo json_encode(compact('cases','defaults','classifications'), JSON_THROW_ON_ERROR);

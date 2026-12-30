@@ -14,8 +14,10 @@ MAX_BYTES = 8388608
 
 def classify(text):
     source = text.strip(' \t\n\r\0\v')
-    return 'code' if any(source.startswith(mark) and source.endswith('\n'+mark)
-                         for mark in ('~~~', chr(96)*3)) else 'text'
+    lines = source.split('\n')
+    fence = lines[0][:3]
+    return 'code' if (len(lines) >= 2 and fence in ('~~~', chr(96)*3) and lines[-1] == fence
+                      and not any(line.strip(' \t\r\0\v') == fence for line in lines[1:-1])) else 'text'
 
 
 def policy(page, contact, instance):

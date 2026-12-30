@@ -35,6 +35,9 @@ class Reception(unittest.TestCase):
         self.event = dict(id=self.message, text='été 🌲', kind='message', in_reply_to=str(uuid.uuid4()))
 
     def test_decisions(self):
+        for sample, kind in CASES['classifications'].items():
+            self.assertEqual(classify(sample),kind)
+        self.assertEqual(classify('~~~\na\n~~~\nwords\n~~~\nb\n~~~'),'text')
         for settings, expected in CASES['cases']:
             self.assertEqual(explain(settings, expected['kind'], expected['bytes']), expected)
         self.assertEqual(classify('~~~php\na();\n~~~'),'code')

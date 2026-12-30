@@ -34,7 +34,11 @@ final readonly class TerminalEnvelope
                 $paths = [];
                 foreach ($part->images as $id) {
                     if (!$this->images || time() >= $part->deadline) throw new LinkUnavailable();
-                    [$extension, $bytes] = $this->images->image($id, $part->attempt);
+                    try {
+                        [$extension, $bytes] = $this->images->image($id, $part->attempt);
+                    } catch (\JsonException $error) {
+                        throw new LinkUnavailable('Incomplete image response.', 0, $error);
+                    }
                     $image = $this->reception->explain('image', strlen($bytes));
                     if ($image['mode'] === 'refuse') return null;
                     if ($image['mode'] === 'file') {

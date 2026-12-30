@@ -16,9 +16,13 @@ final class ReceptionPolicy
     public static function kind(string $text): string
     {
         // Only a whole fenced block is code. A discussion quoting code remains prose.
-        $trimmed = trim($text);
-        return (str_starts_with($trimmed, '```') && str_ends_with($trimmed, "\n```"))
-            || (str_starts_with($trimmed, '~~~') && str_ends_with($trimmed, "\n~~~")) ? 'code' : 'text';
+        $lines = explode("\n", trim($text));
+        $fence = substr(array_shift($lines), 0, 3);
+        if (!in_array($fence, ['```','~~~'], true) || array_pop($lines) !== $fence) return 'text';
+        foreach ($lines as $line) {
+            if (trim($line) === $fence) return 'text';
+        }
+        return 'code';
     }
 
     /** Absent code fields always inherit the corresponding effective text fields. */

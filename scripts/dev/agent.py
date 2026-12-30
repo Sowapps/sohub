@@ -507,7 +507,11 @@ def main(args):
     if len(args) == 3 and args[:2] == ['form-file',contact]:
         file_id = EXCHANGE['identifier'](args[2])
         _, verified = private_reader((ledger,contact,client,pin), check, receipt)
-        wire = json.dumps(dict(contact=contact, form_file=file_id)).encode()+b'\n'
+        request = dict(contact=contact, form_file=file_id)
+        if MCP and not channel:
+            pid = int(pin[5])
+            request['process'] = [pid, LINKS['proc'](pid)[21]]
+        wire = json.dumps(request).encode()+b'\n'
         return exchange(ledger, contact, wire, {'id','name','media','digest','size','path','until'},
                         download=(file_id, verified))
     if args == ['peers',contact]:
