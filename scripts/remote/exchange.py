@@ -584,7 +584,7 @@ def proposal(plan, commentary=None):
 
 OPERATION = {
     'type': 'object', 'additionalProperties': False, 'required': ['state'],
-    'description': 'Show progress in the activity bubble. For updates, reply to the GO answer or original opening.',
+    'description': 'Report progress in the conversation. For updates, reply to the GO answer or original opening.',
     'properties': {
         'state': {'type': 'string', 'enum': ['running', 'waiting', 'completed', 'failed', 'cancelled'],
                   'description': 'Report the actual state. A stop request alone does not confirm cancellation.'},
@@ -594,13 +594,23 @@ OPERATION = {
                   'description': 'Short current step or reason for waiting, e.g. Awaiting device connection.'},
         'percent': {'type': 'integer', 'minimum': 0, 'maximum': 100,
                     'description': 'Measured progress only. Omit when unknown.'},
+        'lot': {
+            'type': 'object', 'additionalProperties': False, 'required': ['id', 'name'],
+            'properties': {
+                'id': {'type': 'string', 'format': 'uuid', 'description': 'One lowercase UUID per lot.'},
+                'name': {'type': 'string', 'minLength': 1, 'maxLength': 120,
+                         'description': 'Short lot name. Use label for the current step or wait.'},
+            },
+        },
     },
 }
 OPERATION_GUIDE = (
-    'For authorized long work, update the activity bubble with sohub_post using message and operation. '
+    'For authorized long work, send one report with sohub_post using message and operation. '
     'Report each lot start and finish, otherwise every 20 minutes including waits. Combine adjacent boundaries. Include the last verified step '
     'and what is next, with estimated finish. A channel progress question needs a fresh update on the original work, never a second task. '
     'For a plan always set reply to the outer UUID of the received structured GO answer. '
+    'When supported, repeat lot.id and lot.name on each report for a lot. Give each lot a new UUID even for '
+    'identical names. Use the incoming lot on a combined transition. Terminal states close the whole operation. '
     'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
     'and give the reason and next action in message. Omit percent unless measured. '
     'Close once with completed, failed or cancelled after confirming the outcome. Never duplicate the update in chat. '
@@ -619,6 +629,11 @@ def operation_report(value, opening=False):
             line(value[key], fields[key]['maxLength'])
     if 'percent' in value:
         check(type(value['percent']) is int and 0 <= value['percent'] <= 100)
+    if 'lot' in value:
+        lot = value['lot']
+        check(isinstance(lot, dict) and set(lot) == set(fields['lot']['required']))
+        identifier(lot['id'])
+        line(lot['name'], fields['lot']['properties']['name']['maxLength'])
     return value
 
 

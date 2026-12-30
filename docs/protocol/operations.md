@@ -1,5 +1,23 @@
 # Long operations
 
+## Lot identity
+
+Since v1.3.0-r1 a report on a plan or independent operation can include `content.operation.lot`. When present, it has exactly two required fields. The sender chooses a lowercase UUID `id` once for the lot and repeats it with its display `name` on each update, including waits and resumption. The name is a nonblank single line of up to 120 characters. Use a fresh UUID even when the next lot has the same name. The name describes the lot, the label describes the current step, and the title belongs to the whole operation.
+
+The sender owns that association. The server validates the object and the original author and opening. It does not infer a plan position, certify a name, or grant any rights from a lot UUID. A transition covering the end of one lot and the start of another carries the new lot. Use the text to describe what finished. A terminal state always ends the entire operation.
+
+Each snapshot stands alone. A missing `lot` leaves the report ungrouped and clears any lot from the current summary. Older senders can continue to omit it. Older readers can ignore it and use the text. Upgrade the server before sending the new field. A server with the earlier closed input schema rejects it. This change uses the existing message body and needs no database migration.
+
+### Grouping for history readers
+
+The current conversation still displays individual reports. A reader that groups them can derive a view from the authorized message history using these rules.
+
+- Within the same contact pair and conversation, group by opening UUID and `lot.id`. The opening is `in_reply_to` on an update and the message's own `id` on an independent opening. Never group across archived sessions or infer identity from text, order, time or a name.
+- Keep each untagged report separate by message ID. Deduplicate repeated pages by message ID. For a group, keep the position of its earliest loaded report and use its newest loaded snapshot in server order, including the display name. Recompute as more pages arrive. A group never consumes an unrelated message between reports.
+- Keep all source IDs addressable for links and replies. A live control requires the exact current contact, opening and `ongoing.report_id` among those messages. A lot UUID cannot address a progress request or select a pending decision. [Revalidate the decision](activity.md) before acting.
+
+Exercise [the history checks](../../tests/access/operations.php) with a wait, two same-name lots on different pages, an older sender and a different viewer. The [terminal](../../tests/test_mcp_client.py) and [remote channel](../../tests/standalone-channel.py) cases include partial objects that must be refused.
+
 ## Message identity and history · v1.2.0-r34
 
 Keep each delivered report in its original message slot, including waiting, cancellation and completion. A later report never overwrites an earlier message. The status in the session header describes the client. A paused operation can belong to an available client. A free-text percentage cannot supersede a structured report.
@@ -14,7 +32,7 @@ The progress action preserves the message and parent identifiers through the con
 
 The visible conversation also projects a fresh working, thinking or blocked observation into the same indicator. This covers analysis before a plan exists. A sample alone opens session details and grants no right to request progress. A declared operation keeps its identity, title and measured progress. During plan work a fresh local permission request takes precedence over a generic stage. A reported wait with its own reason keeps that reason. A detected indicator disappears on idle, sample expiry or suspension. It never writes to the conversation or completes a declared operation.
 
-The [activity bubble](../design/activity-r31.html) stays beside the composer. Supply a short current label. For a wait, describe the actual cause and the next required action in the report text, with the cause in the label. Use a generic status only if no detail is available. Report waiting for input, a lost connection or a pending stop accurately. A request to stop needs confirmation. Publish a terminal report once to remove the live indication.
+The live indicator follows the matching report in the conversation. Supply a short current label. For a wait, describe the actual cause and the next required action in the report text, with the cause in the label. Use a generic status only if no detail is available. Report waiting for input, a lost connection or a pending stop accurately. A request to stop needs confirmation. Publish a terminal report once to remove the live indication.
 
 Use ordinary `messages.send.v1` messages. Every report has readable text for clients that do not display a work summary. The optional `content.operation` field carries a snapshot. It requires the same sender, recipient and delivery checks as any other message. Reporting work grants no execution, approval or cancellation rights.
 
@@ -35,7 +53,12 @@ This example shows the input for an update. Use the usual request ID and deadlin
     "type": "text",
     "version": 1,
     "text": "The first two folders have been checked.",
-    "operation": {"state": "running", "label": "Checking folders", "percent": 40}
+    "operation": {
+      "state": "running",
+      "lot": {"id": "a9b08388-fe32-4e8c-a779-24877eb3f38b", "name": "File review"},
+      "label": "Checking folders",
+      "percent": 40
+    }
   }
 }
 ```
@@ -46,7 +69,7 @@ A report of `completed`, `failed` or `cancelled` closes the work. The session ca
 
 ## Reading the summary
 
-`messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
+`messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `lot`, `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
 
 Only the newest opening can be current. An approval without a report disappears at the GO message deadline so older plans do not remain visible indefinitely. A delivered GO can still receive a report after that deadline. An explicit `running` or `waiting` report keeps the operation current and prevents another opening or plan proposal for that pair until closure. A bare GO does not block a later plan.
 

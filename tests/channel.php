@@ -80,7 +80,8 @@ try {
     checkChannel($publish($publisher,['text'=>'Update','reply'=>$other])===$out->receipt, 'Ordinary reply');
     checkChannel($publish($publisher,['text'=>'Independent proposal']+$plan)===$out->receipt, 'Independent plan');
     $snapshot = ['text'=>'Four checks passed', 'reply'=>$other,
-        'operation'=>(object)['state'=>'running','label'=>'Reviewing','percent'=>40]];
+        'operation'=>(object)['state'=>'running','label'=>'Reviewing','percent'=>40,
+            'lot'=>(object)['id'=>(string) Uuid::v4(),'name'=>'Publication']]];
     checkChannel($publish($publisher, $snapshot) === $out->receipt && end($out->published) == $snapshot,
         'Missing progress report or incorrect parent');
     $tree = ['text'=>'Outline','reply'=>$other,'tree'=>(object)['title'=>'Plan','items'=>[(object)['name'=>'Topic','level'=>1]]]];

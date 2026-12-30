@@ -270,7 +270,8 @@ def reactions(root):
         gateway.request.side_effect = None
         with patch.object(link.exchange,'record',return_value=outgoing) as record:
             check(not channel.call('sohub_post',dict(reply=message,message='OK'))['isError'])
-            report = dict(reply=message, message='Four checks', operation=dict(state='running', percent=40))
+            report = dict(reply=message, message='Four checks', operation=dict(
+                state='running', percent=40, lot=dict(id=str(uuid.uuid4()), name='Review')))
             check(not channel.call('sohub_post', report)['isError'])
             intent = record.call_args.args[0]
             check(intent['input'] == dict(in_reply_to=message,

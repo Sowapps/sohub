@@ -272,7 +272,7 @@ TOOLS = {
                                    'items':text('Image UUID from the source mobile message. Never a file path.')}),
                        optional=('message','reply','images')),
     'sohub_start': tool(start, 'Announce once the start of an approved long task. Use sohub_post with operation '
-                        'to update the activity bubble.',
+                        'to report progress in the conversation.',
                         dict(ROUTE, title=text('Short objective, one line.'),
                              estimate=text('Start details in the format chosen by the caller.'))),
     'sohub_status': tool(status, 'Start here. Check the paired contact, agent guide, final mode and sohub_plan routing '

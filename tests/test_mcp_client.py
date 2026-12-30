@@ -91,7 +91,11 @@ class Protocol(unittest.TestCase):
         self.assertIn('every 20 minutes including waits', post['description'])
         operation = schemas['sohub_post']['operation']
         self.assertEqual(['state'], operation['required'])
-        self.assertEqual({'state', 'title', 'label', 'percent'}, set(operation['properties']))
+        self.assertEqual({'state', 'title', 'label', 'percent', 'lot'}, set(operation['properties']))
+        progress_lot = operation['properties']['lot']
+        self.assertEqual({'id', 'name'}, set(progress_lot['required']))
+        self.assertEqual('uuid', progress_lot['properties']['id']['format'])
+        self.assertFalse(progress_lot['additionalProperties'])
         self.assertIn('reason', operation['properties']['label']['description'])
         lot = schemas['sohub_plan']['plan']['properties']['lots']['items']
         self.assertEqual(['regular', 'opening'], lot['properties']['style']['enum'])
@@ -123,7 +127,7 @@ class Dispatch(unittest.TestCase):
         lot = plan['lots']['items']['properties']
         with patch.dict(bridge, TOOLS=tools, run=lambda *_: (0, 'Paired')):
             details = invoke('sohub_status', {})['content'][0]['text']
-            self.assertIn('sohub_post.operation: state, title, label, percent', details)
+            self.assertIn('sohub_post.operation: state, title, label, percent, lot', details)
             self.assertIn('sohub_plan.plan.lots[].style: regular, opening', details)
             self.assertIn('read-only preview', details)
             self.assertIn('reason and next action', details)
@@ -145,7 +149,8 @@ class Dispatch(unittest.TestCase):
     def test_operation_reports(self):
         args = route(message='Initial review')
         sent = []
-        opening = dict(title='Review', state='waiting', label='Checking', percent=0)
+        lot = dict(id=str(uuid.uuid4()), name='Review')
+        opening = dict(title='Checks', state='waiting', label='Checking', percent=0, lot=lot)
         with patch.dict(bridge, run=lambda argv, body: sent.append((argv, json.loads(body))) or (0, 'accepted')):
             self.assertFalse(invoke('sohub_post', dict(args, operation=opening))['isError'])
             self.assertEqual(sent[-1], (['operation', args['contact'], args['request'], args['expires_at']],
@@ -155,12 +160,18 @@ class Dispatch(unittest.TestCase):
             args['reply'] = str(uuid.uuid4())
             for state in ('running','waiting','failed','cancelled','completed'):
                 report = dict(state=state, percent=100)
+                if state != 'running':
+                    report['lot'] = lot
                 self.assertFalse(invoke('sohub_post', dict(args, operation=report))['isError'])
                 self.assertEqual(sent[-1][1], dict(text=args['message'], reply=args['reply'], operation=report))
             for value in [None, {}, dict(state='approved'), dict(opening, title=' '), dict(opening, label='a\nb'),
                           dict(opening, percent=True), dict(opening, percent=101), dict(opening, percent=-1),
                           dict(opening, title='x'*121), dict(opening, target='other')]:
                 self.assertTrue(invoke('sohub_post', dict(args, operation=value))['isError'])
+            for bad in [None, [], {}, dict(name='Review'), dict(id=lot['id']), dict(lot,id='Review'),
+                        dict(lot,id='AAAA0000-0000-4000-8000-000000000001'), dict(lot,name=' '),
+                        dict(lot,name='Line\nbreak'), dict(lot,name='x'*121), dict(lot,state='completed')]:
+                self.assertTrue(invoke('sohub_post', dict(args, operation=dict(opening,lot=bad)))['isError'])
             self.assertTrue(invoke('sohub_post', dict(args, operation=opening, actions={}))['isError'])
             self.assertTrue(invoke('sohub_post', dict(args, operation=opening, reply=''))['isError'])
             self.assertEqual(len(sent), 6)
@@ -380,7 +391,8 @@ class QuestionCLI(unittest.TestCase):
                     link(86401)
                 self.assertEqual(publish.call_count, 3)
 
-                report = dict(text='Progress', reply=str(uuid.uuid4()), operation=dict(state='running',percent=50))
+                report = dict(text='Progress', reply=str(uuid.uuid4()), operation=dict(
+                    state='running', percent=50, lot=dict(id=str(uuid.uuid4()), name='Review')))
                 for lifetime in (300,301):
                     expiry = AGENT['EXCHANGE']['stamp'](now + lifetime)
                     with patch.object(sys, 'stdin', io.TextIOWrapper(io.BytesIO(json.dumps(report).encode()))):
@@ -571,7 +583,7 @@ class OneShot(unittest.TestCase):
                       stdin=sp.DEVNULL, timeout=30)
         self.assertEqual((0, b''), (done.returncode, done.stderr))
         self.assertTrue(done.stdout.decode().startswith('Accepted é.\n'))
-        self.assertIn(b'sohub_post.operation: state, title, label, percent', done.stdout)
+        self.assertIn(b'sohub_post.operation: state, title, label, percent, lot', done.stdout)
         done = sp.run([sys.executable, '-IB', str(self.server), 'other'], capture_output=True, timeout=30)
         self.assertEqual(2, done.returncode)
 

@@ -249,19 +249,27 @@ Follow the [supervisor update schedule](../AGENTS.md#operator-communication) at 
 
 The mobile progress action is a correlated message on the existing route. An incoming Claude channel delivers it through MCP. A tools-only server has no inbound channel. Keep the existing terminal delivery for that case. A request never starts work. Update the original operation once, without sending a second progress message.
 
-**Use one `sohub_post` to update the activity bubble and tell the person what changed.** Include a readable `message` and an `operation` object in the same [authorized report](protocol/operations.md). For a plan, set `reply` to the outer UUID of the received structured GO answer every time. Never use the proposal, a quotation or an intermediate update as the parent. A report grants no approval or execution rights.
+**Use one `sohub_post` to report progress and tell the person what changed.** Include a readable `message` and an `operation` object in the same [authorized report](protocol/operations.md). For a plan, set `reply` to the outer UUID of the received structured GO answer every time. Never use the proposal, a quotation or an intermediate update as the parent. A report grants no approval or execution rights.
 
 In Codex and Claude, compare the fields your client offers with the server's `tools/list`. After the [usual routing checks](#session-tools), a successful `sohub_status` on an updated terminal bridge lists its loaded `sohub_post.operation` fields and `sohub_plan.plan.lots[].style` choices. The standalone Claude channel exposes the schemas through `tools/list` alone and requires a received mobile parent. A fresh one-shot server or an updated file cannot establish what an already running client offers. If the client lacks `operation`, report the gap and check the [permitted routes](#session-tools) before sending. Omit unsupported lot styles.
 
-Use `running` with a short `label` naming the current step. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. These are the two content fields of one update. Add the parent and the routing fields for your client.
+When the client and server support [lot identity](protocol/operations.md#lot-identity), give each lot its own lowercase UUID. Keep it with the work record and repeat `operation.lot` with that ID and name on every report for this lot, even after a restart. Two lots named “Launch checks” need different IDs. When combining a finish and a start, identify the new lot. If the lot is unknown or unsupported, omit the entire object.
+
+Use `running` with a short `label` naming the current step. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. Add the parent and the routing fields for your client to this example.
 
 ```json
 {
   "message": "Atlas. I verified the build. Please reconnect the phone so I can test launch. Estimated finish 14:30.",
-  "operation": {"state": "waiting", "label": "Phone offline"}
+  "operation": {
+    "state": "waiting",
+    "lot": {"id": "a9b08388-fe32-4e8c-a779-24877eb3f38b", "name": "Launch checks"},
+    "label": "Phone offline"
+  }
 }
 ```
 
-Include `percent` only for measured progress. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the bubble once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
+On an authorized [CLI route](#session-tools), `python3 -IB scripts/dev/agent.py operation CONTACT REQUEST EXPIRES_AT` takes the same object on standard input with `text` in place of `message`. Include `reply` in that object for every update.
+
+Include `percent` only for measured progress. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the entire operation once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
 
 Only a session authorized to initiate can open independent work. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.
