@@ -47,7 +47,8 @@ class Site(BaseHTTPRequestHandler):
                 self.server.on_probe()
             challenge = 'Bearer resource_metadata="' + self.server.origin + '/.well-known/oauth-protected-resource/mcp"'
             return self.send(401, {}, {'WWW-Authenticate': challenge})
-        if not self.server.mcp and self.path == POLL:
+        selected = self.path == POLL + '?reception=' + CONTACT
+        if not self.server.mcp and (self.path == POLL or selected):
             if auth is None:
                 return self.send(401, dict(error=dict(code='unauthenticated')))
             if auth == 'Bearer ' + HOST:
@@ -62,7 +63,12 @@ class Site(BaseHTTPRequestHandler):
                     return self.send(fault, {})
                 waiting = getattr(self.server, 'pending', None)
                 items = [waiting] if waiting and (self.server.root/'paired').exists() else []
-                self.send(200, dict(result=dict(items=items)))
+                page = dict(items=items)
+                if selected:
+                    page['reception'] = dict(contact_point_id=CONTACT, instance=self.server.instance,
+                        settings={kind+suffix: 4096 if suffix == '_limit' else 'auto'
+                                  for kind in ('text','image','form_file') for suffix in ('','_limit','_large')})
+                self.send(200, dict(result=page))
                 self.server.polled.set()
                 return
         self.send(403, {})
@@ -88,6 +94,7 @@ class Site(BaseHTTPRequestHandler):
         data = request['input']
         self.server.writes.append(data)
         if self.path == '/api/v1/sessions.register.v1':
+            self.server.instance = data['instance']
             if self.server.lose_registration:
                 self.close_connection = True
                 return
