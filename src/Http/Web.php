@@ -132,6 +132,7 @@ final readonly class Web
 
     private function settings(Request $request, bool $dialogues): Response
     {
+        $reception = $request->getPathInfo() === '/app/reception';
         $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
         try {
             $context = $this->identity->authenticate($request, 'web');
@@ -156,7 +157,7 @@ final readonly class Web
                     throw Fault::invalid();
                 }
                 $change = Json::object(RequestBody::read($request));
-                if (!$dialogues && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
+                if (!$dialogues && !$reception && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
                     || $change->expected_revision < 0 || $change->expected_revision > 9007199254740991
                     || !in_array($change->mode ?? null, $contact ? ['queue','steer','native','inherit'] : ['queue','steer'], true))) {
                     throw Fault::invalid();
@@ -165,6 +166,9 @@ final readonly class Web
                 return new Response('', 405, $headers);
             } elseif (RequestBody::read($request) !== '') {
                 throw Fault::invalid();
+            }
+            if ($reception) {
+                return new JsonResponse($this->registry->reception($context, $contact, $change), 200, $headers);
             }
             if ($dialogues) {
                 return new JsonResponse($this->registry->dialogues($context, $change), 200, $headers);
@@ -219,7 +223,7 @@ final readonly class Web
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
         }
-        if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues'], true)) {
+        if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues', '/app/reception'], true)) {
             return $this->settings($request, $request->getPathInfo() === '/app/dialogues');
         }
         if ($request->getPathInfo() === '/app/agents') {

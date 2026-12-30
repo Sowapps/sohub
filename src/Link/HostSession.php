@@ -134,7 +134,8 @@ final class HostSession implements PublisherSession
             }
             $rows[$id] = $row;
         }
-        return ['pages'=>IncomingPages::split($rows),'images'=>$images];
+        // Keep the unsplit values in memory for classification and byte limits across page boundaries.
+        return ['pages'=>IncomingPages::split($rows),'images'=>$images,'rows'=>$rows];
     }
 
     // After recovery is armed an inconclusive probe must not retire the

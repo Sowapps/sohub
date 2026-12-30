@@ -20,7 +20,7 @@ final class DeliveryContract
         if ($op === Operation::Poll) {
             return self::object([
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25],
-                'cursor' => self::UUID, 'hub_queue'=>self::UUID, 'native_queue'=>self::UUID,
+                'cursor' => self::UUID, 'hub_queue'=>self::UUID, 'native_queue'=>self::UUID, 'reception'=>self::UUID,
             ], []);
         }
         $input = ['delivery_id' => self::UUID];
@@ -49,6 +49,7 @@ final class DeliveryContract
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
                 'next_cursor' => self::UUID, 'steer_message'=>self::UUID,
+                'reception'=>self::object($routing + ['settings'=>ReceptionPolicy::schema()]),
             ], ['items'])]);
         }
         $reference = $delivery + ['attempt_id' => self::UUID];

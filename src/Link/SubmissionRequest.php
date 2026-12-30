@@ -101,11 +101,11 @@ final readonly class SubmissionRequest
         return $paths ? $cue->withPaths($paths) : $cue;
     }
 
-    /** A terminal without a paired local publisher retains the private file fallback. */
+    /** Keep attachment IDs until their own policy has been applied. */
     public function withTextFile(string $path): self
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
-            $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, [],
+            $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, $this->images,
             $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue, dictation: $this->dictation);
     }
 

@@ -52,7 +52,8 @@ final readonly class HostLink implements Link
         )
         SQL;
 
-    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus) {}
+    public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus,
+        private \Sowapps\SoHub\Application\ReceptionSettings $reception) {}
 
     private static function first(): string
     {
@@ -217,6 +218,9 @@ final readonly class HostLink implements Link
                 ORDER BY m.created_at,m.id LIMIT 1
                 SQL, [$host->organization,$host->id,$filter->hub_queue])->fetchColumn();
             if ($queued) $next['steer_message']=$queued;
+        }
+        if (isset($filter->reception) && ($policy = $this->reception->forHost($host, $filter->reception))) {
+            $next['reception'] = $policy;
         }
         return ['items' => $items] + $next;
     }

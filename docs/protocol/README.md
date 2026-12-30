@@ -1,5 +1,7 @@
 # SoHub protocol 1 · proposed contract
 
+[Per-contact reception, settings and evidence](reception.md)
+
 [Agent activity](activity.md) · [Questions and answers](forms.md) · [Private updates](live.md) · [Intervention alerts](alerts.md)
 
 **Revision 3 · design review of revision 2 • 22 December 2026 • Core principles accepted**

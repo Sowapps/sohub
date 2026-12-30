@@ -73,7 +73,7 @@ final readonly class TransferDirectory
     /** @return array{string,array}|null Absolute name and private checkpoint proof. */
     public function store(string $extension, string $bytes): ?array
     {
-        if (!in_array($extension, ['png','jpg','webp','txt'], true)
+        if (!in_array($extension, ['png','jpg','webp','txt','bin'], true)
             || self::directory($this->path) !== $this->identity) return null;
         $file = $this->path.'/sohub-'.bin2hex(random_bytes(16)).'.'.$extension;
         $mask = umask(0077);
@@ -101,7 +101,7 @@ final readonly class TransferDirectory
 
     public static function matches(string $file, ?array $proof): bool
     {
-        if (!$proof || !preg_match('~/sohub-[a-f0-9]{32}\.(?:txt|png|jpg|webp)$~D', $file)
+        if (!$proof || !preg_match('~/sohub-[a-f0-9]{32}\.(?:txt|png|jpg|webp|bin)$~D', $file)
             || !($directory = self::directory(dirname($file))) || $directory !== ($proof['directory'] ?? null)) return false;
         $stat = @lstat($file);
         return $stat && ($stat['mode'] & 0170777) === 0100600 && $stat['nlink'] === 1

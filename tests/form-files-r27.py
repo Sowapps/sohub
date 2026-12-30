@@ -79,6 +79,11 @@ class FormFiles(unittest.TestCase):
             root = Path(work)
             ledger = root/'ledger'
             ledger.mkdir(mode=0o700)
+            private = root/'private files'
+            private.mkdir(mode=0o700)
+            setting = root/('ledger.'+CONTACT+'.transfer')
+            setting.write_text(private.name)
+            setting.chmod(0o600)
             server.code, server.fields, server.calls = 200, HEADERS, []
             server.interrupted, server.resumes, server.suffix = False, [], {}
             sp.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',root/'key',
@@ -118,11 +123,16 @@ class FormFiles(unittest.TestCase):
                     receipt = get()
                     self.assertFalse(receipt['isError'],receipt)
                     path = self.check_file(json.loads(receipt['content'][0]['text']))
+                    self.assertEqual(path.parent, private)
                     self.assertEqual(server.calls, [(PATH,'Bearer fake','application/octet-stream')])
                     relay.stdin.write('expire\n')
                     relay.stdin.flush()
                     self.assertEqual(relay.stdout.readline(),'expired\n')
                     self.assertFalse(path.exists())
+                    setting.write_text('absent')
+                    self.assertTrue(get()['isError'])
+                    self.assertFalse(list(private.iterdir()))
+                    setting.write_text(private.name)
                     for code, extra in [(403,{}),(302,{'Location':'https://example.test'}),
                                         (200,{'X-SoHub-Name':'..%2Ffile'}), (200,{'X-SoHub-Digest':'f'*64}),
                                         (200,{'X-SoHub-Media':'application/octet-stream'}),
@@ -162,6 +172,8 @@ class FormFiles(unittest.TestCase):
             link = Workstation(root, Gateway(root,factory))
             self.addCleanup(link.close)
             link.refresh_at,link.exchange = time.time()+120,True
+            link.contact, link.settings = CONTACT, dict(form_file_limit=8388608, form_file='auto')
+            link.call = Mock()
             start = dict(HEADERS, **{'X-SoHub-Offset':'0', 'X-SoHub-Size':str(len(BODY))})
             tail = dict(start, **{'X-SoHub-Offset':'7', 'Content-Length':str(len(BODY)-7)})
             for fields, body in [(dict(tail, **{'X-SoHub-Name':'changed'}), BODY[7:]),
@@ -219,7 +231,11 @@ class FormFiles(unittest.TestCase):
                     self.assertEqual(headers['X-SoHub-Answer'],MESSAGE)
                     checked.append('file')
                     return self.response(BODY,dict(HEADERS, **{'X-SoHub-Answer':MESSAGE}))
-                if path.startswith('/api/v1/images/'):
+                if path == '/api/v1/deliveries.poll.v1?reception='+CONTACT:
+                    settings = {k+s: 4096 if s == '_limit' else 'auto'
+                                for k in ('text','image','form_file') for s in ('','_large','_limit')}
+                    body = dict(result=dict(reception=dict(contact_point_id=CONTACT,instance=instance,settings=settings)))
+                elif path.startswith('/api/v1/images/'):
                     self.assertEqual(headers['X-SoHub-Original'],other)
                     self.assertEqual(headers['X-SoHub-Attempt'],attempt)
                     checked.append('photo')
@@ -279,6 +295,8 @@ class FormFiles(unittest.TestCase):
             link = Workstation(root,gateway)
             self.addCleanup(link.close)
             link.refresh()
+            link.settings = dict(form_file_limit=8388608, form_file='auto')
+            link.call = Mock()
             channel = CHANNEL(io.BytesIO(),link)
             content = dict(type='text',version=1,text='File: "'+FILE+'"',answers=[dict(id='file',values=[FILE])])
             event = incoming(dict(message_id=MESSAGE,content=content,channel='phone',

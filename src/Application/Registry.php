@@ -23,6 +23,7 @@ final readonly class Registry
         private Actions $actions,
         private DeviceReport $deviceReport,
         private ?FolderRuns $runs = null,
+        private ?ReceptionSettings $reception = null,
     ) {}
 
     public function reportDevice(string $contextId, stdClass $report): void
@@ -152,6 +153,22 @@ final readonly class Registry
                 $this->access->current($contextId);
             }
             return $result;
+        });
+    }
+
+    public function reception(string $contextId, ?string $contact, ?stdClass $change): array
+    {
+        if ($change && (count((array)$change) !== 3 || !in_array($change->scope ?? null, ['server','device','contact'], true)
+            || !is_int($change->expected_revision ?? null) || $change->expected_revision < 0
+            || $change->expected_revision > 9007199254740991 || !(($change->settings ?? null) instanceof stdClass)
+            || !\Sowapps\SoHub\Protocol\ReceptionPolicy::valid((array)$change->settings))) throw Fault::invalid();
+        return $this->transaction->transaction(function () use ($contextId, $contact, $change) {
+            $caller = $this->access->current($contextId);
+            if (!$this->reception || !$caller->canChooseTiming()) throw Fault::denied();
+            if ($contact !== null) $this->access->target($caller, $contact);
+            $view = $this->reception->view($caller, $contact, $change);
+            if ($change) $this->access->current($contextId);
+            return $view;
         });
     }
 

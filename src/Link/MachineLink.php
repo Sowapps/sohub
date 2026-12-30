@@ -16,7 +16,10 @@ final readonly class MachineLink
     /** @param array<string, LocalDelivery> $bindings Indexed by the approved contact ID. */
     public function __construct(private DeliveryTransport $transport, private array $bindings,
         private ?DeliveryEvidence $prompt = null, private ?Cancellation $cancel = null,
-        private ?DraftTarget $draft = null, private ?PermissionRelay $permissions = null) {}
+        private ?DraftTarget $draft = null, private ?PermissionRelay $permissions = null)
+    {
+        if ($prompt instanceof ReceptionTarget) $prompt->configureReception(null);
+    }
 
     /** One bounded page. The caller schedules further polls and owns the cursor. */
     public function poll(?string $cursor = null, ?callable $retryRead = null, ?bool &$advanced = null,
@@ -29,6 +32,9 @@ final readonly class MachineLink
             $advanced = true;
         }
         $parameters = $cursor === null ? [] : ['cursor' => $cursor];
+        if ($this->prompt instanceof ReceptionTarget && count($this->bindings) === 1) {
+            $parameters['reception'] = array_key_first($this->bindings);
+        }
         $status = $this->prompt instanceof SteeringStatus && $this->prompt->hubQueue() ? $this->prompt : null;
         if ($status && count($this->bindings)===1) $parameters['hub_queue'] = array_key_first($this->bindings);
         if ($this->prompt instanceof NativeQueue && $this->prompt->nativeQueue() && count($this->bindings) === 1) {
@@ -49,6 +55,7 @@ final readonly class MachineLink
                 }
             }
         }
+        if (isset($parameters['reception'])) $this->prompt->configureReception($page['reception'] ?? null);
         if ($this->cancel?->beforeDelivery($page['items'])
             || ($this->draft && $this->transport instanceof DraftChannel && $this->transport->handleDraft($this->draft))
             || $this->permissions?->beforeDelivery()) {

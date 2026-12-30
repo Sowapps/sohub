@@ -9,6 +9,9 @@ enum AgentClient: string
     case Codex = 'codex';
     case Claude = 'claude';
 
+    private const int LINE_LIMIT = 1024;
+    public const int BODY_LIMIT = self::LINE_LIMIT - 45; // "[SoHub " + UUID + "] "
+
     public function cancelKey(): string
     {
         return match ($this) {
@@ -47,13 +50,13 @@ enum AgentClient: string
             if ($request->excerpt) {
                 $quote = ' · quoted text '.json_encode($request->excerpt, JSON_HEX_APOS | JSON_UNESCAPED_UNICODE
                     | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-                if (strlen($line.$quote.$end) <= 1024) {
+                if (strlen($line.$quote.$end) <= self::LINE_LIMIT) {
                     $line .= $quote;
                 }
             }
             $line .= $end;
         }
-        return strlen($line) <= 1024 ? $line : null;
+        return strlen($line) <= self::LINE_LIMIT ? $line : null;
     }
 
     // Claude can print the session name inside the upper rule. The plain

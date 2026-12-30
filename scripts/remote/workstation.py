@@ -19,6 +19,7 @@ import uuid
 from urllib.parse import quote, unquote, urlencode
 
 from exchange import Exchange, ReadPermissions, REACTION_ROUTES, TASK_ROUTES, check, identifier, seconds, stamp, write
+from reception import classify, explain, policy, Transfer
 
 HUB = 'sohub.forge.sowapps.com'
 MCP = 'sohub-mcp.forge.sowapps.com'
@@ -243,6 +244,7 @@ class Workstation:
     def __init__(self, root, gateway, introduction=None, permissions=None):
         private(root)
         self.downloads = []
+        self.settings = None
         self.pictures = {}
         self.permissions = permissions
         self.owner = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -280,7 +282,7 @@ class Workstation:
                                  state=self.state.setdefault('exchange', {}), save=self.save,
                                  paired_author='paired-author' in features,
                                  photos=self.collect if 'images' in features else None,
-                                 permissions=self.permissions)
+                                 permissions=self.permissions, prepare_message=self._represent)
         if 'notices' in self.state:
             self.exchange.state['notices'] = self.state.pop('notices')
         self.save()
@@ -290,6 +292,11 @@ class Workstation:
     def call(self, operation, params):
         for attempt in range(2):
             try:
+                if operation == 'deliveries.poll.v1':
+                    self.settings = None
+                    reply = self.gateway.call(operation, dict(params, reception=self.contact))
+                    self.settings = policy(reply['result'], self.contact, self.instance)
+                    return reply
                 return self.gateway.call(operation, params)
             except PermissionError:
                 # The next operation must verify the original binding again, even before the hourly check.
@@ -353,14 +360,60 @@ class Workstation:
                 raise
             size += len(body)
             check(0 < len(body) <= 8388608 and size <= 67108864 and time.time() < min(deadline, self.refresh_at))
+            self._mode('image', len(body), False)
             pictures[message, image] = (media, body, time.time()+600)
         self.pictures.update(pictures)
+
+    def reception(self, kind, size):
+        with self.lock:
+            check(self.exchange and time.time() < self.refresh_at and self.settings is not None)
+            return explain(self.settings, kind, size, images=self.exchange.photos is not None)
+
+    def _mode(self, kind, size, opening=True):
+        if opening:
+            # A recovery tool can run before the first normal poll after restart.
+            # Recheck overrides without touching dispatch, cursor or delivery evidence.
+            self.call('deliveries.poll.v1', {})
+        check(self.settings is not None)
+        mode = explain(self.settings, kind, size, opening)['mode']
+        check(mode != 'refuse')
+        return mode
+
+    def _store(self, body, extension):
+        self.expire()
+        check(len(self.downloads) < 32 and sum(size for _, size, _ in self.downloads)+len(body) <= 67108864)
+        setting = self.root / (identifier(self.contact)+'.transfer')
+        path = None
+        if os.path.lexists(setting):
+            name = read(setting).decode('utf-8').removesuffix('\n')
+            check(name and not any(ord(c)<32 or ord(c)==127 for c in name))
+            path = self.root / name
+        handle = Transfer(path, body, extension)
+        until = int(time.time()) + 600
+        self.downloads.append((handle, len(body), until))
+        return dict(path=handle.name, until=until)
+
+    def _represent(self, event, opening=False):
+        if event.get('kind') == 'peer':
+            return event
+        text = event['text']
+        data = text.encode('utf-8')
+        mode = self._mode(classify(text), len(data), opening)
+        if mode == 'inline':
+            return event
+        if mode == 'reference':
+            return dict(event, text='Read the full text through sohub_message with message_id='+event['id']+'.')
+        saved = self._store(data, 'txt')
+        if opening:
+            return dict(event, text_file=saved, text=None)
+        return dict(event, text='Read the complete UTF-8 message in the temporary file '+
+                    json.dumps(saved['path'], ensure_ascii=False)+'.')
 
     def original(self, message):
         with self.lock:
             self.refresh()
             record, _, candidates = self.exchange.original(message)
-            return record, candidates
+            return self._represent(record, True), candidates
 
     def photo(self, message, image, historical=False):
         with self.lock:
@@ -372,10 +425,14 @@ class Workstation:
             if historical:
                 record, attempt, _ = self.exchange.original(message)
                 check(identifier(image) in record.get('images', []))
-                return self.gateway.photo(image, attempt, message)
-            self.exchange.confirmed(message)
-            media, body, until = self.pictures[message, image]
-            check(time.time() < until)
+                media, body = self.gateway.photo(image, attempt, message)
+            else:
+                self.exchange.confirmed(message)
+                media, body, until = self.pictures[message, image]
+                check(time.time() < until)
+            if self._mode('image', len(body)) == 'file':
+                suffix = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[media]
+                return media, self._store(body, suffix)
             return media, body
 
     def download(self, file_id, answer=None):
@@ -397,16 +454,10 @@ class Workstation:
             check(time.time() < self.refresh_at and 0 < len(body) == metadata['size'] <= 8388608
                   and len(body) + sum(size for _, size, _ in self.downloads) <= 67108864
                   and hashlib.sha256(body).hexdigest() == metadata['digest'])
-            handle = tempfile.NamedTemporaryFile(prefix='sohub-form-', dir='/tmp')
-            try:
-                check(handle.write(body) == len(body))
-                handle.flush()
-                until = int(time.time()) + 600
-                self.downloads.append((handle, len(body), until))
-                return dict(metadata, id=file_id, path=handle.name, size=len(body), until=until)
-            except BaseException:
-                handle.close()
-                raise
+            mode = self._mode('form_file', len(body))
+            data = (dict(data=base64.b64encode(body).decode('ascii')) if mode == 'inline'
+                    else self._store(body, 'bin'))
+            return dict(metadata, id=file_id, size=len(body), **data)
 
     def step(self, emit):
         with self.lock:
@@ -489,6 +540,10 @@ class Standby:
     def publish(self, kind, arguments):
         check(self.link is not None)
         return self.link.publish(kind, arguments)
+
+    def reception(self, kind, size):
+        check(self.link is not None)
+        return self.link.reception(kind, size)
 
     def download(self, file_id, answer=None):
         check(self.link is not None)

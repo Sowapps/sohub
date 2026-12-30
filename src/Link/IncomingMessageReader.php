@@ -9,7 +9,7 @@ interface IncomingMessageReader
 {
     public function pairedReader(array $process): bool;
 
-    /** @return array{id:string,image_id:string,path:string,digest:string}|null Local verified transport only. */
+    /** Verified transport only. An explicit direct read can carry image bytes instead of a private path. */
     public function photo(string $contact, string $message, array $process, string $image): ?array;
 
     /** @param callable(array,int):bool $deliver True after the paired reader confirmed the entire page. */

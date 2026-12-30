@@ -28,6 +28,8 @@ if in_part core; then
     step php tests/reactions.php
     step python3 -IB tests/icons.py
     step php tests/terminal-batch.php
+    step php tests/terminal-reception.php
+    step python3 -IB tests/reception.py
     step php tests/tmux.php
     step php tests/port-driver.php
     step php tests/channel.php
@@ -88,6 +90,7 @@ if in_part access1; then
     step php tests/access.php --late
     step php tests/access.php --sharing
     step php tests/access.php --activity
+    step php tests/access.php --reception
     step php tests/access.php --quote
 fi
 if in_part access2; then

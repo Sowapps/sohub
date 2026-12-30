@@ -102,7 +102,7 @@ class Protocol(unittest.TestCase):
         self.assertNotIn('preview', schemas['sohub_plan']['plan']['required'])
         self.assertEqual(240, schemas['sohub_plan']['plan']['properties']['preview']['maxLength'])
         self.assertEqual({'sohub_post', 'sohub_plan', 'sohub_start', 'sohub_status', 'sohub_file', 'sohub_message', 'sohub_photo', 'sohub_captures',
-                          'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
+                          'sohub_reception', 'sohub_declare', 'sohub_tasks', 'sohub_task_update', 'sohub_reactions', 'sohub_react',
                           'sohub_peers', 'sohub_peer_send', 'sohub_question', 'sohub_resolve', 'sohub_route'},
                          {item['name'] for item in answers[1]['result']['tools']})
 
@@ -120,6 +120,13 @@ class Protocol(unittest.TestCase):
 
 
 class Dispatch(unittest.TestCase):
+    def test_reception_read_only(self):
+        query = dict(contact=str(uuid.uuid4()), kind='form_file', bytes=20)
+        with patch.dict(bridge, run=lambda *_: self.fail('Invalid simulation reached relay')):
+            for change in (dict(path='/tmp'), dict(kind='url'), dict(bytes=-1), dict(bytes=True), dict(bytes=8388609)):
+                self.assertTrue(invoke('sohub_reception', dict(query, **change))['isError'])
+        self.assertEqual(BRIDGE['reception'](query), (['reception', query['contact'], 'form_file', '20'], b''))
+
     def test_status_uses_loaded_schemas(self):
         tools = deepcopy(bridge['TOOLS'])
         post = tools['sohub_post']['schema']['properties']
@@ -718,6 +725,13 @@ class TerminalPhoto(unittest.TestCase):
                 self.assertNotIn(str(self.path), str(response))
 
     def test_bound_file(self):
+        direct = dict(id=self.args['reply'], image_id=self.args['image_id'], extension='png',
+                      data=base64.b64encode(self.body).decode(), digest=hashlib.sha256(self.body).hexdigest())
+        self.assertEqual(json.loads(AGENT['photo_content'](direct, direct['id'], direct['image_id']))['data'],
+                         direct['data'])
+        with self.assertRaises(ValueError):
+            AGENT['photo_content'](dict(direct, digest='a'*64), direct['id'], direct['image_id'])
+
         def read(**changes):
             return AGENT['photo_content'](dict(self.reply, **changes), self.args['reply'], self.args['image_id'])
 
