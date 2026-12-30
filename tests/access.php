@@ -30,6 +30,11 @@ try {
     $origin = 'https://hub.test';
     $web = new Web($f->registry, $f, $origin, live: Realtime::subscriptions(),
         enrollment: new \Sowapps\SoHub\Infrastructure\LocalEnrollment($f->registry));
+    if (in_array('--guides', $argv, true)) {
+        require __DIR__.'/access/guides.php';
+        echo "Device guide checks passed: $f->checks\n";
+        return;
+    }
     $identity = new BearerIdentity(new Database($db));
     $api = new Api($f->registry, $identity);
     $call = function (Operation $op, array $data, int $status = 200, string $actor = 'phone',

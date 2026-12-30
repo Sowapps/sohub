@@ -23,6 +23,13 @@ final readonly class Context
         public bool $administrator = false,
     ) {}
 
+    public function canManagePersonalDevice(): bool
+    {
+        return $this->source && !$this->represented && !$this->delegation
+            && in_array($this->channel, ['web','phone'], true)
+            && in_array(Operation::Devices, $this->operations, true);
+    }
+
     public function canChooseTiming(): bool
     {
         return $this->source && !$this->represented && !$this->delegation

@@ -136,6 +136,7 @@ final readonly class Web
     private function settings(Request $request, bool $dialogues): Response
     {
         $reception = $request->getPathInfo() === '/app/reception';
+        $guides = $request->getPathInfo() === '/app/guides';
         $headers = ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'];
         try {
             $context = $this->identity->authenticate($request, 'web');
@@ -147,7 +148,12 @@ final readonly class Web
             }
             $query = $request->server->get('QUERY_STRING', '');
             $contact = null;
-            if ($query !== '') {
+            if ($guides) {
+                if (!preg_match('/^device_id=([a-f0-9-]{36})$/D', $query, $match) || !Uuid::isValid($match[1])) {
+                    throw Fault::invalid();
+                }
+                $device = $match[1];
+            } elseif ($query !== '') {
                 if ($dialogues || !preg_match('/^contact_point_id=([a-f0-9-]{36})$/D', $query, $match) || !Uuid::isValid($match[1])) {
                     throw Fault::invalid();
                 }
@@ -160,7 +166,7 @@ final readonly class Web
                     throw Fault::invalid();
                 }
                 $change = Json::object(RequestBody::read($request));
-                if (!$dialogues && !$reception && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
+                if (!$dialogues && !$reception && !$guides && (count((array) $change) !== 2 || !is_int($change->expected_revision ?? null)
                     || $change->expected_revision < 0 || $change->expected_revision > 9007199254740991
                     || !in_array($change->mode ?? null, $contact ? ['queue','steer','native','inherit'] : ['queue','steer'], true))) {
                     throw Fault::invalid();
@@ -169,6 +175,9 @@ final readonly class Web
                 return new Response('', 405, $headers);
             } elseif (RequestBody::read($request) !== '') {
                 throw Fault::invalid();
+            }
+            if ($guides) {
+                return new JsonResponse($this->registry->guides($context, $device, $change), 200, $headers);
             }
             if ($reception) {
                 return new JsonResponse($this->registry->reception($context, $contact, $change), 200, $headers);
@@ -226,7 +235,7 @@ final readonly class Web
         if ($request->getRealMethod() !== 'GET' && $request->headers->get('Origin') !== $this->origin) {
             return new Response('', 403);
         }
-        if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues', '/app/reception'], true)) {
+        if (in_array($request->getPathInfo(), ['/app/preferences', '/app/dialogues', '/app/reception', '/app/guides'], true)) {
             return $this->settings($request, $request->getPathInfo() === '/app/dialogues');
         }
         if ($request->getPathInfo() === '/app/agents') {
@@ -438,6 +447,7 @@ final readonly class Web
             'phone.js' => 'text/javascript', 'launch.js' => 'text/javascript', 'share.js' => 'text/javascript', 'spoken.js' => 'text/javascript', 'peers.js' => 'text/javascript', 'theme.js' => 'text/javascript', 'preferences.js' => 'text/javascript', 'preferences.css' => 'text/css',
             'foreground.js' => 'text/javascript', 'personal.js' => 'text/javascript', 'inbox.js' => 'text/javascript', 'inbox.css' => 'text/css',
             'device-profile.js' => 'text/javascript',
+            'device-guides.js' => 'text/javascript',
             'capture.js' => 'text/javascript', 'capture-live.js' => 'text/javascript', 'capture.css' => 'text/css',
             'saved-screens.js' => 'text/javascript',
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',

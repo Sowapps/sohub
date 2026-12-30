@@ -24,7 +24,18 @@ final readonly class Registry
         private DeviceReport $deviceReport,
         private ?FolderRuns $runs = null,
         private ?ReceptionSettings $reception = null,
+        private ?DeviceGuides $guides = null,
     ) {}
+
+    public function guides(string $contextId, string $device, ?stdClass $change): array
+    {
+        if (!$this->guides) throw Fault::denied();
+        return $this->transaction->transaction(function () use ($contextId, $device, $change) {
+            $view = $this->guides->view($this->access->current($contextId), $device, $change);
+            if ($change) $this->access->current($contextId);
+            return $view;
+        });
+    }
 
     public function reportDevice(string $contextId, stdClass $report): void
     {

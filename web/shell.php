@@ -87,6 +87,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/touch.js"></script>
     <script defer src="/app/pictures.js"></script>
     <script defer src="/app/share.js"></script><?php endif ?>
+    <?php if ($managing && $viewer->canManagePersonalDevice()): ?><script defer src="/app/device-guides.js"></script><?php endif ?>
     <script defer src="/app/<?= $managing ? 'manage' : 'app' ?>.js"></script>
     <?php if (!$managing): ?>
     <link rel="stylesheet" href="/app/conversation.css">

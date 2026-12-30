@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Guides Sowapps</title>
+<style>
+:root{font:100%/1.45 system-ui,sans-serif;--surface:#fff;--floor:#edf5f8;--ink:#122f40;--accent:#075e93;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#142732;--floor:#0b1821;--ink:#eaf6ff;--accent:#7dceff}}
+*{box-sizing:border-box}body{max-width:440px;margin:12px auto;padding:8px;overflow-wrap:anywhere}
+main{border:1px solid var(--accent);border-radius:14px;background:var(--surface);padding:18px}
+h1{font-size:1.35rem;margin:0;color:var(--accent)}p,small,output{display:block;font-size:.875rem;margin:4px 0 8px}
+summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:700;color:var(--accent)}summary small{font-weight:400;color:var(--ink);margin:0}
+article{border-radius:10px;background:var(--floor);padding:10px;font-size:.9375rem}
+footer{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
+button{color:var(--accent);background:var(--surface);min-height:44px;border:1px solid var(--accent);border-radius:10px;padding:8px;font:inherit;font-weight:600;cursor:pointer}
+.primary{color:var(--surface);background:var(--accent)}button:disabled{opacity:.6}
+</style>
+<main id="guides"><h1>Guides Sowapps</h1>
+<strong>Pixel · Cet appareil</strong>
+<p>Les clients et assistants autorisés à voir cet appareil peuvent lire les guides adoptés. Aucune action ni permission ne s’active.</p>
+<output></output>
+<details open><summary>Présentation des plans ADP<small id="status">v1 adoptée · v2 recommandée</small></summary>
+<article>v2 · Présenter l’objectif en gras. Pour chaque lot, donner un résultat observable et sa durée dans un tableau. Indiquer les garanties, les limites, la progression prévue et le temps total. Préciser la décision attendue.</article>
+<footer id="actions"><button class="primary">Adopter v2</button><button>Refuser v2</button><button>Retirer v1</button></footer></details>
+<details><summary>Commandes de nuit<small>v1 disponible</small></summary><article>PN affiche un aperçu sans démarrage. GON réserve un seul départ à 23 h.</article></details>
+<details><summary>Documentation<small>v1 adoptée</small></summary><article>Donner la source, le comportement vérifié et les limites encore ouvertes.</article></details>
+<details><summary>PHP<small>v1 disponible</small></summary><article>Isoler les effets derrière un contrat et vérifier un succès et un refus.</article></details>
+<button onclick="location.reload()">Fermer</button></main>
+<footer><button id="failure">Simuler une coupure</button><button id="remote">Autre appareil</button></footer>
+<script>
+const find = query => document.querySelector(query);
+const statusLine = find('#status'), actions = find('#actions'), receipt = find('output');
+find('#failure').onclick = () => {
+    receipt.textContent = 'Résultat incertain. Vérifiez le choix enregistré.';
+    actions.innerHTML = '<button>Vérifier</button>';
+};
+find('#remote').onclick = () => {
+    find('strong').textContent = 'Orion · Autre appareil';
+    find('p').textContent = 'Cet appareil choisira les guides à adopter dans ses réglages.';
+    statusLine.textContent = 'v1 adoptée · v2 disponible';
+    actions.innerHTML = '<button>Recommander v2</button>';
+};
+actions.onclick = event => {
+    const target = event.target.textContent;
+    if(target==='Vérifier') return location.reload();
+    if(event.target.tagName !== 'BUTTON') return;
+    for(const button of actions.children) button.disabled = true;
+    receipt.textContent = 'Enregistrement…';
+    setTimeout(()=>{
+        receipt.textContent = 'Choix enregistré.';
+        statusLine.textContent = {'Adopter v2':'v2 adoptée','Refuser v2':'v1 adoptée · v2 refusée',
+            'Retirer v1':'v1 retirée','Recommander v2':'v1 adoptée · v2 recommandée'}[target];
+        actions.replaceChildren();
+    },900);
+};
+</script></html>

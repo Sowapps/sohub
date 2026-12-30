@@ -1,5 +1,9 @@
 # Interface guide
 
+## [Choosing a version](guides-r5.html#guides)
+
+Name the destination and show the retained version beside the offer. Keep the decision with the recipient. Hide actions already satisfied or denied and let someone decline an update without losing the previous version. Replace uncertain actions with a check of the stored choice.
+
 ## [Permission follow-up](permissions-r4.html#permission)
 
 Keep the last observed effect above the current native question. Require a new selection even for an identical prompt. Leave the live terminal accessible for independent inspection. An unconfirmed result must remain visible through a retry of the read. Keep delayed observations with the original session. Never replay a decision.

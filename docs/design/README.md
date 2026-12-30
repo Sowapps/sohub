@@ -1,5 +1,11 @@
 # Product design · 22 December 2026
 
+## [Sowapps guides](guides-r5.html#guides)
+
+In device settings the owner can recommend a module to another personal device. On the named recipient, review its text and version before adopting it. A single account-wide switch would lose both choices. Keep plan presentation and night commands independent. Disclose that authorized device readers can see adopted guides. Avoid unsolicited prompts. A refusal keeps the current version and suppresses repeat suggestions for the declined version. Withdrawal removes access through subsequent device reads. Both choices are reversible.
+
+The result names the device, module and saved revision. A stale or interrupted save leaves a read-only check in place. Never claim installation, use, permission or approval from a server response.
+
 ## [Receiving a message](reception-r3.html#reception)
 
 From session settings, select the receiving session, its device or the server. Server administrators can also open the server defaults from Administration. Inspect one content type at a time. Set the byte threshold, choose how to receive content on either side and save. Restore inheritance independently on each field. A code field follows the corresponding text field until someone specifies it at any applicable level.

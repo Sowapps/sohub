@@ -7,6 +7,7 @@ namespace Sowapps\SoHub\Infrastructure;
 use PDO;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Directory;
+use Sowapps\SoHub\Application\SowappsGuides;
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use stdClass;
 
@@ -70,6 +71,8 @@ final readonly class DirectoryQuery implements Directory
         $sql = match ($operation) {
             Operation::Devices => <<<SQL
                 SELECT r.id, r.revision, r.name, $sessionAccess AS session_access,
+                    (SELECT jsonb_object_agg(module, active_version) FROM device_guide
+                        WHERE device_id=r.id AND r.owner_id IS NOT NULL AND active_version IS NOT NULL) AS guides,
                     CASE WHEN r.owner_id IS NULL THEN 'organization' ELSE 'person' END AS owner_kind,
                     p.report || jsonb_build_object('synced_at',
                         to_char(p.synced_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) AS profile
@@ -160,6 +163,12 @@ final readonly class DirectoryQuery implements Directory
         foreach ($items as $index => $item) {
             if ($operation === Operation::Devices) {
                 if ($item['session_access'] === null) unset($items[$index]['session_access']);
+                unset($items[$index]['guides']);
+                if ($item['guides'] !== null) {
+                    $versions = json_decode($item['guides'], true, flags: JSON_THROW_ON_ERROR);
+                    $selected = SowappsGuides::selected($versions);
+                    if ($selected) $items[$index]['guides'] = $selected;
+                }
                 if (isset($item['profile'])) {
                     $items[$index]['profile'] = json_decode($item['profile'], true, flags: JSON_THROW_ON_ERROR);
                 } else {

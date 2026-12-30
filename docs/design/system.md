@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Device guides](guides-r5.html#guides)
+
+Reuse the device row action and settings dialog. Keep the device name, scope and one live result above a stack of disclosure rows. Each summary pairs the module with a wrapping version line. Show plain text on the floor surface. Keep the adoption button filled and refusal, withdrawal and verification outlined. Allow each 44 px control to wrap onto its own line.
+
 ## [Reception settings](reception-r3.html#reception)
 
 Use one expandable section with the existing accent and disclosure marker. Stack the destination and content selectors. Pair each 44 px field with a text button for inheritance and show its source just below. Use the floor surface to group these three fields. Keep Save and Cancel together with a live result line. In Administration replace the destination selector with the server name.
