@@ -2,15 +2,16 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{LocalPublisher, PublisherSession, SessionReply};
+use Sowapps\SoHub\Link\{LocalPublisher, VerifiedPublisherSession, SessionReply};
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
 // Companion of form-files-r27.py. All identities and the HTTPS listener are synthetic.
 if ($argc !== 4 || !ctype_digit($argv[3]) || (int)$argv[3] > 65535) throw new InvalidArgumentException();
-$session = new class($argv[2]) implements PublisherSession {
+$session = new class($argv[2]) implements VerifiedPublisherSession {
     public function __construct(public readonly string $contact) {}
     public function observe(): bool { return true; }
+    public function verifyContact(): void {}
 };
 $relay = new LocalPublisher($argv[1], $session, new SessionReply('https://localhost:1', 'fake',
     apiOrigin: 'https://127.0.0.1:'.$argv[3]));

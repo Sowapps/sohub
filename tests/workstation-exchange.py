@@ -68,6 +68,8 @@ class ExchangeTest(unittest.TestCase):
             expected = dict(delivery_id=self.item['id'], instance=self.binding[1])
             if self.paired:
                 expected['paired_author'] = True
+            if self.item.get('documents') is True:
+                expected['documents'] = True
             self.assertEqual(params['input'], expected)
             self.assertEqual(params['expected_revision'], 4)
             self.assertLessEqual(params['expires_at'], stamp(time.time() + 30))
@@ -98,6 +100,26 @@ class ExchangeTest(unittest.TestCase):
 
     def reply(self, **args):
         return self.exchange.publish('reply', dict({'reply': self.message, 'message': 'Terminé'}, **args))
+
+    def test_documents(self):
+        self.item['documents'] = True
+        first = dict(id=uid(),name='source.py',size=8388608)
+        docs = [first, dict(first,id=uid())]
+        self.dispatch['content']['documents'] = docs
+        self.loss = ACK
+        with self.assertRaises(OSError):
+            self.exchange.step(self.receive)
+        self.connect()
+        self.assertTrue(self.exchange.step(self.receive))
+        self.assertEqual([event['documents'] for event in self.events],[docs])
+        self.assertNotIn(first['name'], str(self.saved))
+        for invalid in [[], [first]*2, [dict(first,name='../bad')], [dict(first,size=True)],
+                        [dict(first,size=8388609)], [dict(first,name='é'*101)], [dict(first,path='/etc/file')]]:
+            with self.assertRaises(ValueError):
+                api['incoming'](dict(self.dispatch,content=dict(self.dispatch['content'],documents=invalid)))
+        for images in [[first['id']], [uid(),uid(),uid()]]:
+            with self.assertRaises(ValueError):
+                api['incoming'](dict(self.dispatch,content=dict(self.dispatch['content'],images=images)))
 
     def test_prepare_quoted_code_before_emission(self):
         source = '~~~php\necho 12;\n~~~'

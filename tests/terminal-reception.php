@@ -69,6 +69,36 @@ $policy = new TerminalReception(['form_file'=>'inline'], true, false, false);
 expectReception($policy->open('form_file', 65536) === 'inline' && $policy->open('form_file', 65537) === 'refuse',
     'Oversize direct attachment silently changed modes.');
 
+$document = ['id'=>(string) Uuid::v7(), 'name'=>'private.py', 'size'=>65537];
+$second = ['id'=>(string) Uuid::v7()] + $document;
+$mixed = $batch;
+$mixed['result']['following'][1]['content']['documents'] = [$document, $second];
+$member = $mixed['result']['following'][1]['message_id'];
+$parsed = SubmissionRequest::fromDispatch($mixed, $mixed['request_id'], batch: true);
+$row = $parsed->incomingPages()[0][2];
+expectReception($row['id'] === $member && array_column($row['documents'], 'id') === [$document['id'], $second['id']]
+    && $row['images'] === $mixed['result']['following'][1]['content']['images'], 'Mixed attachment order lost.');
+$tooMany = $mixed;
+$tooMany['result']['content']['documents'] = [['id'=>(string) Uuid::v7()] + $document, ['id'=>(string) Uuid::v7()] + $document];
+expectReception(!SubmissionRequest::fromDispatch($tooMany, $tooMany['request_id'], batch:true), 'Accepted five attachments.');
+$single = $one;
+$single['result']['content'] = ['type'=>'text','version'=>1,'text'=>'Read both','documents'=>[$document,$second]];
+[$input] = $render($single, []);
+expectReception(str_contains($input->text, 'sohub_file with reply='.$single['result']['message_id'])
+    && str_contains($input->text, $document['id'].', '.$second['id'])
+    && !str_contains($input->text, $document['name']) && !$stored, 'Document names or bytes reached the terminal.');
+expectReception(!$render($single, [], false) && !$render($single, ['form_file'=>'inline']),
+    'Unavailable or oversized forced inline document reached a client.');
+$unsafe = $single;
+$unsafe['result']['content']['documents'][0]['path'] = '/unexpected';
+expectReception(!SubmissionRequest::fromDispatch($unsafe, $unsafe['request_id']), 'Accepted a path from the sender.');
+$unsafe = $single;
+$unsafe['result']['content']['documents'][0]['name'] = '../other.py';
+expectReception(!SubmissionRequest::fromDispatch($unsafe, $unsafe['request_id']), 'Accepted a path in a display name.');
+[$input, $pointer] = $render($mixed, ['text'=>'reference']);
+expectReception(str_contains($input->text, 'sohub_message') && str_contains($input->text, 'sohub_file')
+    && !$pointer['read'] && count($pointer['photos']) === 1, 'Mixed reference dropped attachments or proved reading.');
+
 // The common discovery path needs only a substituted capability, no tmux or delivery.
 $target = new class implements DeliveryEvidence, ReceptionTarget {
     public ?array $selection = [];

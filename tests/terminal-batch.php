@@ -30,6 +30,7 @@ final class TerminalTransport implements DeliveryTransport
     public array $dispatch;
     public bool $advertised = true;
     public bool $quotes = false;
+    public bool $documents = false;
     public array $order = [];
     public array $input = [];
     public ?int $attemptAt = null;
@@ -47,6 +48,7 @@ final class TerminalTransport implements DeliveryTransport
                 'id'=>$first['id'], 'revision'=>1, 'instance'=>$first['instance'], 'contact_point_id'=>$first['contact_point_id'],
                 'expires_at'=>$first['submit_before'],
             ] + ($this->advertised ? ['batch_limit'=>5] : []) + ($this->quotes ? ['batch_replies'=>true] : [])
+                + ($this->documents ? ['documents'=>true] : [])
                 + (isset($first['content']['timing'])
                 ? ['guide_at'=>gmdate('Y-m-d\TH:i:s\Z'), 'steer_message'=>$first['message_id']] : [])]];
         } elseif ($operation === Operation::Dispatch) {
@@ -221,11 +223,14 @@ try {
     }
     $check($controls->presses === [null, 'native'] && $controls->reports === ['cancel'=>'sent','resume'=>'resumed'],
         'Separate manual, automatic and resume evidence');
-    $check(!isset($transport->input['batch_replies']), 'Legacy server never receives a new selector');
+    $check(!isset($transport->input['batch_replies']) && !isset($transport->input['documents']),
+        'Legacy server never receives a new selector');
+    $transport->documents = true;
     $transport->quotes = true;
     $transport->dispatch = $quoted['result'];
     (new MachineLink($transport,[$contact=>$open()]))->poll();
     $request = array_pop($prompt->writes);
+    $check($transport->input['documents'] === true, 'Missing chat document negotiation');
     $check($transport->input['batch_replies']===true && $request->parent===$firstQuote['id']
         && $request->following[1]->parent===$thirdQuote['id'], 'Negotiated quotes reach the paired prompt');
     foreach ([[true,true], [false,true], [true,false]] as [$server,$client]) {

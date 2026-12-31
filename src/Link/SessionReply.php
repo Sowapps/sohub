@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Link;
 
 use Sowapps\SoHub\Protocol\Contract;
+use Sowapps\SoHub\Protocol\Document;
 use Sowapps\SoHub\Protocol\Json;
 use Sowapps\SoHub\Protocol\Operation;
 use UnexpectedValueException;
 
 // Keep the session credential inside the adapter. Never accept a caller-selected device.
-final readonly class SessionReply implements SessionPublisher, FormFileReader, TaskPublisher, ReactionPublisher, SavedCaptureReader, TreePublisher
+final readonly class SessionReply implements SessionPublisher, FormFileReader, DocumentReader, TaskPublisher, ReactionPublisher, SavedCaptureReader, TreePublisher
 {
     private const VERSION = '2026-07-28';
     private HttpsEndpoint $endpoint;
@@ -43,6 +44,17 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
 
     public function formFile(string $id): array
     {
+        return $this->download($id, null);
+    }
+
+    public function document(string $id, string $message): array
+    {
+        Contract::declaration(['type'=>'string','format'=>'uuid'], $message);
+        return $this->download($id, $message);
+    }
+
+    private function download(string $id, ?string $message): array
+    {
         Contract::declaration(['type'=>'string','format'=>'uuid'], $id);
         if (!$this->files) throw new UnexpectedValueException('File service unavailable.');
         $bytes = '';
@@ -51,13 +63,14 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
         for ($read = 0; $read < 2; $read++) {
             $offset = strlen($bytes);
             $request = ['Accept: application/octet-stream'];
+            if ($message !== null) $request[] = 'X-SoHub-Answer: '.$message;
             if ($original) {
                 $request[] = 'X-SoHub-Offset: '.$offset;
                 $request[] = 'X-SoHub-Digest: '.$original['digest'];
             }
             $chunk = $this->files->request('/api/v1/form-files/'.$id, null, $request,
                 binary: true, responseHeaders: $headers);
-            $meta = self::attachment($headers, strlen($chunk), $offset);
+            $meta = self::attachment($headers, strlen($chunk), $offset, $message);
             $original ??= $meta;
             if ($meta !== $original) break;
             $bytes .= $chunk;
@@ -67,11 +80,11 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
                 return $meta + ['bytes'=>$bytes];
             }
         }
-        throw new UnexpectedValueException('Incomplete form attachment.');
+        throw new UnexpectedValueException('Incomplete attachment.');
     }
 
     /** Validate response metadata before a single byte is exposed to the local reader. */
-    private static function attachment(array $headers, int $length, int $offset): array
+    private static function attachment(array $headers, int $length, int $offset, ?string $message = null): array
     {
         $read = static function (string $key) use ($headers): string {
             $found = preg_grep('/^'.$key.':/i', $headers);
@@ -90,14 +103,22 @@ final readonly class SessionReply implements SessionPublisher, FormFileReader, T
             }
             $size = (int)$total;
         }
+        if ($message !== null) {
+            Document::metadata($name, $size);
+            if ($read('X-SoHub-Answer') !== $message || $media !== 'application/octet-stream') {
+                throw new UnexpectedValueException('Invalid document binding.');
+            }
+        } elseif (!in_array($media, ['image/jpeg','image/png','image/webp','text/plain','application/pdf'], true)
+            || strlen($name) > 1024 || !preg_match('/\S/u', $name)
+            || preg_match('~[\p{C}\p{Zl}\p{Zp}/\\\\]~u', $name) || in_array($name, ['.','..'], true)) {
+            throw new UnexpectedValueException('Invalid form attachment.');
+        }
         if (!preg_match('~^HTTP/1\.[01] 200(?: |$)~D', $headers[0] ?? '')
             || strtolower($read('Content-Type')) !== 'application/octet-stream'
-            || !in_array($media, ['image/jpeg','image/png','image/webp','text/plain','application/pdf'], true)
-            || rawurlencode($name) !== $encoded || strlen($name) > 1024 || !preg_match('/\S/u', $name)
-            || preg_match('~[\p{C}\p{Zl}\p{Zp}/\\\\]~u', $name) || in_array($name, ['.','..'], true)
+            || rawurlencode($name) !== $encoded
             || !$length || $size > 8388608 || $offset + $length > $size || !preg_match('/^[a-f0-9]{64}$/D', $digest)
             || (preg_grep('/^Content-Length:/i', $headers) && $read('Content-Length') !== (string)($size - $offset))) {
-            throw new UnexpectedValueException('Invalid form attachment.');
+            throw new UnexpectedValueException('Invalid attachment.');
         }
         return compact('name', 'media', 'digest', 'size');
     }

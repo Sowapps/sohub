@@ -403,10 +403,13 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
                     EXCHANGE['line'](context['excerpt'], 73)
                 fields.add('reply_context')
             if isinstance(item, dict) and 'answers' in item:
-                if 'structured' not in selector or len(items) != 1 or item.get('images') != []:
+                if 'structured' not in selector or len(items) != 1 or item.get('images') != [] or 'documents' in item:
                     raise ValueError()
                 EXCHANGE['form_answer'](message_id, item.get('in_reply_to'), item['answers'])
                 fields |= {'in_reply_to', 'answers'}
+            if 'documents' in item:
+                EXCHANGE['document_ids'](item['documents'], item['images'])
+                fields.add('documents')
             if (not isinstance(item, dict) or set(item) != fields
                     or EXCHANGE['identifier'](item['id']) in seen or not isinstance(item['images'], list)):
                 raise ValueError()
@@ -414,7 +417,7 @@ def incoming(binding, check, receipt, message_id, page=None, *, image_id=None, s
             for image in item['images']:
                 EXCHANGE['identifier'](image)
         if ((page == 1 and items[0]['id'] != message_id) or sum(len(item.get('text','').encode()) for item in items) > 4096
-                or sum(len(item['images']) for item in items) > 4 or not verified()):
+                or sum(len(item['images']) + len(item.get('documents', ())) for item in items) > 4 or not verified()):
             raise ValueError()
         print(json.dumps(answer, ensure_ascii=False), flush=True)
         channel.sendall(f'{message_id}/{page}\n'.encode())
@@ -473,9 +476,13 @@ def exchange(ledger, contact, wire, expected, resolved=None, download=None, task
     if 'id' in expected:
         LINKS['uuid_of'](answer['id'])
     if download:
-        file_id, verified = download
+        file_id, verified, message = download
         if answer['id'] != file_id or not verified():
             raise ValueError()
+        if (answer['media'] == 'application/octet-stream') != (message is not None):
+            raise ValueError()
+        if message is not None:
+            EXCHANGE['attachment_name'](answer['name'], 200)
         body = checked_data(answer, 65536) if 'data' in answer else checked_file(answer['path'], answer['digest'], 8388608)
         if len(body) != answer['size'] or not verified():
             raise ValueError()
@@ -538,16 +545,20 @@ def main(args):
     if MCP and not channel and len(args) == 4 and args[:2] == ['photo', contact]:
         return incoming((ledger,contact,client,pin), check, receipt, EXCHANGE['identifier'](args[2]),
                         image_id=EXCHANGE['identifier'](args[3]))
-    if len(args) == 3 and args[:2] == ['form-file',contact]:
+    document = len(args) == 4 and args[:2] == ['document',contact]
+    if document or (len(args) == 3 and args[:2] == ['form-file',contact]):
         file_id = EXCHANGE['identifier'](args[2])
         _, verified = private_reader((ledger,contact,client,pin), check, receipt)
         request = dict(contact=contact, form_file=file_id)
+        message = None
+        if document:
+            message = request['document_message'] = EXCHANGE['identifier'](args[3])
         if MCP and not channel:
             pid = int(pin[5])
             request['process'] = [pid, LINKS['proc'](pid)[21]]
         wire = json.dumps(request).encode()+b'\n'
         return exchange(ledger, contact, wire, {'id','name','media','digest','size','path','until'},
-                        download=(file_id, verified))
+                        download=(file_id, verified, message))
     if args == ['peers',contact]:
         data = json.loads(sys.stdin.buffer.read(512))
         _, verified = private_reader((ledger,contact,client,pin), check, receipt)

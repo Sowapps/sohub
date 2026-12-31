@@ -18,6 +18,9 @@ final readonly class TerminalEnvelope
         $ordered = $photos = [];
         $cue = $viaTool = $forcedText = $forcedImage = $fileCue = $legacyFile = false;
         foreach ([$original, ...$original->following] as $part) {
+            foreach ($part->documents as $document) {
+                if ($this->reception->open('form_file', $document->size) === 'refuse') return null;
+            }
             $kind = ReceptionPolicy::kind($part->text);
             $choice = $this->reception->explain($kind, strlen($part->text), ($this->literal)($part) !== null);
             $mode = $choice['mode'];
@@ -30,7 +33,7 @@ final readonly class TerminalEnvelope
                 $part = $part->withTextFile(($this->store)('txt', $part->text));
                 $fileCue = true;
             }
-            if ($part->images) {
+            if ($part->images || $part->documents) {
                 $paths = [];
                 foreach ($part->images as $id) {
                     if (!$this->images || time() >= $part->deadline) throw new LinkUnavailable();

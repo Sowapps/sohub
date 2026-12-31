@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{HostSession, LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
+use Sowapps\SoHub\Link\{DocumentReader, HostSession, LocalDelivery, LocalPublisher, NativeTranscript, SavedCaptureReader, SessionPublisher, Submission, SubmissionRequest, TmuxPrompt, TurnBuffer};
 
 require_once __DIR__.'/terminal-batch.php';
 
@@ -34,6 +34,9 @@ switch (trim($line)) {
         if ($group) {
             $payload['result']['content']['text'] = "/private\n".str_repeat("é\t", 1362).'!';
             $payload['result']['following'][0]['content']['text'] = str_repeat('b', 4095).'🔔';
+            $payload['result']['following'][0]['content']['documents'] = [[
+                'id'=>(string) Symfony\Component\Uid\Uuid::v7(), 'name'=>'Étude.js', 'size'=>8,
+            ]];
             $payload['result']['following'][0]['reply_context'] = [
                 'id'=>(string) Symfony\Component\Uid\Uuid::v7(), 'excerpt'=>'Earlier question'];
         }
@@ -85,7 +88,15 @@ switch (trim($line)) {
         $prompt->attach($checkpoint);
         $driver = new LocalDelivery($directory.'/ledger', $session->contact, $session->instance, $prompt);
         $prompt->relay(static fn () => throw new LogicException('Early reply.'));
-        $catalogue = new class implements SessionPublisher, SavedCaptureReader {
+        $catalogue = new class($last->following[0] ?? null) implements SessionPublisher, SavedCaptureReader, DocumentReader {
+            public function __construct(private ?SubmissionRequest $member) {}
+            public function document(string $id, string $message): array
+            {
+                if ($this->member?->message !== $message || $this->member->documents[0]->id !== $id) throw new LogicException();
+                $bytes = "data\0raw";
+                return ['name'=>'Étude.js', 'media'=>'application/octet-stream',
+                    'digest'=>hash('sha256', $bytes), 'bytes'=>$bytes];
+            }
             public array $pending = [];
             public function publish(string $id, string $expires, string $text, ?array $form=null, ?string $reply=null,
                 ?bool $caption=null, array $images=[], ?stdClass $actions=null, ?stdClass $operation=null): never

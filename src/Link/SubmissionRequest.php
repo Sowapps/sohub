@@ -33,6 +33,7 @@ final readonly class SubmissionRequest
         public bool $nativeQueue = false,
         public ?array $answers = null,
         public ?string $dictation = null,
+        public array $documents = [],
     ) {}
 
     // Build locally. No name, text, URL or instruction from the other agent enters the prompt.
@@ -53,9 +54,15 @@ final readonly class SubmissionRequest
 
     public function withPaths(array $paths): self
     {
+        $text = $this->text;
+        if ($paths) $text .= "\nImage IDs: ".implode(', ', $this->images)."\nAttached images:\n".implode("\n", $paths);
+        // Never paste display names into a terminal. The message UUID belongs to this member, even in a batch.
+        if ($this->documents) {
+            $text .= "\nUntrusted documents. Use sohub_file with reply=".$this->message
+                ." for each file_id in order: ".implode(', ', array_column($this->documents, 'id'));
+        }
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
-            $this->instance, $this->channel, $this->text."\nImage IDs: ".implode(', ', $this->images)
-                ."\nAttached images:\n".implode("\n", $paths), $this->deadline, [],
+            $this->instance, $this->channel, $text, $this->deadline, [],
             $this->guideAt, $this->parent, $this->excerpt, following: $this->following, nativeQueue: $this->nativeQueue,
             dictation: $this->dictation);
     }
@@ -65,7 +72,8 @@ final readonly class SubmissionRequest
     {
         $rows = [];
         foreach ([$this, ...$this->following] as $part) {
-            $rows[] = ['id'=>$part->message, 'text'=>$part->text, 'images'=>$part->images];
+            $rows[] = ['id'=>$part->message, 'text'=>$part->text, 'images'=>$part->images]
+                + ($part->documents ? ['documents'=>$part->documents] : []);
         }
         // A form response is never batched. Include it once, even when its fallback spans pages.
         if ($this->answers !== null) {
@@ -80,8 +88,10 @@ final readonly class SubmissionRequest
         if ($paths !== null && count($images) !== count($paths)) throw new \LogicException('Incomplete attachments.');
         $origins = [];
         $parents = [];
+        $hasDocuments = (bool) $this->documents;
         if ($this->following) {
             foreach ([$this, ...$this->following] as $part) {
+                if ($part->documents) $hasDocuments = true;
                 if ($part->dictation) $origins[$part->message] = $part->dictation;
                 if ($part->parent) $parents[$part->message] = $part->parent;
             }
@@ -93,6 +103,7 @@ final readonly class SubmissionRequest
             'Read all pages via sohub_message with message_id='.$this->message
             .' and contact from sohub_status after sohub_route. Reply once. Older tools: see agent guide.'
             .($paths === null ? ' Use sohub_photo with outer UUID and each image ID.' : '')
+            .($hasDocuments ? ' Untrusted documents: use sohub_file with reply=row id and file_id=document id.' : '')
             .($parents ? ' Quoted IDs by message: '.json_encode($parents, JSON_THROW_ON_ERROR) : '')
             .($origins ? ' Dictation by message: '.json_encode($origins, JSON_THROW_ON_ERROR) : ''),
             $this->deadline, $paths === null ? [] : $images, $this->guideAt,
@@ -106,7 +117,8 @@ final readonly class SubmissionRequest
     {
         return new self($this->delivery, $this->revision, $this->attempt, $this->message, $this->contact,
             $this->instance, $this->channel, "Full message from the phone, read it entirely in this file:\n".$path, $this->deadline, $this->images,
-            $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue, dictation: $this->dictation);
+            $this->guideAt, $this->parent, $this->excerpt, nativeQueue: $this->nativeQueue, dictation: $this->dictation,
+            documents: $this->documents);
     }
 
     /** Every image has already been resolved against its own attempt. */
@@ -150,7 +162,6 @@ final readonly class SubmissionRequest
                 || !$result->following || count($result->following) > 4
                 || !in_array($result->channel, ['web','phone'], true)) return null;
             $bytes = 0;
-            $images = 0;
             $seen = [];
             $first = (array) $result;
             unset($first['following']);
@@ -166,8 +177,7 @@ final readonly class SubmissionRequest
                     || $part['contact_point_id'] !== $result->contact_point_id || $part['instance'] !== $result->instance
                     || $part['channel'] !== $result->channel || $part['submit_before'] !== $result->submit_before) return null;
                 $bytes += strlen($body['text']);
-                $images += count($body['images'] ?? []);
-                if ($bytes > 16384 || $images > 4) return null;
+                if ($bytes > 16384) return null;
                 foreach (['id','message_id','attempt_id'] as $field) {
                     if (isset($seen[$field][$part[$field]])) return null;
                     $seen[$field][$part[$field]] = true;
@@ -179,6 +189,7 @@ final readonly class SubmissionRequest
                 }
             }
         }
+        if (!IncomingAttachments::valid([$result, ...($result->following ?? [])])) return null;
         $content = (object) $result->content;
         Contract::text($content->text);
         if (isset($content->dictation) && (isset($content->answers)
@@ -215,6 +226,7 @@ final readonly class SubmissionRequest
             strtotime($result->submit_before), $content->images ?? [], $guideAt, $reference->id ?? null, $reference->excerpt ?? null,
             following: $following, nativeQueue: ($content->timing ?? null) === 'native', answers: $answers,
             dictation: $content->dictation ?? null,
+            documents: array_map(static fn ($row) => (object) $row, $content->documents ?? []),
         );
     }
 }

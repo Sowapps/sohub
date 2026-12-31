@@ -10,7 +10,7 @@ WEB = re.compile(r'\b(?:WebPush|Realtime|TerminalImage|LocalEnrollment|LocalAgen
 PROTECTED = ('MachineLink LocalDelivery HostSession LocalPublisher IncomingMessageReader PeerNotices PeerReadiness SubmissionRequest GuardedPrompt '
              'DeliveryReadiness DeliveryEvidence DeliveryTransport PublisherSession SessionPublisher SessionBinding BatchPrompt '
              'CancelChannel CancelTarget ResumeTarget Cancellation DraftChannel DraftTarget SteeringStatus SavedCaptureReader '
-             'PermissionChannel PermissionTarget PermissionRelay').split()
+             'PermissionChannel PermissionTarget PermissionRelay DocumentReader IncomingAttachments').split()
 
 
 def check():

@@ -14,11 +14,10 @@ import sys
 import tempfile
 import threading
 import time
-import unicodedata
 import uuid
 from urllib.parse import quote, unquote, urlencode
 
-from exchange import Exchange, ReadPermissions, REACTION_ROUTES, TASK_ROUTES, check, identifier, seconds, stamp, write
+from exchange import Exchange, ReadPermissions, REACTION_ROUTES, TASK_ROUTES, attachment_name, check, identifier, seconds, stamp, write
 from reception import classify, explain, policy, Transfer
 
 HUB = 'sohub.forge.sowapps.com'
@@ -93,12 +92,13 @@ def attachment(reply, headers):
     """Validate metadata independently of the untrusted upload name. Never use it as a path."""
     check(reply.status == 200 and reply.getheader('Content-Type', '').lower() == 'application/octet-stream')
     media = reply.getheader('X-SoHub-Media')
-    check(media in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))
+    opaque = media == 'application/octet-stream'
+    check(('X-SoHub-Answer' in headers) if opaque else
+          media in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))
     encoded = reply.getheader('X-SoHub-Name', '')
     name = unquote(encoded, errors='strict')
-    check(name.strip() and quote(name, safe='') == encoded and len(name.encode()) <= 1024
-          and name not in ('.', '..') and all(c not in '/\\' and unicodedata.category(c)[0] != 'C'
-          and unicodedata.category(c) not in ('Zl','Zp') for c in name))
+    attachment_name(name, 200 if opaque else 1024)
+    check(quote(name, safe='') == encoded)
     digest = reply.getheader('X-SoHub-Digest')
     check(isinstance(digest, str) and re.fullmatch('[a-f0-9]{64}', digest))
     if 'X-SoHub-Answer' in headers:
@@ -435,7 +435,7 @@ class Workstation:
                 return media, self._store(body, suffix)
             return media, body
 
-    def download(self, file_id, answer=None):
+    def download(self, file_id, answer=None, *, document=None):
         with self.lock:
             self.expire()
             if answer is not None:
@@ -444,6 +444,10 @@ class Workstation:
             path = '/api/v1/form-files/' + identifier(file_id)
             headers = {'X-SoHub-Answer':identifier(answer)} if answer is not None else {}
             metadata, body = self.gateway.request('attachment', path, None, headers)
+            check((metadata['media'] == 'application/octet-stream') == (document is not None))
+            if document is not None:
+                check(answer is not None and document['id'] == file_id and
+                      all(metadata[key] == document[key] for key in ('name', 'size')))
             # A short response is private until the complete digest and binding match.
             if len(body) < metadata['size']:
                 check(time.time() < self.refresh_at)
@@ -545,9 +549,9 @@ class Standby:
         check(self.link is not None)
         return self.link.reception(kind, size)
 
-    def download(self, file_id, answer=None):
+    def download(self, file_id, answer=None, *, document=None):
         check(self.link is not None)
-        return self.link.download(file_id, answer)
+        return self.link.download(file_id, answer, document=document)
 
     def original(self, message):
         check(self.link is not None)

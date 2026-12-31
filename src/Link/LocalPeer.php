@@ -28,7 +28,7 @@ final class LocalPeer
         $fields = match ($args[4] ?? '') {
             'permission' => 7,
             'form-file' => 8,
-            'message', 'photo', 'captures', 'reception' => 9,
+            'message', 'photo', 'captures', 'reception', 'document' => 9,
             default => 0,
         };
         if (count($args) !== $fields
