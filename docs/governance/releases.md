@@ -1,5 +1,19 @@
 # Release scope and deferred work
 
+## 31 December intake after r7
+
+Documentation only. The [source register](../spec/decisions-2026-12-31.md) and [design practice](changes.md#31-december-2026--establish-the-need-before-design) leave v1.3.0-r7 at 24 of 24 (100%). No new build, deployment or installation. Review the following differences before assigning work.
+
+| Horizon | Outstanding scope |
+| --- | --- |
+| Unassigned | [HO-008 and HO-009](../spec/target/hosts.md#ho-008-conversation-at-creation) · Conversation at creation, initial context and launch settings |
+| Unassigned | [AC-006 and AC-007](../spec/target/access.md#ac-006-personal-assistant-without-a-running-workstation) · Personal assistant access and a proposed provider experiment |
+| Unassigned | [SV-011](../spec/target/services.md#sv-011-general-document-intake), [SV-010](../spec/target/services.md#sv-010-inert-storage-and-explicit-use) and [MB-006](../spec/target/mobile.md#mb-006-share-a-document-into-a-conversation) · General documents, inert handling and incoming Android shares |
+| Unassigned | [SV-012](../spec/target/services.md#sv-012-extensible-service-offers) and [SV-014](../spec/target/services.md#sv-014-media-production) · Additional network services and a media proposal to evaluate |
+| Later | [SV-013](../spec/target/services.md#sv-013-apply-client-integration-settings) · Apply and verify client settings |
+
+Keep [physical launch evidence](../spec/target/hosts.md#ho-001-reach-a-launched-agent-on-other-hosts), [external caller checks](../spec/target/access.md#ac-001-external-caller-compatibility) and all earlier outstanding items separate. A scoped review cannot settle them.
+
 ## v1.3.0-r7 · From launch to conversation
 
 31 December 2026 · Three additional journeys cover verified presence after a start, return to the correct conversation and terminal zoom. The starting scope is 21 of 24 (88%, previously 21 of 21). Implemented 24 of 24 (100%). [Acceptance](acceptance.md#from-launch-to-conversation) distinguishes simulated hosts and browsers from physical installations. Supervisor continuity and migration recovery add no functional journeys. No stable publication or native Android change. Keep [physical host verification](../spec/target/hosts.md#ho-001-reach-a-launched-agent-on-other-hosts) open.

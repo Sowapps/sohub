@@ -1,5 +1,7 @@
 # Resume here · 31 December 2026
 
+After r7, start with the [dated sources](../../docs/spec/decisions-2026-12-31.md) and [open differences](../../docs/governance/releases.md#31-december-intake-after-r7). Check the [scope questions](../../docs/guides/functional.md#frame-the-need-before-choosing-a-solution) before designing a new journey or changing one. Compare the selected target with current evidence. A proposed provider experiment or media trial has no implementation approval. The deployed application and client settings are unchanged by this documentation update.
+
 For **v1.3.0-r7** read the [upgrade guide](../../docs/install.md#upgrading-to-v130-r7), [recovery checkpoints](../../docs/forge-migration.md) and [acceptance cases](../../docs/governance/acceptance.md#from-launch-to-conversation). A successful launch does not prove presence. Check the original [detail receipt](../../docs/protocol/launches.md#session-evidence-from-r7) and the currently authorized session. The local wrapper and device registration require host approval. Avoid replay after uncertainty.
 
 For **v1.3.0-r6** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r6), the [acceptance cases](../../docs/governance/acceptance.md#responsiveness-and-reliability) and [launcher separation](../../scripts/dev/README.md#supervisor-handover). Check the running MCP schema before expecting per-lot reporting. A live process may still advertise the older contract.
