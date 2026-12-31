@@ -36,11 +36,13 @@ final readonly class TmuxEditor
         $this->process = $identity;
     }
 
-    private function foreground(): ?string
+    private function foreground(): string|false|null
     {
-        $pid = trim(TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane, '#{pane_pid}']) ?? '');
+        $raw = TmuxCommand::run($this->socket, ['display-message', '-p', '-t', $this->pane, '#{pane_pid}']);
+        if ($raw === null) return null;
+        $pid = trim($raw);
         if (!ctype_digit($pid)) {
-            return null;
+            return false;
         }
         $leader = $pid;
         $fields = $this->stat($leader);
@@ -49,12 +51,12 @@ final readonly class TmuxEditor
                 || @readlink('/proc/'.$leader.'/exe') !== realpath('/bin/bash')
                 || $fields[4] !== $leader || $fields[5] !== $leader || $fields[7] === $leader
                 || !ctype_digit($fields[7])) {
-                return null;
+                return false;
             }
             $pid = $fields[7];
             $child = $this->stat($pid);
             if (!$child || $child[3] !== $leader || $child[6] !== $fields[6]) {
-                return null;
+                return false;
             }
             $fields = $child;
         }
@@ -62,7 +64,7 @@ final readonly class TmuxEditor
         if (!$fields || $fields[1] !== '('.$this->client->value.')'
             || $fields[4] !== $pid || $fields[5] !== $leader || $fields[7] !== $pid
             || @readlink('/proc/'.$pid.'/exe') !== $this->executable) {
-            return null;
+            return false;
         }
         return $pid.'/'.$fields[21].'/'.$leader;
     }
@@ -126,18 +128,25 @@ final readonly class TmuxEditor
     public function publisherProcess(): array
     {
         // Identity only: a resumed link binds its publisher while the owner reads history.
-        if (!$this->target->attached() || $this->foreground() !== $this->process) {
-            throw new InvalidArgumentException('No foreground client.');
-        }
+        $verified = BindingProbe::confirm($this->owner(...));
+        if ($verified === null) throw new BindingUnavailable('Foreground client unavailable.');
+        if (!$verified) throw new InvalidArgumentException('No foreground client.');
         [$pid, $started] = explode('/', $this->process);
         return [(int)$pid, $started];
     }
 
-    public function owns(string $file, string $thread): bool
+    private function owner(): ?bool
     {
-        if (!$this->target->attached() || $this->foreground() !== $this->process) {
-            return false;
-        }
+        $owner = $this->target->owner();
+        if ($owner !== true) return $owner;
+        $foreground = $this->foreground();
+        return $foreground === null ? null : $foreground === $this->process;
+    }
+
+    public function owns(string $file, string $thread): ?bool
+    {
+        $owner = $this->owner();
+        if ($owner !== true) return $owner;
         [$pid, $started] = explode('/', $this->process);
         if ($this->client === AgentClient::Claude) {
             $root = dirname($file, 3);
@@ -146,7 +155,9 @@ final readonly class TmuxEditor
                 || realpath($record) !== $record || !is_file($record)) {
                 return false;
             }
-            $data = json_decode((string) @file_get_contents($record, false, null, 0, 65536), true);
+            $raw = @file_get_contents($record, false, null, 0, 65536);
+            if ($raw === false || $raw === '') return null;
+            $data = json_decode($raw, true);
             return ($data['sessionId'] ?? null) === $thread && ($data['pid'] ?? null) === (int) $pid
                 && ($data['procStart'] ?? null) === $started;
         }
@@ -157,7 +168,7 @@ final readonly class TmuxEditor
                 $logs[$path] = true;
             }
         }
-        return CodexLogs::matches($file, $thread, array_keys($logs));
+        return CodexLogs::observe($file, $thread, array_keys($logs));
     }
 
     public function matches(?string $draft = null, bool $guiding = false, array $queue = []): bool
@@ -437,9 +448,9 @@ final readonly class TmuxEditor
     {
         $guiding = $running !== null;
         $valid = function () use ($session, $request, $transcript, $running): bool {
-            $transcript->verify();
+            $transcript->verify(beforeWrite: true);
             return $transcript->editor === $this && ($running === null
-                ? $transcript->idle() : $transcript->running($request->guideAt ?? (time()+1)) === $running)
+                ? $transcript->idle() : $transcript->running($request->guideAt ?? (time()+1), beforeWrite: true) === $running)
                 && $session->active() && $session->binding === $this->target
                 && $request->contact === $session->contact && $request->instance === $session->instance
                 && time() < $request->deadline;

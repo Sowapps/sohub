@@ -5,6 +5,8 @@ Use `python3 -IB scripts/dev/relay-check.py --batch first second` for several kn
 
 `last_renderer_event` is the latest recognized transition in the last 32 KiB of the private relay log. A null result means no evidence. A timeout, renderer or pipe failure is independent of chat. The relay retries checks on its own. A `ready` transition means only the renderer passed its check. Confirm a fresh image in the live viewer. The diagnostic never emits log text or changes reload eligibility.
 
+`last_binding_event` reports the latest local [binding retry](links.md) in the same window. `last_supervisor_event` reports the controller's last recognized recovery or refusal. Each field can read `recovered`, `changed`, `unavailable` or null. A retry can recover while the other check still fails. A direct first-pass refusal need not emit a retry event. These observations cannot establish the cause of an interruption, current access, delivery of a reply or permission to reload.
+
 `scripts/dev/relay-check.py` tells whether one [managed relay](links.md) is healthy, runs outdated code and can be reloaded. It changes nothing, sends no signal and never prompts.
 
 ```sh

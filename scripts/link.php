@@ -2,7 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
-use Sowapps\SoHub\Link\{AgentClient, HttpsDeliveryTransport, LinkThrottled, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
+use Sowapps\SoHub\Link\{AgentClient, BindingUnavailable, HttpsDeliveryTransport, LinkThrottled, LinkUnavailable, LocalDelivery, MachineLink, NativeTranscript,
     SessionReply, TmuxPane, TmuxPrompt, HostSession};
 
 require_once dirname(__DIR__).'/vendor/autoload.php';
@@ -175,6 +175,10 @@ try {
     if ($checkpoint && is_string($turns) && ctype_digit($turns) && (int)$turns >= 3) {
         try {
             $prompt->attach($log->turnBuffer((int)$turns,$session));
+        } catch (BindingUnavailable $pending) {
+            // A missing local observation leaves the verified frame and
+            // original turn buffer intact. Never submit from the buffer.
+            throw $pending;
         } catch (Throwable $unrelated) {
             $checkpoint = false;
             throw $unrelated;
@@ -307,12 +311,13 @@ try {
         // Only a controller with a complete frame can retry. No new enrollment.
         $status = 76;
     } elseif (!$checkpoint && ($resuming ?? false) && $managed && getenv('SOHUB_RECOVER_SIGNALS') === '1'
-        && ($failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
-        // Discovery can fail before the replacement publisher exists.
+        && (!$stop || $interrupted)
+        && ($failure instanceof LinkUnavailable || $failure instanceof LinkThrottled || $failure instanceof BindingUnavailable)) {
+        // Only the controller can recover the previous complete frame.
         $status = 76;
     } elseif ($checkpoint && (!$stop || $interrupted) && $session?->active()
         && (!($resuming ?? false) || ($connected ?? false)
-            || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled)) {
+            || $failure instanceof LinkUnavailable || $failure instanceof LinkThrottled || $failure instanceof BindingUnavailable)) {
         // Only a source location, never the exception text, arguments or transcript.
         fwrite(STDERR, sprintf("Relay interruption at %s:%d.\n", basename($failure->getFile()), $failure->getLine()));
         fwrite(STDERR, "Reconnecting the same session.\n");

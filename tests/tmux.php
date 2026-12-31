@@ -145,6 +145,9 @@ try {
     $direct->read($turn);
     $offset = $direct->position();
     $check(!$turn->received() && $offset === strlen(json_encode($event('task_started')))+1, 'Wait for complete compaction');
+    $probe = require __DIR__.'/binding.php';
+    $probe($directory, $socket, $tmux, $check, $direct);
+    $check(!$turn->received() && $direct->position() === $offset, 'A probe cannot acknowledge or advance a pending turn');
     file_put_contents($logPath,"\n",FILE_APPEND);
     $direct->read($turn);
     $check(!$turn->received() && $direct->position()===$offset+2102439, 'No receipt from history');
@@ -301,8 +304,14 @@ try {
     $check(!$match($root,$parent,[$other]), 'Require the original root');
     $write((string) Uuid::v7());
     $check(!$match($root,$parent,[$root,$other]), 'Reject another root');
+    $observe = Sowapps\SoHub\Link\CodexLogs::observe(...);
+    $check($observe($root,$parent,[$root,$other]) === false, 'Another root is a definitive refusal');
     file_put_contents($other, 'incomplete');
     $check(!$match($root,$parent,[$root,$other]), 'Reject incomplete child metadata');
+    $check($observe($root,$parent,[$root,$other]) === null, 'A partial child header can finish');
+    $check($observe($root,$parent,[$other]) === false, 'A partial child cannot excuse a missing parent');
+    $write($parent);
+    $check($observe($root,$parent,[$root,$other]) === true, 'Require the full matching child header');
 } finally {
     unlink($root);
     unlink($other);

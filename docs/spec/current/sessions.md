@@ -8,6 +8,8 @@ An outbound [host link](../../link.md) exposes eligible contacts. Pairing binds 
 
 The [managed link](../../links.md) can recover an interrupted relay with evidence of the original target and a current grant. A technical reconnect differs from a fresh enrollment. After expiry, renewal requires fresh authority. Discovery of another thread cannot transfer private input or approval. History and filing depend on access and retention. Check [link continuity](../../../tests/links.py), [changed owners](../../../tests/reconnect.py) and [filing](../../../tests/access/filing.php).
 
+From v1.3.0-r6 the relay can repeat an inconclusive local ownership check twice for Codex or Claude. Each attempt requires the original identity. A mismatch refuses the observation immediately. The [isolated terminal exercise](../../../tests/binding.php) injects a timeout, persistent loss and a changed owner during [a pending turn](../../../tests/tmux.php). Rechecking identity cannot initiate or repeat delivery.
+
 ## Choosing the client path
 
 A [remote terminal](../../remote.md) still checks its local pane and native transcript. The [standalone workstation](../../workstation.md) can connect a Claude channel over outbound HTTPS without a terminal relay. Enrollment, lease, gateway credentials and application authorization have separate lifetimes. Available tools, steering, terminal controls and [quota evidence](../../connections.md) vary by connection. Unknown or stale readings cannot establish current capacity.
