@@ -161,6 +161,17 @@ module.exports = async function phone(context, base) {
             const current = await caches.match('/app/share/pending',{cacheName:'sohub-share'});
             return current?.headers.get('X-Share');
         },kind);
+        await page.evaluate(async()=>{
+            const profile=await caches.open('sohub-share-view');
+            await profile.put('/app/share/owner',new Response(document.body.dataset.owner,
+                {headers:{'X-SoHub-View':crypto.randomUUID()}}));
+        });
+        assert.equal(await share('documents'),undefined,'A stale session cannot accept a document');
+        await page.evaluate(async()=>{
+            const profile=await caches.open('sohub-share-view');
+            await profile.put('/app/share/owner',new Response(document.body.dataset.owner,
+                {headers:{'X-SoHub-View':document.body.dataset.scope}}));
+        });
         assert(await share('photo'));
         point.capabilities.push('image.receive.v1');
         await page.reload();

@@ -110,6 +110,8 @@ const recovery = (() => {
         return crypto.subtle.decrypt({name:'AES-GCM',iv:part.iv,additionalData:purpose(name,id)},key,bytes);
     }
     function draft(chat) {
+        // A shared selection is committed as a whole after the last file.
+        if (chat.importing) return;
         if (blocked || !canWrite(chat.point)) return;
         if (!chat.initialized && !chat.authorized && !chat.release) {
             // No current history means an older encrypted draft may exist.
@@ -132,7 +134,7 @@ const recovery = (() => {
         const save = async () => {
             try {
                 const files = images.map(({id,file})=>({id,type:file.type}));
-                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice})));
+                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice,share:chat.importedShare})));
                 const parts = [];
                 for (const image of images) {
                     if (revision !== chat.draftRevision || blocked) return;
@@ -163,7 +165,7 @@ const recovery = (() => {
                 }
             }
         };
-        void save();
+        return save();
     }
     async function readDraft(chat) {
         if (chat.draftRevision || chat.text || chat.files?.length || chat.reply) {
@@ -175,6 +177,7 @@ const recovery = (() => {
         let text, reply, voice, files = [];
         if (saved) {
             const contents = JSON.parse(new TextDecoder().decode(await openPart(name,saved.body)));
+            chat.importedShare = contents.share;
             text = contents.text;
             if (typeof contents.voice==='string' && contents.voice.length===text.length && /^[012]+$/.test(contents.voice))
                 voice = {value:text,mask:contents.voice};

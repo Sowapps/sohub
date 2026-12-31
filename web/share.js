@@ -51,7 +51,7 @@
         const same = mine();
         localStorage.setItem(key,owner);
         const profile = await caches.open('sohub-share-view');
-        await profile.put('/app/share/owner',new Response(owner));
+        await profile.put('/app/share/owner',new Response(owner,{headers:{'X-SoHub-View':document.body.dataset.scope}}));
         if (failed) return touch.say(t.shareFailed);
         if (!await caches.has('sohub-share')) {
             if (requested) touch.say(t.shareFailed);
@@ -107,6 +107,17 @@
                 hide();
                 return touch.say(t.shareFailed);
             }
+            // Until the sealed draft commits, an interrupted selection is
+            // recoverable only in that conversation. Never switch recipients.
+            const target = response.headers.get('X-Target');
+            if (target && target!==chat.point.id) return touch.say(t.shareRefused);
+            if (chat.importedShare===share.id) {
+                if (!chat.draftSaving && !chat.draftFailed) {
+                    await caches.delete('sohub-share');
+                    hide();
+                }
+                return;
+            }
             const duplicate = await alreadyAttached(chat,share.files);
             if (!current()) return;
             const field = document.querySelector('#draft');
@@ -118,24 +129,43 @@
                 return touch.say(t.shareRefused);
             if (share.files.some(file=>!isPicture(file) && !attachments.validDocumentName(file.name)))
                 return touch.say(t.documentName);
-            // Remove the exact offer before editing. A second tab, interrupted
-            // navigation or reload must never replay a possibly applied change.
+            const before = chat.files?.length || 0;
+            const prior = chat.importedShare;
             chat.selecting = 1;
             controls();
             try {
-                if (!await caches.delete('sohub-share') || !current()) return;
-                hide();
+                if (!target) {
+                    const headers = new Headers(response.headers);
+                    headers.set('X-Target',chat.point.id);
+                    await store.put(path,new Response(response.body,{headers}));
+                }
+                if (!current()) return;
+                chat.importing = true;
                 for (const file of share.files) {
-                    if (active!==chat || visit!==chat.visit || !mine() || leaving) return;
+                    if (!current()) return;
                     const add = isPicture(file) ? attachments.add : attachments.addDocuments;
                     const joined = await add(chat,[file]);
                     if (!joined?.includes(file)) return;
                 }
-                if (share.text && active===chat && chat.visit===visit && mine() && !blocked && canWrite(chat.point)) {
+                if (!current() || !canWrite(chat.point)) return;
+                if (share.text) {
                     field.value += (field.value && !/\s$/.test(field.value) ? '\n' : '')+share.text;
                     field.dispatchEvent(new Event('input',{bubbles:true}));
                 }
+                chat.importedShare = share.id;
+                chat.importing = false;
+                await recovery.draft(chat);
+                if (!chat.draftSaving && !chat.draftFailed) {
+                    await caches.delete('sohub-share');
+                    if (pending===share) hide();
+                }
             } finally {
+                if (chat.importing) {
+                    chat.importing = false;
+                    chat.importedShare = prior;
+                    for (const item of chat.files?.splice(before) || []) if (item.url) URL.revokeObjectURL(item.url);
+                    recovery.draft(chat);
+                }
                 --chat.selecting;
                 if (active===chat && !blocked) controls();
             }

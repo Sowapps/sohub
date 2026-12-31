@@ -80,8 +80,15 @@ self.addEventListener('pushsubscriptionchange', event => event.waitUntil((async 
 // separately so a second multipart encoding cannot escape it again.
 async function stageShare(request) {
     const profile = await caches.open('sohub-share-view');
-    const owner = await (await profile.match('/app/share/owner'))?.text();
-    if (!owner) throw new Error();
+    const saved = await profile.match('/app/share/owner');
+    const owner = await saved?.text();
+    const view = saved?.headers.get('X-SoHub-View');
+    if (!owner || !view) throw new Error();
+    // A cached identity can outlive the session. Check it without sending
+    // the incoming files or choosing a conversation on behalf of the user.
+    const check = await fetch('/app/',{headers:{'X-SoHub-View':view,'X-SoHub-Check':'1'},
+        credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+    if (check.status!==204) throw new Error();
     const form = await request.formData();
     const parts = ['title','text','url'].map(key=>form.get(key)).filter(value=>typeof value==='string' && value.trim());
     const text = [...new Set(parts)].join('\n');
