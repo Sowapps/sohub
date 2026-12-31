@@ -11,6 +11,7 @@ window.SoHubActions = (() => {
     // Keep only presentation and selection keys for this view of the binding.
     // A cached button is never a definition, form, task or authorization.
     const offers = new WeakMap();
+    const discoveryInterval = 15000;
     const discover = (contact,filter={}) => request('actions.list.v1?' + new URLSearchParams({contact_point_id:contact,...filter}));
     function bindingOffer(chat) {
         const offer = offers.get(chat);
@@ -41,8 +42,12 @@ window.SoHubActions = (() => {
         }
         const previous = bindingOffer(chat);
         const id = chat.point.id, visit = chat.visit, epoch = startRead();
-        if (previous && previous.visit===visit && (previous.loading || (!refresh && Date.now()<previous.until))) {
-            return previous.result;
+        if (previous?.visit===visit) {
+            if (previous.loading) return previous.result;
+            // Throttle automatic discovery independently of the visible snapshot.
+            if (Date.now()<previous.resumeAt || (!refresh && Date.now()<previous.nextRead)) {
+                return Promise.resolve(snapshot(chat));
+            }
         }
         const offer = {id,visit,instance:chat.point.instance_id,epoch,loading:true,entries:snapshot(chat),until:previous?.until || 0};
         offers.set(chat,offer);
@@ -50,21 +55,23 @@ window.SoHubActions = (() => {
             if (bindingOffer(chat)!==offer || chat.visit!==visit) return null;
             const actions = page.actions.map(shortcut).filter(Boolean);
             const history = !!page.items?.length || pending.has(chat);
-            offer.until = Date.now()+15000;
+            offer.until = Date.now()+discoveryInterval;
             offer.entries = actions.length || history ? {actions,history} : null;
             return offer.entries;
         }).catch(error=>{
             if (bindingOffer(chat)!==offer || chat.visit!==visit) return null;
+            offer.resumeAt = error.resumeAt || 0;
             // Keep presentation only until its original deadline. Selection
             // always fetches the current declaration before showing a task.
             if (refused(error)) offer.entries=null;
             else if (!snapshot(chat) && pending.has(chat)) {
                 offer.entries = {actions:[],history:true};
-                offer.until = Date.now()+15000;
+                offer.until = Date.now()+discoveryInterval;
             }
             // Undefined means discovery failed. Null means an empty catalogue.
             return snapshot(chat) || undefined;
         }).finally(()=>{
+            offer.nextRead = Date.now()+discoveryInterval;
             offer.loading=false;
         });
         return offer.result;

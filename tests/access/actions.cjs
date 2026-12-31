@@ -22,6 +22,7 @@ module.exports = async function actions(context,base) {
     const notice = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:task.created_at,content:{type:'text',version:1,text:'Internal notification'},
         deliveries:[{state:'received'}]};
+    let discoveries = 0;
     let interrupted = false, declared = true, revoked = false, outage = 0, hold;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op = url.pathname.split('/').pop();
@@ -34,6 +35,7 @@ module.exports = async function actions(context,base) {
                 state:'recorded',expires_at:point.session_until}}];
         }
         if (op==='actions.list.v1') {
+            discoveries++;
             if (outage) return route.fulfill({status:outage,json:{error:{code:'retry'}}});
             if (interrupted) return route.abort();
             assert.equal(url.searchParams.get('contact_point_id'),point.id);
@@ -141,6 +143,19 @@ module.exports = async function actions(context,base) {
             return [same,replaced,check()];
         }),[true,false,true]);
         // The only available control must open on the first tap even after expiry.
+        await page.evaluate(()=>{
+            const now=Date.now.bind(Date);
+            Date.now=()=>now()+16000;
+        });
+        outage=503;
+        assert.equal(await refreshShortcuts(),0);
+        const attempts=discoveries;
+        await page.evaluate(async()=>{
+            for (let i=0;i<5;i++) await SoHubActions.menu(active);
+        });
+        assert.equal(discoveries,attempts);
+        outage=0;
+        assert.equal(await refreshShortcuts(),2);
         await page.evaluate(()=>{
             const now=Date.now.bind(Date);
             Date.now=()=>now()+16000;
