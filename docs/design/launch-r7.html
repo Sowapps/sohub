@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Lancement d’agent</title>
+<style>
+:root{--surface:white;--floor:#edf5f8;--ink:#122f40;--primary:#075e93;--line:color-mix(in srgb,var(--ink) 18%,var(--surface));--muted:color-mix(in srgb,var(--ink) 75%,var(--surface));font:100%/1.45 system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--floor:#0b1821;--surface:#142732;--ink:#eaf6ff;--primary:#7dceff}}
+*{box-sizing:border-box}body{max-width:504px;margin:0 auto;padding:12px}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-block:12px}
+h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+small{color:var(--muted)}button,select{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px 10px;width:100%;min-height:44px}
+button{cursor:pointer;background:var(--primary);color:var(--surface);font-weight:600}
+button:disabled{background:var(--floor);color:var(--muted);cursor:default}
+label{display:grid;gap:4px}progress{width:100%;accent-color:var(--primary)}
+[hidden]{display:none}
+</style>
+<header><small>Conversations · Dossier</small><h1>Atelier</h1></header>
+<section id="receipt" aria-live="polite">
+<small>Demande reçue</small><h2>Documentation · Atelier · Nord</h2>
+<small id="status">Lancement confirmé · Mobile · 10 h 19</small>
+<progress max="100" value="100" aria-label="Progression du lancement"></progress>
+<p id="info">Agent prêt</p><button id="join">Ouvrir la conversation</button>
+</section>
+<section id="thread" hidden><h2>Documentation</h2><p>Bonjour, le dossier Atelier est ouvert.</p><button id="back">Retour au suivi</button></section>
+<section id="cases"><h2>États de la maquette</h2><label>Situation<select id="choose"><option>Agent prêt</option><option>Présence à confirmer</option><option>Lancement incertain</option><option>Accès retiré à l’ouverture</option></select></label></section>
+<script>
+const $=id=>document.getElementById(id);
+function draw(){
+ const i=$('choose').selectedIndex;
+ $('join').hidden=i===1||i===2;
+ $('status').textContent=(i===2?'En attente de confirmation':'Lancement confirmé')+' · Mobile · 10 h 19';
+ document.querySelector('progress').value=i===2?80:100;
+ $('info').textContent=['Agent prêt','Présence de l’agent non confirmée.','Lancement non confirmé. Vérifie le poste choisi avant toute nouvelle demande.','Agent prêt'][i];
+}
+$('choose').onchange=draw;
+$('join').onclick=()=>{
+ if($('choose').selectedIndex===3){$('join').hidden=true;$('info').textContent='Conversation indisponible.';return}
+ $('receipt').hidden=$('cases').hidden=true;$('thread').hidden=false;
+};
+$('back').onclick=()=>{$('receipt').hidden=$('cases').hidden=false;$('thread').hidden=true;draw()};
+</script></html>

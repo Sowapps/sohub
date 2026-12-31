@@ -14,6 +14,8 @@ A [launch offer](../../protocol/launches.md) selects one named host or the first
 
 An opted-in launcher can [identify its new session](../../protocol/launches.md#session-evidence-from-r7). Only a fresh authorized detail read can return the contact after a corresponding live observation. Check [selection and receipt](../../../tests/access/agent-start.php), [session evidence](../../../tests/access/launch-session.php), [launcher substitution](../../../tests/agent-launcher.php) and [user flow](../../../tests/access/agent-start.cjs).
 
+The [mobile receipt](../../design/launch-r7.html#receipt) keeps only the selected run identifier in session storage scoped to this view. A wake or reopen of the folder panel reads its details again. The owner selects the conversation explicitly. Recheck the writable directory entry and read the launch address again before navigation. Never follow a replacement or start an agent as a result of a read. [Browser cases](../../../tests/access/agent-start.cjs) simulate withdrawal during selection and late navigation. [The exchange fixture](../../../tests/access/launch-session.php) checks the first correlated reply through the session tools.
+
 ## Terminal scope
 
 A paired owner can request a scoped view, inspect saved captures and use supported controls such as draft handling, cancellation and [permission choice](interactions.md). Capabilities depend on the active binding and adapter. A screenshot is neither an interactive shell nor approval. Compare [terminal controls](../../../src/Http/TerminalControls.php), [capture tests](../../../tests/access/capture.php), [draft cases](../../../tests/access/draft.php) and [cancellation](../../../tests/access/cancel.php).

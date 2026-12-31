@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [From launch to conversation](launch-r7.html#receipt)
+
+Exercise presence, an unconfirmed start and access withdrawal at selection. The button opens the verified conversation. See the [display contract](system.md#agent-launch-receipt).
+
 ## [Conversations and network devices](directory-r6.html#devices)
 
 Switch between the [first read](directory-r6.html#loading), [cached view](directory-r6.html#offline) and [conversations](directory-r6.html#conversations). Use the [read policy](guide.md#respond-before-the-network) and [feedback pattern](system.md#lists-and-local-feedback).

@@ -133,6 +133,24 @@ function folderRuns(place, locationsChanged) {
     let server = '', folder = '', offers = [], query = {}, current = '', batch = [];
     let lastOffers, lastAgents, lastRows, lastDetail, intent, reading, writing = false, serial = 0;
     let live = false, wasOpen = false;
+    let joining = null;
+    // Keep only the receipt key in this view. The displayed address is never
+    // persisted or revived from a list, a write response or an old grant.
+    const receiptKey = typeof scope === 'string' && scope ? 'sohub-launch-'+scope : null;
+    function rememberAgent(id) {
+        if (!receiptKey) return;
+        try {
+            if (id) sessionStorage.setItem(receiptKey,id);
+            else sessionStorage.removeItem(receiptKey);
+        } catch { /* The in-memory receipt still survives a wake. */ }
+    }
+    function recalledAgent() {
+        if (!receiptKey) return '';
+        try {
+            const id = sessionStorage.getItem(receiptKey);
+            return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id) ? id : '';
+        } catch { return ''; }
+    }
     const visible = () => !blocked && !document.hidden && view === 'contacts' && !active && place.open && !place.hidden;
     const selected = () => offers.find(item => !item.contract && item.id===offer.value);
     const isAgent = item=>item.contract==='agent.start.v1' && item.agent && ['target','group'].includes(item.scope);
@@ -142,7 +160,7 @@ function folderRuns(place, locationsChanged) {
         && item.revision===destination.selectedOptions[0]?.dataset.revision);
     const locations = () => offers.map(item => ({server:item.scope === 'target' ? item.server : '', project:item.folder}));
     function controls() {
-        const busy = !live || !!intent || writing || !navigator.onLine;
+        const busy = !live || !!intent || writing || !!joining || !navigator.onLine;
         start.disabled = busy || !selected()?.available || offer.selectedOptions[0]?.disabled;
         offer.disabled = kind.disabled = !!intent;
         const allowed = selected()?.hidden_names===true;
@@ -156,6 +174,7 @@ function folderRuns(place, locationsChanged) {
             : agent.scope==='group' ? t.runPreviewHost+' '+agent.server+'. '+t.runReceiptHost
                 : t.runOnlyHost+' '+agent.server;
         for (const node of receipt.querySelectorAll('[data-response]')) node.disabled = busy;
+        for (const node of heading.querySelectorAll('[data-enter]')) node.disabled = busy;
     }
 
     function drawOffers() {
@@ -229,6 +248,7 @@ function folderRuns(place, locationsChanged) {
         batch = accepted;
         pages.length = 0;
         current = item?.id || '';
+        rememberAgent(item?.kind==='agent' ? current : '');
         reloadOutput();
         if (item) {
             drawDetail(item);
@@ -287,6 +307,43 @@ function folderRuns(place, locationsChanged) {
             button(t.runSelection, () => copy(text.slice(field.selectionStart, field.selectionEnd)))));
         results.append(outputNav(next));
     }
+    async function joinAgent(item, node) {
+        if (joining || !live || !visible() || current!==item.id || !navigator.onLine) return;
+        const epoch=startRead(), mark=++serial;
+        joining=node;
+        node.textContent=t.runChecking;
+        controls();
+        const valid=()=>mark===serial && current===item.id && node.isConnected && visible()
+            && navigator.onLine && !lateRead(epoch);
+        try {
+            const point=await currentSession(item.ready_contact,valid);
+            if (!valid()) return;
+            if (point?.id!==item.ready_contact) throw Error();
+            const result=await request('launches.list.v1?'+new URLSearchParams({run_id:item.id}));
+            if (!valid()) return;
+            const latest=result.items[0];
+            if (latest?.id!==item.id || latest.state!=='completed' || latest.kind!=='agent'
+                || latest.ready_contact!==point.id) throw Error();
+            notice.textContent='';
+            select(point);
+        } catch (error) {
+            if (!valid()) return;
+            if ([403,404].includes(error.status)) open(null);
+            else clearPresence();
+            notice.textContent=t.runCannotJoin;
+        } finally {
+            joining=null;
+            if (node.isConnected) node.textContent=t.runJoin;
+            controls();
+            if (mark!==serial) void refresh();
+        }
+    }
+    function clearPresence() {
+        lastDetail=null;
+        heading.querySelector('[data-enter]')?.remove();
+        const status=heading.querySelector('[data-presence]');
+        if (status) status.textContent=t.runNoPresence;
+    }
     function drawDetail(item, lines, next) {
         const signature = JSON.stringify([item,lines,next,batch,search.value]);
         if (signature === lastDetail) return;
@@ -299,6 +356,17 @@ function folderRuns(place, locationsChanged) {
         heading.replaceChildren(row(element('small', batch.length ? t.runAccepted : t.runActivity),close),
             element('h2',title(item)), element('small',summary(item)), row(progress, element('span',item.percent+'%')));
         if (item.kind==='agent') {
+            if (item.state==='completed') {
+                const status=element('p',item.ready_contact ? t.runPresent : t.runNoPresence);
+                status.dataset.presence='';
+                heading.append(status);
+                if (item.ready_contact) {
+                    const join=button(t.runJoin,()=>void joinAgent(item,join));
+                    join.dataset.enter='';
+                    join.className='runPrimary';
+                    heading.append(join);
+                }
+            }
             if (item.state==='unknown') heading.append(element('p',t.runStartUnknown));
             if (item.state==='failed') heading.append(element('p',t.runStartFailed));
             search.parentElement.hidden = true;
@@ -329,11 +397,12 @@ function folderRuns(place, locationsChanged) {
     function invalidate() {
         ++serial;
         live = false;
+        if (!visible()) clearPresence();
         controls();
         void refresh();
     }
     async function refresh() {
-        if (reading || writing || searchTimer || !visible() || !navigator.onLine || Date.now() < retryAt) return;
+        if (reading || writing || joining || searchTimer || !visible() || !navigator.onLine || Date.now() < retryAt) return;
         if (intent) return send();
         const mark = serial, epoch = startRead();
         const valid = () => mark === serial && visible() && !lateRead(epoch);
@@ -348,6 +417,13 @@ function folderRuns(place, locationsChanged) {
             locationsChanged();
             drawOffers();
             drawHistory(data);
+            if (!current && !server && !folder) {
+                current=recalledAgent();
+                if (current) {
+                    receipt.hidden=false;
+                    heading.textContent=t.loading;
+                }
+            }
             if (current) {
                 detailRead = true;
                 const detail = new URLSearchParams({run_id:current});
@@ -370,6 +446,7 @@ function folderRuns(place, locationsChanged) {
                 notice.textContent = t.runMissing;
             } else {
                 live = false;
+                clearPresence();
                 warning.textContent = [403,404].includes(error.status) ? t.runDenied
                     : [400,422].includes(error.status) ? t.runInvalid : t.unreachable;
             }
@@ -441,7 +518,7 @@ function folderRuns(place, locationsChanged) {
     function conceal() {
         ++serial;
         live = false;
-        lastDetail = null;
+        clearPresence();
         results.replaceChildren();
         controls();
     }
@@ -455,10 +532,10 @@ function folderRuns(place, locationsChanged) {
     const resume = () => document.hidden ? conceal() : invalidate();
     document.addEventListener('visibilitychange', resume);
     document.addEventListener('resume', resume);
-    window.addEventListener('offline', () => { warning.textContent = t.offlineMessage; invalidate(); });
+    window.addEventListener('offline', () => { clearPresence(); warning.textContent = t.offlineMessage; invalidate(); });
     window.addEventListener('online', resume);
     window.addEventListener('pageshow', resume);
     window.setInterval(() => void refresh(), 5000);
-    document.addEventListener('sohub-ended', () => { clearTimeout(searchTimer); intent = null; root.remove(); });
+    document.addEventListener('sohub-ended', () => { rememberAgent(''); clearTimeout(searchTimer); intent = null; root.remove(); });
     return {locations, show};
 }

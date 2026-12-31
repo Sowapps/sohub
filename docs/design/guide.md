@@ -139,6 +139,8 @@ Use one compact, visually separate status bubble near the latest exchange. Prefe
 
 ## [Folder work and continuity](folders-r31.html)
 
+In the [launch receipt](launch-r7.html#receipt), distinguish acceptance, a successful launcher exit and live presence. Restore the selected receipt on wake. Opening requires an explicit tap and a fresh authorization check of the same contact. Keep a transient outage distinct from withdrawal.
+
 Within Messages, keep the current server and folder selection. Separate live agents from read-only actions and run history. Pin the destination and delivery rule to the offered action. A group selection does not imply a broadcast. Show the receipt before any output. Show the current question in place, keep confirmed answers visible and differentiate a stop request from a confirmed stop. Keep the output page and its copy control together.
 
 A secondary opening lot uses a fine leading rule and tinted surface. Keep its description readable. A quota warning is a single compact link with a dismiss button. Retain the previous cross-tab threshold policy. A pending photo shows its local queue state before connectivity returns. A notification retains the SH silhouette in the status bar and may identify its category in the large artwork.

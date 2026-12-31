@@ -16,12 +16,14 @@ $rotate();
 $opening=$call(Operation::Launch,$startInput($target),202)['items'][0]['id'];
 $witness=new class($call,$hostKey,$until,$f->id('observed.instance')) implements AgentLauncher {
     public ?LaunchedSession $point=null;
+    public string $client;
     public function __construct(private Closure $call, private string $key, private string $until, private string $instance) {}
     public function matches(string $profile,string $host,string $definition): bool { return true; }
     public function start(): LaunchedSession
     {
         $session=($this->call)(Operation::Register,['instance'=>$this->instance,'name'=>'Reviewer',
             'valid_until'=>$this->until],bearer:$this->key);
+        $this->client=$session['id'];
         return $this->point=LaunchedSession::fromAddress($session['contact_point_id'],$this->instance);
     }
 };
@@ -34,6 +36,19 @@ $f->sql("INSERT INTO session_activity(contact_id,instance_id,request_id,state,cl
 $f->check(!$see(),'Different project');
 $f->sql("UPDATE session_activity SET project='Playground' WHERE contact_id=?",[$contact]);
 $f->check($see()===$contact,'Only the freshly registered session opens');
+$firstMessage=$call(Operation::Send,['target'=>['kind'=>'contact_point','id'=>$see()],
+    'content'=>['type'=>'text','version'=>1,'text'=>'Confirm the folder']],202);
+$delivery=$firstMessage['deliveries'][0];
+$attempt=$call(Operation::Dispatch,['delivery_id'=>$delivery['id'],'instance'=>$witness->point->instance],
+    202,bearer:$hostKey,revision:$delivery['revision']);
+$call(Operation::Acknowledge,['delivery_id'=>$delivery['id'],'attempt_id'=>$attempt['attempt_id'],
+    'evidence'=>'transmitted'],bearer:$hostKey,revision:$attempt['revision']);
+$firstAnswer=$tools->call($witness->client,$f->registry->visible($witness->client),(object)[
+    'name'=>Operation::Send->tool(),'arguments'=>(object)['request_id'=>$f->id('first.reply'),
+        'expires_at'=>$f->ids['write_time'],'input'=>(object)['in_reply_to'=>$firstMessage['id'],
+            'content'=>(object)['type'=>'text','version'=>1,'text'=>'Folder ready']]]]);
+$f->check(($firstAnswer['structuredContent']['result']['in_reply_to'] ?? null)===$firstMessage['id'],
+    'The newly registered session can answer the first phone message');
 $f->check(!isset(array_column($call(Operation::Launches,[])['items'],null,'id')[$opening]['ready_contact']),
     'No live shortcut in the list');
 $f->sql('UPDATE session_activity SET instance_id=? WHERE contact_id=?',[$f->id('wrong.instance'),$contact]);

@@ -26,6 +26,8 @@ async function exercise(browser) {
             const writes = [], rows = [];
             let lost = true;
             Object.assign(window,{t:copy,offers,writes,rows,view:'contacts',active:null,blocked:false,
+                scope:'mobile',entered:[],select:point=>window.entered.push(point.id),
+                currentSession:async id=>({id}),
                 clockOffset:0,retryAt:0,startRead:()=>0,lateRead:()=>false,rights:['launches.list','launches.request','launches.respond'],
                 element:(tag,text,className='')=>Object.assign(document.createElement(tag),{textContent:text,className}),
                 request:async(path,body)=>{
@@ -82,6 +84,52 @@ async function exercise(browser) {
         await page.evaluate(()=>Object.assign(rows[0],{state:'completed',percent:100}));
         await refresh();
         await receipt.getByText(new RegExp(t.runStarted)).waitFor();
+        const join = receipt.getByRole('button',{name:t.runJoin});
+        assert.equal(await join.count(),0,'No shortcut on launcher exit');
+        await page.evaluate(()=>{ rows[0].ready_contact='north'; });
+        await refresh();
+        await join.waitFor();
+        assert(await page.evaluate(()=>sessionStorage.getItem('sohub-launch-mobile')===rows[0].id));
+        await page.evaluate(()=>{
+            window.currentSession=async id=>{rows[0].ready_contact='replacement';return {id};};
+        });
+        await join.click();
+        await page.getByText(t.runCannotJoin).waitFor();
+        assert.deepEqual(await page.evaluate(()=>entered),[],'No replacement on tap');
+        await page.evaluate(()=>{
+            rows[0].ready_contact='north';
+            window.currentSession=async id=>new Promise(resolve=>{window.completeJoin=()=>resolve({id});});
+        });
+        await refresh();
+        await join.waitFor();
+        await join.click();
+        await page.evaluate(()=>{
+            document.dispatchEvent(new Event('sohub-navigating'));
+            window.completeJoin();
+            window.currentSession=async id=>({id});
+        });
+        await refresh();
+        await join.waitFor();
+        assert.deepEqual(await page.evaluate(()=>entered),[],'Late answer after navigation ignored');
+        await join.evaluate(node=>{node.click();node.click();});
+        await page.waitForFunction(()=>entered.length===1);
+        assert.deepEqual(await page.evaluate(()=>entered),['north']);
+        await page.evaluate(()=>{ delete rows[0].ready_contact; });
+        await refresh();
+        await receipt.getByText(t.runNoPresence).waitFor();
+        assert.equal(await join.count(),0,'Lost permission cannot survive wake');
+        await page.evaluate(()=>{
+            window.currentSession=async id=>({id});
+            rows[0].ready_contact='north';
+            document.dispatchEvent(new Event('resume'));
+        });
+        await join.waitFor();
+        await page.evaluate(()=>{window.currentSession=async()=>null;});
+        await join.click();
+        await join.waitFor({state:'detached'});
+        assert.deepEqual(await page.evaluate(()=>entered),['north'],'Missing directory grant stops entry');
+        await receipt.getByRole('button',{name:t.close}).click();
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub-launch-mobile')),null);
         assert.equal(await page.evaluate(()=>rows.length),2);
         assert.equal(await page.evaluate(()=>writes.length),3);
         assert(await panel.evaluate(node=>node.scrollWidth<=node.clientWidth));

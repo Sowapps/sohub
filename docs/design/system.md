@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Agent launch receipt](launch-r7.html#receipt)
+
+Keep the existing folder receipt and progress bar. Progress measures the launch only. Show presence on a separate line and a single full-width primary action when the conversation is available. Replace its label with the checking state immediately on tap. Remove the action on loss of evidence. A failed check stays in place. Never offer a second start as recovery.
+
 ## [Lists and local feedback](directory-r6.html#devices)
 
 Use the existing section heading and row spacing. For an empty destination reserve at least one row with a progress ring and status text. With known rows, use a small ring at the trailing edge of the heading row, outside the list flow. Keep the heading height and avoid layout shifts. Respect reduced motion and provide a non-visual busy state. A failed refresh preserves authorized rows and reports the failure. A confirmed withdrawal clears them.
