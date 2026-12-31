@@ -1,6 +1,16 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 31 December 2026 · Separate tracking from launch
+
+The operator reserves the ADP launcher for interactive starts and joins. A routine plan opening previously requested permission for the launch script. Use [supervisor tracking](../../scripts/dev/README.md#supervisor-scope) for status, opening, snapshots and transfers. These commands reuse the same holder and receipt checks. The [handover exercise](../../tests/handover.py) verifies both launcher refusals before activating the unchanged pending record and tests concurrent transfers.
+
+## 31 December 2026 · Keeping valid release checks
+
+Following repeated full runs of one candidate with no reusable proofs, the operator approved investigating verification cost and reducing shared load. This supplements [resuming release checks](#29-december-2026--resuming-release-checks) for both supervisors. The [runner](../../scripts/dev/README.md#release-check-cost) replaces direct use of the shared package cache during installation with a disposable copy. It removes the launcher's per-command identifier from the suite environment. Approval, client identity, the complete effective test environment, file identities and bytes still have to match. An interrupted or superseded result stays ineligible.
+
+The two application slots are a ceiling. On a host reporting sustained pressure, the next application suite can run alone. Terminal clients and retries keep their isolation. Every selected suite still needs evidence. [Matrix checks](../../tests/matrix.py) exercise a stable resume, cache mutation, invalidation and reduced concurrency. [Summary checks](../../tests/test_work.py) reject inconsistent proof counts. A simulated saving cannot predict actual elapsed time.
+
 ## 31 December 2026 · Start time belongs to the operator
 
 The operator requested an immediate start and a separate control to defer work. This qualifies the single GO rule only for proposals explicitly offering both times. [Ordinary GO](planning.md#overnight-work) starts now. The optional [GO Nuit](../protocol/plans.md#optional-night-decision) transmits GON. The holder verifies reservation separately. A preview stays read-only. Check [the server](../../tests/access/night-preview.php), [the browser](../../tests/access/review-plan.cjs) and [the MCP bridge](../../scripts/dev/sohub-mcp.py) together.

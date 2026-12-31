@@ -70,7 +70,7 @@ The journal convention is new with this check. A journal that does not follow it
 
 - A `consistent` result is not an approval. Records are reminders, and `GO` or evidence text cannot prove consent.
 - The owner, the session name and the quota percentages are declared by the caller. The owner is compared with the private binding. The name is not compared with a running client, and no quota is read from a provider.
-- The caller's native process is not verified, unlike `adp.sh --transfer`.
+- The caller's native process is not verified, unlike `python3 -IB scripts/dev/supervisor.py transfer`.
 - The remote is not contacted. `origin/main` may be stale.
 - Client liveness, the phone link, its approval, queued hub messages, other checkouts, ignored files and volumes are not inspected.
 - Duplicate and concurrent messages are rehearsed in a fixture mailbox. This says nothing about how the live relay handles them.

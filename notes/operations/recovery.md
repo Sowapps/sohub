@@ -34,7 +34,7 @@ Requirements are PHP 8.5 with pdo_pgsql, Composer, a dedicated PostgreSQL 18 tes
 | Quota | `bash scripts/dev/forge.sh quota` for both providers, `python3 -IB scripts/dev/usage.py` for a Codex turn |
 | Logs | `bash scripts/dev/checks.sh status`, then `bash scripts/dev/checks.sh log RUN` |
 | Delivery | `bash scripts/dev/forge.sh sessions`, `queue`, `receipts`, `python3 -IB scripts/dev/diagnose.py` |
-| Phone links | `bash scripts/dev/adp.sh --status`, `python3 -IB scripts/dev/links.py list`, `python3 -IB scripts/dev/links.py status NAME`, `python3 -IB scripts/dev/agent.py status` |
+| Phone links | `python3 -IB scripts/dev/supervisor.py status`, `python3 -IB scripts/dev/links.py list`, `python3 -IB scripts/dev/links.py status NAME`, `python3 -IB scripts/dev/agent.py status` |
 | Sibling profile | `python3 -IB scripts/dev/profile.py check NAME PROJECT LABEL` |
 
 On the shared host do not run `deploy`, `start`, `build`, `rollback`, `install`, `prepare`, `apply`, `upgrade` or any quota redemption without an approved plan.

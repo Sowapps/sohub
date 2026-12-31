@@ -108,7 +108,7 @@ case "$action" in
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
-        COMPOSER_DISABLE_NETWORK=1 composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress --prefer-dist
+        python3 -IB scripts/dev/renewal.py --archive
         ;;
 esac
 case "$action" in

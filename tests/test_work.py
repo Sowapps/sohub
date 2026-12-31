@@ -95,6 +95,16 @@ class Matrix(unittest.TestCase):
         self.assertIsNone(summary(self.runlog.replace('End terminal','End codex'),0))
         self.assertIsNone(summary(self.runlog.split('Finished')[0],0))
 
+    def test_release_input_diagnostics(self):
+        def finish(line):
+            return summary(self.runlog.replace('Finished',line+'\nFinished'),0)
+        for line in ('Proofs 3 · inputs stable · inventory 1 ms','Proofs 1 · inputs changed · inventory 1 ms',
+                     'Proofs 1 · inputs unavailable · inventory 1 ms','Proofs 0 · inputs unknown · inventory 0 ms'):
+            self.assertIsNone(finish(line))
+        value = finish('Proofs 2 · inputs stable · inventory 342 ms')
+        self.assertEqual(value['inventory_ms'],342)
+        self.assertEqual((value['attempts'],value['suite_seconds'],value['retained_seconds']),(2,177,0))
+
     def test_invalid_extra_record(self):
         for line in ('without a record for this revision','95s exit 0'):
             self.assertIsNone(summary(self.runlog.replace('Finished','11:42:00 End terminal '+line+'\nFinished'),0))
@@ -105,6 +115,7 @@ class Matrix(unittest.TestCase):
         retry=failed.replace('Finished','11:42:00 End terminal 90s exit 0\nFinished').replace(
             'failed terminal · passed only alone none','failed none · passed only alone terminal')
         self.assertEqual(summary(retry,0)['retried'],['terminal'])
+        self.assertEqual(summary(retry,0)['suite_seconds'],267)
 
 
 if __name__ == '__main__':

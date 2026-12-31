@@ -11,7 +11,7 @@
 The model behind the real clients is simulated on this host. No provider quota is used.
 A failed suite runs once more, alone. The summary names it, so that an unstable case is never hidden.
 """
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager, nullcontext
 import fcntl
 import hashlib
@@ -31,6 +31,7 @@ CHECKS = ROOT/'local/checks'
 PROOF = CHECKS/'clients.json'
 SHARES = runpy.run_path(str(ROOT/'scripts/dev/review.py'))['SHARES']
 EVIDENCE = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
+CACHE_FILES = runpy.run_path(str(ROOT/'scripts/dev/renewal.py'))['cache_files']
 OTHERS = ('restore', 'console')
 CLIENTS = ('codex', 'claude', 'terminal', 'outage')
 # Seconds measured on 25 December 2026. Only the order depends on them.
@@ -88,9 +89,7 @@ def dependencies(env):
             paths.append(binary.parent)
             if not (binary.parent/'node_modules/playwright-core').is_dir():
                 paths.append(binary.parent.parent/'playwright-core')
-    cache = sp.check_output(['composer', '--no-plugins', '--no-scripts', 'config', 'cache-files-dir', '--absolute'],
-                            cwd=ROOT, env=dict(env, COMPOSER_DISABLE_NETWORK='1'), timeout=20, text=True, stderr=sp.PIPE)
-    paths.append(Path(cache.strip()))
+    paths.append(CACHE_FILES(ROOT,env))
     paths.append(Path(env.get('PLAYWRIGHT_BROWSERS_PATH', Path(env['HOME'])/'.cache/ms-playwright')))
     for optional in (ROOT/'local/runtime/env.sh', ROOT/'local/runtime/root', ROOT/'node_modules', Path('/etc/php')):
         if os.path.lexists(optional):
@@ -218,6 +217,19 @@ def run(suite, env, head, observed=None):
     return True
 
 
+def capacity(pressure=Path('/proc/pressure')):
+    """Prefer one application suite under sustained stalls. Never pause all work."""
+    for resource, kind, threshold in [('cpu','some',50), ('memory','full',5), ('io','full',20)]:
+        try:
+            sample = (pressure/resource).read_text()
+        except OSError:
+            continue
+        match = re.search(r'^'+kind+r' avg10=([0-9]+(?:\.[0-9]+)?) ', sample, re.M)
+        if match and float(match[1]) >= threshold:
+            return 1
+    return 2
+
+
 def execute(suites, env, head, observed=None):
     # Each terminal suite already runs multiple clients and browsers. Overlap
     # with a browser share can exhaust local registration and input deadlines.
@@ -226,9 +238,17 @@ def execute(suites, env, head, observed=None):
     for name in ('terminal', *(s for s in CLIENTS if s != 'terminal')):
         if name in suites and not run(name, *args):
             failed.append(name)
-    quick = [name for name in suites if name not in CLIENTS]
+    quick = [name for name in reversed(suites) if name not in CLIENTS]
+    # Reconsider the next start after each completion. Let work in flight finish.
     with ThreadPoolExecutor(2) as app:
-        jobs = {name: app.submit(run, name, *args) for name in quick}
+        jobs, active = {}, set()
+        while quick:
+            limit = capacity()
+            while len(active) < limit and quick:
+                name = quick.pop()
+                jobs[name] = app.submit(run, name, *args)
+                active.add(jobs[name])
+            _, active = wait(active, return_when=FIRST_COMPLETED)
         failed.extend(name for name, job in jobs.items() if not job.result())
     unstable = [name for name in failed if run(name, *args)]
     return [name for name in failed if name not in unstable], unstable
@@ -288,6 +308,7 @@ def covered(folders, head, suites, context):
 
 def remember(folders, head, context, passed, unstable):
     """Only direct successes, on the same inputs before and after the matrix."""
+    saved = 0
     for suite, (log, stamp) in passed.items():
         if suite in unstable:
             continue
@@ -296,18 +317,25 @@ def remember(folders, head, context, passed, unstable):
                     and EVIDENCE['suite_stamp'](log, head, suite, context)[1] == stamp):
                 with os.fdopen(os.open(log.with_suffix('.proof'), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as proof:
                     proof.write(stamp)
+                saved += 1
         except (OSError, ValueError, RuntimeError):
             continue
+    return saved
 
 
 def verify(mode, suites, current, head, folders):
     env = dict(os.environ, SOHUB_ENDURANCE='180' if mode == 'stable' else '20')
+    # This per-command ID must not enter the runner or the inventoried environment.
+    # Keep both the supervisor session and the thread for every authority check.
+    env.pop('CODEX_TOOL_CALL_ID', None)
     began = time.time()
     if mode == 'release':
         # Check before loading the private runtime, even if no suite needs to start.
         sp.run([sys.executable, '-IB', 'scripts/dev/authority.py', '--hook', 'verify'],
                cwd=ROOT, check=True, stdout=sp.DEVNULL)
+    started = time.monotonic()
     context = release_context(head, env, current) if mode == 'release' else None
+    inventory_seconds = time.monotonic()-started
     reused = covered(folders, head, suites, context)
     if reused:
         print('Reused', context, *(name+'='+stamp for name, (_, stamp) in reused.items()), flush=True)
@@ -318,14 +346,23 @@ def verify(mode, suites, current, head, folders):
                                (context, passed) if context else None)
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain'):
         raise SystemExit('The checkout changed during the run. Nothing is proven.')
+    saved, inputs = 0, 'unavailable'
     if context:
-        if release_context(head, env, versions()) != context:
+        started = time.monotonic()
+        final = release_context(head, env, versions())
+        inventory_seconds += time.monotonic()-started
+        if final != context:
+            if final:
+                inputs = 'changed'
             if reused:
                 raise SystemExit('Release inputs changed during reuse. Run the matrix again.')
         else:
             if covered(folders, head, reused, context) != reused:
                 raise SystemExit('Release evidence changed during reuse. Run the matrix again.')
-            remember(folders, head, context, passed, unstable)
+            saved = remember(folders, head, context, passed, unstable)
+            inputs = 'stable'
+    if mode == 'release':
+        print(f'Proofs {saved} · inputs {inputs} · inventory {round(inventory_seconds*1000)} ms')
     if set(CLIENTS) <= set(suites) and not failed and not set(CLIENTS) & set(unstable):
         PROOF.write_text(json.dumps(dict(revision=head, versions=current)))
     print('Finished in %d s · failed %s · passed only alone %s' % (time.time()-began, ' '.join(failed) or 'none', ' '.join(unstable) or 'none'))
