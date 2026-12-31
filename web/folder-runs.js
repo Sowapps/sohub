@@ -240,6 +240,7 @@ function folderRuns(place, locationsChanged) {
         invalidate();
     }
     function open(item, accepted = []) {
+        if (notice.textContent===t.runCannotJoin) notice.textContent='';
         clearTimeout(searchTimer);
         searchTimer = null;
         search.value = '';
@@ -345,6 +346,7 @@ function folderRuns(place, locationsChanged) {
         if (status) status.textContent=t.runNoPresence;
     }
     function drawDetail(item, lines, next) {
+        if (notice.textContent===t.runCannotJoin) notice.textContent='';
         const signature = JSON.stringify([item,lines,next,batch,search.value]);
         if (signature === lastDetail) return;
         lastDetail = signature;
@@ -529,13 +531,26 @@ function folderRuns(place, locationsChanged) {
             if (!active) invalidate();
         });
     });
-    const resume = () => document.hidden ? conceal() : invalidate();
+    const resume = () => {
+        conceal();
+        if (!document.hidden) void refresh();
+    };
+    document.addEventListener('freeze',conceal);
     document.addEventListener('visibilitychange', resume);
     document.addEventListener('resume', resume);
     window.addEventListener('offline', () => { clearPresence(); warning.textContent = t.offlineMessage; invalidate(); });
     window.addEventListener('online', resume);
     window.addEventListener('pageshow', resume);
     window.setInterval(() => void refresh(), 5000);
-    document.addEventListener('sohub-ended', () => { rememberAgent(''); clearTimeout(searchTimer); intent = null; root.remove(); });
+    // scope.js signals navigation immediately before the common cleanup.
+    // A real access loss must also discard the tab's opaque receipt key.
+    let suspending=false;
+    document.addEventListener('sohub-suspending',()=>{ suspending=true; },{once:true});
+    document.addEventListener('sohub-ended', () => {
+        if (!suspending) rememberAgent('');
+        clearTimeout(searchTimer);
+        intent = null;
+        root.remove();
+    });
     return {locations, show};
 }

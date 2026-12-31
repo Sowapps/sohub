@@ -43,7 +43,8 @@ async function exercise(browser) {
                         return {items:[rows[0]]};
                     }
                     const id = new URLSearchParams(path.split('?')[1]).get('run_id');
-                    return id ? {items:rows.filter(item=>item.id===id),lines:[],offers:[]} : {items:rows,offers:structuredClone(offers)};
+                    if (id && window.checking) window.checkedId=id;
+                    return structuredClone(id ? {items:rows.filter(item=>item.id===id),lines:[],offers:[]} : {items:rows,offers});
                 }});
             folderRuns(document.querySelector('details'),()=>{}).show('','Playground');
         },t);
@@ -91,10 +92,11 @@ async function exercise(browser) {
         await join.waitFor();
         assert(await page.evaluate(()=>sessionStorage.getItem('sohub-launch-mobile')===rows[0].id));
         await page.evaluate(()=>{
-            window.currentSession=async id=>{rows[0].ready_contact='replacement';return {id};};
+            window.currentSession=async id=>{window.checking=true; rows[0].ready_contact='replacement';return {id};};
         });
         await join.click();
         await page.getByText(t.runCannotJoin).waitFor();
+        assert(await page.evaluate(()=>window.checkedId===rows[0].id),'Rechecked the original run on tap');
         assert.deepEqual(await page.evaluate(()=>entered),[],'No replacement on tap');
         await page.evaluate(()=>{
             rows[0].ready_contact='north';
@@ -102,6 +104,7 @@ async function exercise(browser) {
         });
         await refresh();
         await join.waitFor();
+        assert.equal(await page.getByText(t.runCannotJoin).count(),0,'Recovered status supersedes the old error');
         await join.click();
         await page.evaluate(()=>{
             document.dispatchEvent(new Event('sohub-navigating'));
@@ -136,6 +139,37 @@ async function exercise(browser) {
         await page.evaluate(()=>offers.splice(0));
         await refresh();
         await panel.waitFor({state:'hidden'});
+        const previous=await page.evaluate(()=>{
+            sessionStorage.setItem('sohub-launch-mobile',rows[0].id);
+            window.addEventListener('pagehide',()=>{
+                document.dispatchEvent(new Event('sohub-suspending'));
+                document.dispatchEvent(new Event('sohub-ended'));
+            });
+            return rows[0];
+        });
+        await page.reload();
+        await page.addScriptTag({path:asset('folder-runs.js')});
+        await page.evaluate(([copy,previous])=>{
+            Object.assign(window,{t:copy,scope:'mobile',view:'contacts',active:null,blocked:false,
+                retryAt:0,startRead:()=>0,lateRead:()=>false,rights:['launches.list','launches.request'],
+                element:(tag,text,className='')=>Object.assign(document.createElement(tag),{textContent:text,className}),
+                request:async(path,body)=>{
+                    if (body) throw Error('Unexpected write on resume');
+                    const id=new URLSearchParams(path.split('?')[1]).get('run_id');
+                    return {items:id===previous.id ? [previous] : [],offers:[],lines:[]};
+                }});
+            folderRuns(document.querySelector('details'),()=>{}).show('','');
+        },[t,previous]);
+        await join.waitFor();
+        await receipt.getByText('Review · Playground · North').waitFor();
+        await page.evaluate(()=>{
+            window.retryAt=Date.now()+10000;
+            document.dispatchEvent(new Event('freeze'));
+            document.dispatchEvent(new Event('resume'));
+        });
+        assert.equal(await join.count(),0,'No stale presence after a throttled wake');
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-ended')));
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub-launch-mobile')),null,'Removed on sign out');
         assert.deepEqual(errors,[]);
         console.log('Named and group starts, receipt recovery, withdrawal and changed revision checked.');
     } finally { await page.close(); }
