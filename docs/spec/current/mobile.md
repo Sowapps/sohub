@@ -32,6 +32,10 @@ Android uses a browser provider and origin verification. Recovery distinguishes 
 
 Compare [launch fixtures](../../../tests/android-launch.py), [share handling](../../../web/share.js), [browser handoff](../../../tests/browser-handoff.cjs), [touch tests](../../../tests/access/touch.cjs), [background transfers](../../../tests/access/android-transfer.cjs) and [push recovery](../../../tests/access/push-recovery.cjs). These fixtures cannot establish actual lock-screen behavior.
 
+## Sharing into a draft
+
+The [Android package and web manifest](../../android.md) declare multipart document intake alongside text and pictures. The [worker](../../../web/worker.js) stores one pending offer with an owner and expiry. The [conversation chooser](../../../web/share.js) shows filenames and sizes. An explicit selection applies to one visit only. Text MIME files retain their names and bytes. A restored conversation or synchronization cannot consume the offer. Compare [launch contract](../../../tests/android-launch.py) and [phone cases](../../../tests/access/phone.cjs) with [remaining device checks](../target/mobile.md#mb-006-share-a-document-into-a-conversation).
+
 ## Dictation
 
 [Local dictation](../../dictation.md) supports installation-hosted recognition and optional Android recognition. The app can fall back to the installation when the phone service is unavailable. The [composer](../../../web/dictation.js) tracks the insertion range, streaming results and intervening edits. Undo can cancel recognition and restore a draft. Recovery preserves text origin without draft audio. Sending clears the local undo snapshots. Silence checks cannot reliably decide what the speaker intended.

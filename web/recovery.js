@@ -132,7 +132,7 @@ const recovery = (() => {
         const save = async () => {
             try {
                 const files = images.map(({id,file,document})=>({id,type:file.type,document}));
-                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice})));
+                const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice,share:chat.importedShare})));
                 const parts = [];
                 for (const image of images) {
                     if (revision !== chat.draftRevision || blocked) return;
@@ -153,6 +153,7 @@ const recovery = (() => {
                 chat.draftUnavailable = false;
                 chat.savedDraft = text;
                 chat.draftFailed = false;
+                return true;
             } catch {
                 if (revision === chat.draftRevision) chat.draftFailed = true;
             } finally {
@@ -163,7 +164,7 @@ const recovery = (() => {
                 }
             }
         };
-        void save();
+        return save();
     }
     async function readDraft(chat) {
         if (chat.draftRevision || chat.text || chat.files?.length || chat.reply) {
@@ -172,9 +173,10 @@ const recovery = (() => {
         }
         const name = draftName(chat);
         const saved = drafts && await draftStore('readonly',store=>store.get(name));
-        let text, reply, voice, files = [];
+        let text, reply, voice, share, files = [];
         if (saved) {
             const contents = JSON.parse(new TextDecoder().decode(await openPart(name,saved.body)));
+            share = contents.share;
             text = contents.text;
             if (typeof contents.voice==='string' && contents.voice.length===text.length && /^[012]+$/.test(contents.voice))
                 voice = {value:text,mask:contents.voice};
@@ -201,6 +203,7 @@ const recovery = (() => {
         if (!attachments.supported(chat.point,files)) throw new Error('attachments unavailable');
         for (const image of files) if (!image.document) image.url = URL.createObjectURL(image.file);
         chat.files = files;
+        chat.importedShare = share;
         chat.reply = reply || null;
         chat.text = chat.savedDraft = text;
         chat.voice = voice;
@@ -495,6 +498,7 @@ const recovery = (() => {
             chat.reply = null;
             chat.text = '';
             chat.savedDraft = undefined;
+            chat.importedShare = undefined;
             chat.draftRevision = 0;
         }
         chat.release?.();

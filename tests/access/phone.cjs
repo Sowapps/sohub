@@ -1,7 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
-const {createCipheriv,createDecipheriv,createHash,randomBytes} = require('node:crypto');
+const {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes} = require('node:crypto');
 const copy = require('../../web/locales/fr.json');
 
 // Inside the Android application: speech on the phone itself, with the installation as a fallback, a share from another
@@ -58,8 +58,10 @@ module.exports = async function phone(context, base) {
     });
     const later = new Date(Date.now()+3600000).toISOString();
     const point = {name:'Orion Claude',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1'],session_until:later};
+    let sent = 0;
     await view.route(base+'/app/v1/**', route => {
         const url = route.request().url(), body = route.request().postDataJSON();
+        if (url.includes('messages.send.v1')) sent++;
         const result = url.includes('contacts.list') ? {items:[point]} : url.includes('messages.list') ? {items:[],session_until:later} : {items:[]};
         return route.fulfill({json:{request_id:body?.request_id,result}});
     });
@@ -143,12 +145,37 @@ module.exports = async function phone(context, base) {
         await say();
         assert.equal(await page.locator('#draft').inputValue(),'écrit par le serveur');
         // A share waits for a conversation, then joins the draft without replacing it.
-        await page.evaluate(async () => {
-            const store = await caches.open('sohub-share');
-            await store.put('/app/share/text',new Response('https://exemple.test/article',{headers:{'X-At':String(Date.now())}}));
-            const picture = await fetch('/app/icon-192.png');
-            await store.put('/app/share/0',new Response(await picture.blob(),{headers:{'Content-Type':'image/png'}}));
+        await view.addCookies([{name:'fixture_worker',url:base+'/app/',httpOnly:true,sameSite:'Strict',
+            value:createHmac('sha256',process.env.SOHUB_FIXTURE_KEY).update('phone-worker').digest('hex')}]);
+        await page.evaluate(()=>navigator.serviceWorker.register('/app/worker.js').then(()=>true));
+        await page.waitForFunction(()=>navigator.serviceWorker.controller);
+        const share = kind=>page.evaluate(async kind=>{
+            const form = new FormData();
+            if (kind==='photo' || kind==='mixed') {
+                if (kind==='mixed') form.append('files',new File(['# notes'],'first.md',{type:'text/markdown'}));
+                form.set('text','https://exemple.test/article');
+                const picture = await fetch('/app/icon-192.png');
+                form.append('files',await picture.blob(),'photo.png');
+            } else {
+                form.append('files',new File(['# notes'],'réunion.md',{type:'text/markdown'}));
+                form.append('files',new File([kind==='empty' ? '' : 'code()'],'script.js',{type:'text/plain'}));
+            }
+            await fetch('/app/share',{method:'POST',body:form,redirect:'manual'});
+            const current = await caches.match('/app/share/pending',{cacheName:'sohub-share'});
+            return current?.headers.get('X-Share');
+        },kind);
+        await page.evaluate(async()=>{
+            const profile=await caches.open('sohub-share-view');
+            await profile.put('/app/share/owner',new Response(document.body.dataset.owner,
+                {headers:{'X-SoHub-View':crypto.randomUUID()}}));
         });
+        assert.equal(await share('documents'),undefined,'A stale session cannot accept a document');
+        await page.evaluate(async()=>{
+            const profile=await caches.open('sohub-share-view');
+            await profile.put('/app/share/owner',new Response(document.body.dataset.owner,
+                {headers:{'X-SoHub-View':document.body.dataset.scope}}));
+        });
+        assert(await share('photo'));
         point.capabilities.push('image.receive.v1');
         await page.reload();
         await page.locator('#shared').waitFor();
@@ -156,10 +183,84 @@ module.exports = async function phone(context, base) {
         await page.locator('#rows .row').tap();
         await page.waitForFunction(() => document.querySelector('#draft').value === 'écrit par le serveur\nhttps://exemple.test/article');
         await page.waitForFunction(async () => !await caches.has('sohub-share'));
+        assert.equal(await share('empty'),undefined);
+        const docs = await share('documents');
+        assert(docs);
+        await page.evaluate(id=>{ location.hash='shared='+id; },docs);
+        await page.locator('#shared').waitFor();
+        assert.match(await page.locator('#shared').innerText(),/réunion\.md.*script\.js/s);
+        // This destination accepts pictures but lacks the document capability.
+        await page.locator('#rows .row').tap();
+        await page.waitForFunction(()=>active?.authorized && active.initialized && !active.syncing);
+        assert.equal(await page.evaluate(()=>active.files?.some(item=>item.document) || false),false);
+        await page.locator('#back').tap();
+        await page.locator('#shared button').tap();
+        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        point.capabilities.push('send.device.v1');
+        // Navigation while decoding a mixed offer must leave the pre-existing draft intact.
+        assert(await share('mixed'));
+        await page.reload();
+        await page.locator('#shared').waitFor();
+        await page.evaluate(()=>{
+            const decode = HTMLImageElement.prototype.decode;
+            HTMLImageElement.prototype.decode = async function() {
+                if (this.src.startsWith('blob:') && !this.isConnected && active?.selecting) {
+                    HTMLImageElement.prototype.decode = decode;
+                    await new Promise(resolve=>window.finishDecode=resolve);
+                }
+                return decode.call(this);
+            };
+        });
+        await page.locator('#rows .row').tap();
+        await page.waitForFunction(()=>window.finishDecode!==undefined);
+        assert.equal(await page.evaluate(()=>active.files.length),1);
+        await page.locator('#back').tap();
+        await page.evaluate(()=>window.finishDecode());
+        await page.locator('#shared button').tap();
+        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        assert(await share('documents'));
+        await page.reload();
+        await page.locator('#shared').waitFor();
+        await page.reload();
+        await page.locator('#shared').waitFor();
+        // Simulate process loss after saving, before the share cache was removed.
+        await page.evaluate(()=>{
+            const remove = caches.delete.bind(caches);
+            caches.delete = name=>name==='sohub-share' ? Promise.resolve(false) : remove(name);
+        });
+        await page.locator('#rows .row').tap();
+        await page.waitForFunction(()=>active?.files?.filter(item=>item.document).length===2);
+        await page.waitForFunction(()=>!active.draftSaving && !active.selecting);
+        const other = await view.newPage();
+        await other.goto(base+'/app/');
+        await other.locator('#shared').waitFor();
+        await other.locator('#rows .row').tap();
+        await other.waitForFunction(()=>active?.initialized && active.authorized && !active.syncing);
+        await other.evaluate(()=>navigator.locks.request('sohub-share',()=>true));
+        assert.notEqual(await other.evaluate(()=>active.writer),await page.evaluate(()=>active.writer));
+        assert.equal(await other.evaluate(()=>active.files?.length || 0),0);
+        await other.close();
+        await page.reload();
+        await page.locator('#shared').waitFor();
+        await page.locator('#rows .row').tap();
+        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        const files = ()=>page.evaluate(()=>Promise.all(active.files.filter(item=>item.document)
+            .map(async item=>[item.document.name,await item.file.text()])));
+        const expected = [['réunion.md','# notes'],['script.js','code()']];
+        assert.deepEqual(await files(),expected);
+        assert.equal(await page.locator('#draft').inputValue(),'écrit par le serveur\nhttps://exemple.test/article');
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-contact')));
+        assert.deepEqual(await files(),expected);
+        const replay = await share('documents');
+        await page.evaluate(id=>{ location.hash='shared='+id; },replay);
+        await page.locator('#shared').waitFor();
+        await page.locator('#rows .row').tap();
+        await page.waitForFunction(()=>active?.authorized && active.initialized && !active.syncing);
+        await page.evaluate(()=>navigator.locks.request('sohub-share',()=>true));
+        assert.deepEqual(await files(),expected);
+        assert.equal(sent,0);
         // Somebody else used this device since: the share disappears unseen.
         await page.evaluate(async () => {
-            const store = await caches.open('sohub-share');
-            await store.put('/app/share/text',new Response('privé',{headers:{'X-At':String(Date.now())}}));
             localStorage.setItem('sohub.share.owner','another person');
         });
         await page.reload();

@@ -14,6 +14,15 @@ if (PHP_SAPI !== 'cli-server' || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1'
 }
 $secret = getenv('SOHUB_FIXTURE_KEY');
 $schema = getenv('SOHUB_FIXTURE_SCHEMA');
+// Chromium starts workers outside the page's extra-header context. Accept
+// a fixture-specific cookie only for the script and the read-only view probe.
+if ($secret && !getenv('TEST_PEM') && $_SERVER['REQUEST_METHOD']==='GET'
+    && ($_SERVER['REQUEST_URI']==='/app/worker.js'
+        || ($_SERVER['REQUEST_URI']==='/app/' && ($_SERVER['HTTP_X_SOHUB_CHECK'] ?? '')==='1'))
+    && hash_equals(hash_hmac('sha256','phone-worker',$secret), $_COOKIE['fixture_worker'] ?? '')) {
+    $_SERVER['HTTP_X_FIXTURE_KEY'] = $secret;
+    $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer test-web-phone';
+}
 if (!$secret || !hash_equals($secret, $_SERVER['HTTP_X_FIXTURE_KEY'] ?? '')
     || !preg_match('/^test_[a-f0-9]{24}$/D', $schema)) {
     http_response_code(404);

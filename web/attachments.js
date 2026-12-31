@@ -118,6 +118,25 @@ const attachments = (() => {
         return tile;
     }
 
+    function documentItem(file) {
+        const id = crypto.randomUUID();
+        return {id,file,ready:Promise.resolve(file),document:{id,name:file.name,size:file.size}};
+    }
+    // Decode without touching the draft. A shared selection commits atomically.
+    async function picture(file) {
+        if (!formats.includes(file.type) || !file.size || file.size>8388608) throw new Error('format');
+        const url = URL.createObjectURL(file);
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            if (image.naturalWidth * image.naturalHeight > 20000000) throw new Error('resolution');
+            return {id:crypto.randomUUID(),file,url};
+        } catch (error) {
+            URL.revokeObjectURL(url);
+            throw error;
+        }
+    }
     // Gives back the files that really joined the draft.
     async function decode(chat, files) {
         const joined = [];
@@ -126,24 +145,15 @@ const attachments = (() => {
         chat.files ??= [];
         if (chat.files.length + files.length > 4) return notice(chat,t.imageLimit);
         for (const file of files) {
-            if (!formats.includes(file.type) || !file.size || file.size > 8388608) {
-                notice(chat,t.imageLimit);
-                return joined;
-            }
-            const url = URL.createObjectURL(file);
-            const image = new Image();
-            image.src = url;
+            let item;
             try {
-                await image.decode();
-                if (image.naturalWidth * image.naturalHeight > 20000000 || !editable(chat) || chat.files.length >= 4) {
-                    throw new Error();
-                }
+                item = await picture(file);
+                if (!editable(chat) || chat.files.length >= 4) throw new Error();
             } catch {
-                URL.revokeObjectURL(url);
+                if (item) URL.revokeObjectURL(item.url);
                 notice(chat,t.imageLimit);
                 return joined;
             }
-            const item = {id:crypto.randomUUID(), file, url};
             chat.files.push(item);
             recovery.draft(chat);
             item.ready = schedule(file);
@@ -583,5 +593,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {add, addDocuments, supported, validDocumentName, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
+    return {add, picture, documentItem, addDocuments, supported, validDocumentName, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();
