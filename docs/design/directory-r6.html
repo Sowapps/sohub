@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SoHub · Returning to a list</title>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Retour à la liste</title>
 <style>/* @author Florent HAZARD <f.hazard@sowapps.com> */
 :root {
     /* Boréal. The theme preference resolves System before the first paint. */
@@ -58,7 +58,7 @@ header{color:var(--muted);justify-content:space-between}b{color:var(--primary)}
 h1{font-size:1.26rem;margin:26px 0 8px}h2{font-size:1rem;margin:24px 0 4px}
 .row{border-bottom:1px solid var(--line);min-height:54px;padding:10px 0}
 small,aside,footer{color:var(--muted)}
-i{display:inline-block;border:2px solid var(--line);border-top-color:var(--primary);width:18px;height:18px;border-radius:50%;animation:turn 1s linear infinite}
+i{margin-inline-start:auto;display:inline-block;border:2px solid var(--line);border-top-color:var(--primary);width:18px;height:18px;border-radius:50%;animation:turn 1s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){i{animation:none}}
 nav{margin-top:auto;justify-content:space-around;border-top:1px solid var(--line);font-size:.875rem}
 a{display:inline-flex;align-items:center;padding:6px;min-height:44px;color:var(--primary)}nav a{text-decoration:none}
@@ -72,12 +72,12 @@ body:has(#conversations:target) h1 span{display:none}
 body:has(#conversations:target) h1:before{content:"Conversations"}footer{font-size:.875rem}
 </style>
 <body><main><header><span><b>So</b>Hub</span>Northwind</header>
-<h1><span>Devices</span><i aria-label="Refreshing"></i></h1>
-<footer id="offline">Offline · Last known devices</footer>
-<section id="loading"><div class="row"><i></i>Loading…</div></section>
-<section id="devices"><h2>My devices</h2><details class="row"><summary>My phone</summary><small>Android · Notifications enabled</small></details>
-<h2>Northwind network</h2><div class="row">Workshop computer</div><div class="row">Studio tablet</div>
-<h2>Session links</h2><small>Find sessions in Conversations.</small><div class="row">Atlas Codex</div></section>
-<section id="conversations"><div class="row"><div><strong>Atlas Codex</strong><br><small>Ready for review</small></div></div></section>
-<nav><a href="#conversations">Conversations</a><a href="#devices">Devices</a><span>Settings</span></nav></main>
-<aside><strong>Workshop · Compare network states</strong><a href="#loading">First visit</a><a href="#devices">Refreshing</a><a href="#offline">Offline</a></aside></body></html>
+<h1><span>Appareils</span><i aria-label="Actualisation"></i></h1>
+<footer id="offline">Hors ligne · Derniers appareils connus</footer>
+<section id="loading"><div class="row">Chargement…<i></i></div></section>
+<section id="devices"><h2>Mes appareils</h2><details class="row"><summary>Mon téléphone</summary><small>Android · Notifications activées</small></details>
+<h2>Réseau Northwind</h2><div class="row">Ordinateur de l’atelier</div><div class="row">Tablette du studio</div>
+<h2>Liaisons de sessions</h2><small>Retrouve tes sessions dans Conversations.</small><div class="row">Atlas Codex</div></section>
+<section id="conversations"><div class="row"><div><strong>Atlas Codex</strong><br><small>Prêt pour la review</small></div></div></section>
+<nav><a href="#conversations">Conversations</a><a href="#devices">Appareils</a><span>Paramètres</span></nav></main>
+<aside><strong>Atelier · États du réseau</strong><a href="#loading">Première visite</a><a href="#devices">Actualisation</a><a href="#offline">Hors ligne</a></aside></body></html>

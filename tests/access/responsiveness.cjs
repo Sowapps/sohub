@@ -30,6 +30,7 @@ module.exports = async function responsiveness(context, base) {
         const first = await sample('devices');
         assert(first.selected && first.busy==='true' && first.loading>=54);
         assert.equal(first.rows,0);
+        assert(await page.evaluate(()=>getComputedStyle(document.querySelector('#feedback'),'::after').content!=='none'));
         resume();
         await page.locator('#devices-organization .row').waitFor();
         const back = await sample('contacts');
@@ -38,10 +39,19 @@ module.exports = async function responsiveness(context, base) {
         await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({status:503,json:{}}),{times:1});
         const cached = await sample('devices');
         assert.equal(cached.rows,1);
-        await page.waitForFunction(()=>!loadingDirectory && document.querySelector('#feedback').textContent===t.staleInbox);
+        await page.waitForFunction(()=>!loadingDirectory && document.querySelector('#feedback').textContent===t.listFailed);
         assert.equal(await page.locator('#rows .row').count(),1);
         await sample('contacts');
         await page.waitForFunction(()=>!loadingDirectory);
+        await page.route(base+'/app/v1/contacts.list.v1**',route=>route.fulfill({status:503,json:{}}));
+        await page.evaluate(async ()=>{
+            connectionStarted=Date.now();
+            next='next-fixture';
+            await load(true);
+        });
+        assert(await page.evaluate(()=>document.querySelector('#feedback').textContent===t.listFailed),
+            'A failed page must not claim a pending connection or an automatic retry');
+        await page.unroute(base+'/app/v1/contacts.list.v1**');
         await context.setOffline(true);
         await page.waitForFunction(()=>!navigator.onLine);
         const offline = await sample('devices');
