@@ -1,5 +1,16 @@
 # Acceptance cases
 
+## Documents and progress
+
+| Scenario | Expected result | Counterexample |
+| --- | --- | --- |
+| [Proportionate checks](../../tests/test_work.py) | Documentation alone runs no tests. Code uses affected suites. | Mixed changes, executable modes and unknown inputs cannot claim the exemption. |
+| [Lot report](../../tests/access/lots.cjs) | Number, distinct caption, outlined icon and reported overall progress fit a phone. | Repeating a title or receiving an overdue measurement cannot duplicate the caption or imply progress. |
+| [Composer](../../tests/access/chat-documents.cjs) | Remove and restore named originals. Preserve their bytes across a worker update. | An invalid selection leaves the existing draft intact and an older worker cannot claim a document as a picture. |
+| [File contract](../../tests/access/documents.php) | Bind a completed upload to one authorized message. Replaying a request returns the same receipt. | A substituted form file, outdated relay or revoked read cannot pass. |
+| [Agent tools](../../tests/form-files-r27.py) | Read the entire authorized original or a verified suffix. | Wrong owner, truncated transfer and changed digest fail. A receipt does not prove a read. |
+| [Android entry](../../tests/android-launch.py) and [selection](../../tests/access/phone.cjs) | Preserve document names, choose one conversation and keep the draft. | Cancel or switch accounts without sending. [Device checks](../android.md) remain separate. |
+
 ## From launch to conversation
 
 | Scenario | Expected result | Counterexample |

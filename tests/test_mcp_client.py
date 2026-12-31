@@ -1049,7 +1049,10 @@ class Launch(unittest.TestCase):
 
     def test_codex_keeps_thread_last_and_limits_approvals(self):
         thread = str(uuid.uuid4())
-        command = ADP['codex_command'](thread)
+        # A registered server in the real profile points at the primary
+        # checkout. The default launcher fixture runs in an isolated clone.
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, CODEX_HOME=home):
+            command = ADP['codex_command'](thread)
         self.assertEqual(['codex', 'resume'], command[:2])
         self.assertEqual(thread, command[-1])
         self.assertIn('mcp_servers.sohub_session.args='+json.dumps(['-IB', str(DEV/'sohub-mcp.py')]), command)
@@ -1064,7 +1067,8 @@ class Launch(unittest.TestCase):
         self.assertEqual('--mcp-config', option)
         self.assertEqual(sys.executable, json.loads(value)['mcpServers']['sohub-session']['command'])
         thread = str(uuid.uuid4())
-        with patch.dict(ADP['claude_terminal'].__globals__, claude_options=lambda *_: []), patch('shutil.which', return_value='/opt/claude'):
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, CLAUDE_CONFIG_DIR=home), \
+                patch.dict(ADP['claude_terminal'].__globals__, claude_options=lambda *_: []), patch('shutil.which', return_value='/opt/claude'):
             command = ADP['claude_terminal'](Path('/tmp'), thread)
         self.assertNotIn('tmux', command)
         self.assertEqual(command[:2], ['env','CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1'])

@@ -1,5 +1,11 @@
 # Release scope and deferred work
 
+## v1.3.0-r8 · Documents and progress
+
+31 December 2026 · Starting from r7, three added journeys bring the baseline to 24 of 27 (89%). The candidate implements 27 of 27 (100%) through [chat documents](../protocol/chat-documents.md), authorized retrieval by [local and remote agents](../agent.md) and [sharing into one Android draft](../spec/current/mobile.md#sharing-into-a-draft). These are compatible additions to the 1.3 line. Corrected progress rendering, proportionate checks and profile isolation do not add journeys. No stable publication.
+
+[Acceptance](acceptance.md#documents-and-progress) separates browser, client, server and Android integration from the physical phone. Upgrade receiving relays before sharing documents. Keep the workstation upgrade, handset/provider behavior, overlapping old foreground tabs and [open file scenarios](../spec/target/services.md#sv-011-general-document-intake) under observation. Earlier open items remain in scope for later decisions.
+
 ## 31 December intake after r7
 
 Documentation only. The [source register](../spec/decisions-2026-12-31.md) and [design practice](changes.md#31-december-2026--establish-the-need-before-design) leave v1.3.0-r7 at 24 of 24 (100%). No new build, deployment or installation. Review the following differences before assigning work.

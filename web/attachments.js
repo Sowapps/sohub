@@ -98,10 +98,7 @@ const attachments = (() => {
                 notice(chat,t.documentName);
                 return [];
             }
-            for (const file of files) {
-                const id = crypto.randomUUID();
-                chat.files.push({id,file,ready:Promise.resolve(file),document:{id,name:file.name,size:file.size}});
-            }
+            chat.files.push(...files.map(documentItem));
             recovery.draft(chat);
             notice(chat,'');
             $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});

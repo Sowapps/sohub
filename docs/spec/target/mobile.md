@@ -47,6 +47,8 @@ Reconcile the early Android wrapper with the wider mobile milestone. Assess othe
 - Source: [31 December 2026](../decisions-2026-12-31.md#documents)
 - Evidence: [Sharing into a draft](../current/mobile.md#sharing-into-a-draft)
 
+Check coexistence of pre-r8 foreground tabs with a newer outbox and draft before claiming automatic recovery across a downgrade. Older pages can treat an abandoned document as an image. Until isolated, finish pending sends and refresh old tabs before sharing documents. The r8 worker slot guard covers background takeover separately.
+
 From another app, confirm that SoHub appears with its icon and hands the correct streams to the [conversation chooser](../../android.md). Check the [general intake rules](services.md#sv-011-general-document-intake) from a cold start and an existing conversation. Verify the selected authorized draft, original filenames, bytes, preserved text and explicit send. A last-used destination never authorizes delivery.
 
 Verify the result on a supported recent Android version and the operator's device. Test an unreadable or expired source, a changed account, permission withdrawal, interrupted return, cancellation and repeated intent. Never leak a pending share to another person or duplicate an uncertain send. Several documents for one conversation and one document for several destinations are different choices. Multi-destination delivery remains open. Direct destination shortcuts and other Android integrations are options for later study.
