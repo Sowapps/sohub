@@ -12,6 +12,10 @@ Check [ordered groups](../../../tests/access/batch.php), [interrupted native rea
 
 ## Pictures and submitted files
 
+The [composer](conversation.md) has image shortcuts. The [form picker](../../../web/form-files.js) accepts JPEG, PNG, WebP, plain text and PDF. It treats .txt and .log as plain text and otherwise uses the supplied media type. Its size check rejects empty files and files over 8 MiB. A Markdown file reported as text/markdown therefore differs from one reported as text/plain. This describes selection only. See [document intake](../target/services.md#sv-009-general-document-intake) for the remaining work.
+
+The [Android manifest](../../../android/app/src/main/AndroidManifest.xml) declares single shares of plain text or images and multiple shares of images. The [web share target](../../../web/manifest.webmanifest) accepts text, titles, URLs and image files. [Draft handling](../../../web/share.js) joins the share to a chosen conversation. Sharing text content does not prove that a file with a text media type arrives with its name and bytes.
+
 The [agent instructions](../../agent.md) distinguish `sohub_photo` from `sohub_file`. A historical photo needs its message, image and attempt. A form upload needs the accepted answer and file reference. Workstation reads also use the outer message ID. The [form file port](../../../src/Link/FormFileReader.php) and [attachment contract](../../protocol/forms-r27.md) constrain access. Partial bytes, a mismatched digest, quoted text or a supplied path cannot prove a complete authorized transfer.
 
 ## Contact reception in v1.3.0-r3

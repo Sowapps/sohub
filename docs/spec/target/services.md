@@ -64,3 +64,27 @@ Reconcile self-hosting and multi-customer service distribution. Define customer 
 - Evidence: [operations.md](../../operations.md)
 
 Review key protection and recovery on the intended installation, including an older snapshot, withdrawn access, erased data and unfinished effects. Confirm the recovery policy and dependencies separately from isolated restore tests. The original proposed key and ledger arrangements require verification.
+
+## SV-009 General document intake
+
+- Status: retained
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#documents)
+- Evidence: [Picker and receiver limits](../current/reception.md#pictures-and-submitted-files)
+
+Extend [SV-002](#sv-002-attachments-media-sites-and-assets) to attach a local document in ordinary chat without a form, file renaming or conversion to an image. Cover text, Markdown, code in different languages, structured data and other documents. Treat this as an open set. Separate what can travel as opaque bytes from what can be displayed, indexed or processed.
+
+Supervisor proposal: share one format policy across chat, forms and [incoming shares](mobile.md#mb-005-share-a-document-into-a-conversation). A form may narrow the selection. State limits on count, size and media types before transfer. Account for missing or misleading names and types, Unicode, duplicate names and mixed selections. Explain each refusal and preserve other items and the draft.
+
+Check the same Markdown bytes under .md with a Markdown type, generic type or no declared type, and source with a script extension. Verify file identity, display name, size, complete content and destination on receipt. Test a valid chat attachment refused by a narrower form, a lost response and cancellation on a slow upload. Preserve ordering, correlate retries to the original send and distinguish stored, delivered, retrieved and actually consumed. A reference alone proves no read.
+
+## SV-010 Inert storage and explicit use
+
+- Status: retained
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#documents)
+- Evidence: [Existing form file handling](../../protocol/forms-r27.md)
+
+Protect the service and recipients even when the sender is trusted. The following controls are supervisor proposals for acceptance. Keep the original display name separate from an opaque storage identity outside public and executable locations. Treat paths, extensions, declared types, markup and embedded instructions as untrusted. Enforce quotas and validate at each boundary. Never derive a filesystem path or handler from the sender's name.
+
+Check scope at upload, retrieval and preview, including withdrawal during transfer. Expire temporary data and clean up partial copies. Serve unknown data as a download only where authorized. Isolate active content, escape source previews and limit any inspection or extraction. Refuse unsafe paths, oversize expansion, type confusion and cross-organization references. A code file must round-trip without executing on the host or rendering active content for a recipient. Running it requires a separate authorized operation. Decide retention, allowed previewers and applicable scanning requirements before enabling them.
