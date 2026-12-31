@@ -55,3 +55,15 @@ $f->check(!$see(),'Contact access withdrawn');
 $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),$phone,$contact]);
 $rotate();
 $f->check(!$see(),'Changed assignment');
+$invalid=new class implements AgentLauncher {
+    public function matches(string $profile,string $host,string $definition): bool { return true; }
+    public function start(): bool|LaunchedSession
+    {
+        return LaunchedSession::fromAddress('malformed','instance') ?? true;
+    }
+};
+$unlinked=$call(Operation::Launch,$startInput($target),202)['items'][0]['id'];
+$withoutAddress=new AgentLaunchWorker(new RunJournal($store),new CurrentAccess($store),$store,$target,$device,
+    $definitions[$north],$invalid);
+$f->check($withoutAddress->step($phone,$unlinked)==='completed' && !isset($read($unlinked)['ready_contact']),
+    'Invalid address from a substitute never rolls back a successful launch');
