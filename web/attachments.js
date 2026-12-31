@@ -7,6 +7,9 @@ const attachments = (() => {
     const dialog = document.querySelector('#mediaDialog');
     let shown = '';
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
+    const documentsAllowed = point => point.capabilities.includes('send.device.v1');
+    const supported = (point,files) => files.every(file=>file.document
+        ? documentsAllowed(point) : point.capabilities.includes('image.receive.v1'));
     const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');
     const editable = chat => chat && chat === active && !blocked && canWrite(chat.point) && !recovery.pending(chat);
     const digest = transmission.digest;
@@ -78,6 +81,43 @@ const attachments = (() => {
     function add(chat,files) {
         return selecting(chat,()=>decode(chat,files));
     }
+    function validDocumentName(name) {
+        return typeof name==='string' && !!name.trim() && name!=='.' && name!=='..'
+            && !/[\\/\p{C}\p{Zl}\p{Zp}]/u.test(name) && new TextEncoder().encode(name).length<=200;
+    }
+
+    function addDocuments(chat,files) {
+        return selecting(chat,()=>{
+            if (!documentsAllowed(chat.point)) { notice(chat,t.documentUnsupported); return []; }
+            chat.files ??= [];
+            if (chat.files.length + files.length > 4 || files.some(file=>!file.size || file.size>8388608)) {
+                notice(chat,t.attachmentLimit);
+                return [];
+            }
+            if (files.some(({name})=>!validDocumentName(name))) {
+                notice(chat,t.documentName);
+                return [];
+            }
+            for (const file of files) {
+                const id = crypto.randomUUID();
+                chat.files.push({id,file,ready:Promise.resolve(file),document:{id,name:file.name,size:file.size}});
+            }
+            recovery.draft(chat);
+            notice(chat,'');
+            $('#imageRail').lastChild?.scrollIntoView({block:'nearest',inline:'end'});
+            return files;
+        });
+    }
+
+    function tileFor({name,size}) {
+        const tile = element('span','','documentTile');
+        const label = element('b',name);
+        label.dir='auto';
+        const bytes = new Intl.NumberFormat(document.documentElement.lang,{style:'unit',unit:'byte'}).format(size);
+        tile.append(touch.icon('document'),label,element('small',bytes));
+        return tile;
+    }
+
     // Gives back the files that really joined the draft.
     async function decode(chat, files) {
         const joined = [];
@@ -128,7 +168,7 @@ const attachments = (() => {
         if (dialog.open) dialog.close();
         const input = $(id);
         input.value = '';
-        input.onchange = () => add(chat,[...input.files]);
+        input.onchange = () => (id==='#documents' ? addDocuments : add)(chat,[...input.files]);
         input.click();
     }
 
@@ -255,7 +295,9 @@ const attachments = (() => {
             dialog.close();
             selecting(chat,()=>paste(chat));
         },'paste'));
-        if (items.length>count) items.push(element('p',t.imageLimit));
+        const offer = !timingOnly && documentsAllowed(chat.point) && !(chat.files?.length >= 4);
+        if (offer) items.push(button(t.document,()=>pick(chat,'#documents'),'document'));
+        if (items.length>count) items.push(element('p',offer ? t.attachmentLimit : t.imageLimit));
         if (steerable(chat)) items.push(guidanceSwitch(chat));
         if (!timingOnly) shortcuts(chat,items);
         if (items.length) open(...items);
@@ -266,7 +308,7 @@ const attachments = (() => {
     function sync(chat,busy) {
         const plus = $('#attach');
         const onlyActions = () => (!chat.ongoing || chat.ongoing.pending)
-            && !steerable(chat) && (!allowed(chat) || chat.files?.length >= 4);
+            && !steerable(chat) && ((!allowed(chat) && !documentsAllowed(chat.point)) || chat.files?.length >= 4);
         const actions = window.SoHubActions;
         plus.hidden = onlyActions() && !actions?.snapshot(chat);
         actions?.menu(chat).then(()=>{
@@ -302,11 +344,14 @@ const attachments = (() => {
             rail.replaceChildren();
             files.forEach((file,index)=>{
                 const tile = element('div','');
-                const view = button('',()=>preview(file));
-                const img = new Image();
-                img.src = file.url;
-                img.alt = t.image+' '+(index+1);
-                view.append(img);
+                const view = file.document ? tileFor(file.document) : button('',()=>preview(file));
+                if (file.document) tile.className='draftDocument';
+                if (!file.document) {
+                    const img = new Image();
+                    img.src = file.url;
+                    img.alt = t.image+' '+(index+1);
+                    view.append(img);
+                }
                 const drop = ()=>{
                     const place = chat.files.indexOf(file);
                     if (!editable(chat) || place < 0) return;
@@ -315,10 +360,10 @@ const attachments = (() => {
                     URL.revokeObjectURL(file.url);
                     notice(chat,'');
                 };
-                view.picture = {source:async()=>file,drop};
+                if (!file.document) view.picture = {source:async()=>file,drop};
                 const remove = button('',drop,'dismiss');
                 remove.disabled = busy;
-                remove.setAttribute('aria-label',t.removeImage+' '+(index+1));
+                remove.setAttribute('aria-label',file.document ? t.removeDocument+' '+file.document.name : t.removeImage+' '+(index+1));
                 tile.append(view,remove);
                 rail.append(tile);
             });
@@ -326,9 +371,9 @@ const attachments = (() => {
         return files.length > 0;
     }
 
-    async function exchange(id,options = {},suffix = '') {
+    async function exchange(id,options = {},suffix = '',opaque = false) {
         if (blocked) throw new Error();
-        const response = await fetch('/app/images/'+id+suffix, {
+        const response = await fetch('/app/'+(opaque ? 'form-files/' : 'images/')+id+suffix, {
             ...options, headers:{'X-SoHub-View':scope,...options.headers}, credentials:'same-origin',
             cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),
         });
@@ -442,9 +487,10 @@ const attachments = (() => {
     window.addEventListener('online',drainPreviews);
 
     function show(bubble,item,chat) {
-        if (!item.images?.length) return;
+        if (!item.images?.length && !item.documents?.length) return;
         const row = element('div','','imageRail');
-        item.images.forEach((id,index)=>{
+        for (const file of item.documents || []) row.append(tileFor(file));
+        item.images?.forEach((id,index)=>{
             const title = t.image+' '+(index+1);
             const view = button(title,()=>inspect(chat,id));
             view.picture = {source:() => load(chat,id)};
@@ -464,6 +510,7 @@ const attachments = (() => {
         if (!job.files.length) return;
         const row = element('div','','imageRail');
         job.files.forEach((file,index)=>{
+            if (file.document) return row.append(tileFor(file.document));
             const view = button('',()=>preview(file));
             const img = new Image();
             img.src = file.url;
@@ -477,6 +524,13 @@ const attachments = (() => {
     // Fresh copies for a message sent again. The first ones belong to the first message.
     async function again(chat,item) {
         const files = [];
+        for (const doc of item.documents || []) {
+            const response = await exchange(doc.id,{},'',true);
+            const file = await response.blob();
+            if (file.size!==doc.size || await digest(file)!==response.headers.get('X-SoHub-Digest')) throw new Error();
+            const id = crypto.randomUUID();
+            files.push({id,file,ready:Promise.resolve(file),document:{...doc,id}});
+        }
         for (const id of item.images || []) {
             const file = await (await fetch((await load(chat,id)).url)).blob();
             const copy = {id:crypto.randomUUID(),file,url:URL.createObjectURL(file)};
@@ -514,7 +568,7 @@ const attachments = (() => {
     }
 
     function sent(job) {
-        for (const item of job.files) retain(item.id,{url:item.url});
+        for (const item of job.files) if (!item.document) retain(item.id,{url:item.url});
         job.files = [];
     }
     function clear() {
@@ -529,5 +583,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {add, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
+    return {add, addDocuments, supported, validDocumentName, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();

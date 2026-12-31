@@ -186,6 +186,18 @@ dialog.sharedText[open] { display:flex; flex-direction:column; gap:10px; width:m
 .imageRail { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 6px 0; max-width: 100% }
 .imageRail > div { position: relative; flex: none; padding: 6px 10px 0 0 }
 #conversation .imageRail button { padding: 0; margin: 0; height: 66px; width: 72px; flex: none; overflow: hidden; background: var(--bg); border-radius: 12px }
+.documentTile {
+    display:flex; flex:none; align-items:center; gap:6px; max-width:min(100%, 19rem);
+    padding:8px; border:1px solid var(--border); border-radius:12px;
+    background:var(--card); color:var(--ink); font-size:.875rem;
+}
+.documentTile b { overflow-wrap:anywhere; min-width:0 }
+.documentTile small { white-space:nowrap; font-variant-numeric:tabular-nums }
+.documentTile svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75 }
+#imageRail .draftDocument { display:flex; align-items:center; max-width:100%; padding:0 }
+#imageRail .draftDocument .documentTile { flex:1; min-width:0 }
+#conversation #imageRail .draftDocument button { width:44px; height:44px; display:grid; place-items:center; color:var(--ink) }
+#imageRail .draftDocument button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2 }
 .imageRail img { width: 100%; height: 100%; object-fit: cover; display: block }
 #conversation .imageRail button:first-child, #conversation .imageRail > button,
 .drawerTile .imageRail button, .savedPicture img { border:1px solid var(--border) }

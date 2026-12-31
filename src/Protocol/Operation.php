@@ -179,6 +179,10 @@ enum Operation: string
                         'timing' => ['enum' => ['steer','native']],
                         'dictation' => ['enum'=>['dictated','mixed']],
                         'images' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 4, 'items' => $uuid],
+                        'documents' => ['type'=>'array','minItems'=>1,'maxItems'=>4,'items'=>self::object([
+                            'id'=>$uuid, 'name'=>['type'=>'string','minLength'=>1,'maxLength'=>200],
+                            'size'=>['type'=>'integer','minimum'=>1,'maximum'=>Document::LIMIT],
+                        ],['id','name','size'])],
                         'parts' => ['type'=>'array','minItems'=>1,'maxItems'=>2,'items'=>['enum'=>['images','interaction']]],
                         'caption' => ['type'=>'boolean'],
                         'actions' => MessageActions::schema(),

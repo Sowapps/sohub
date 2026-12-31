@@ -30,7 +30,7 @@ const outbox = (() => {
     // can accept new Android photos without a network connection.
     const canSubmit = chat => navigator.onLine || Boolean(/Android/i.test(navigator.userAgent)
         && chat.initialized && chat.authorized && chat.release && !chat.memoryOnly
-        && chat.files?.length && chat.point.capabilities.includes('image.receive.v1'));
+        && chat.files?.length && attachments.supported(chat.point,chat.files));
     function submit(event) {
         event.preventDefault();
         const chat = active;
@@ -44,7 +44,12 @@ const outbox = (() => {
             chat.notice=t.nativeUnavailable;
             return controls();
         }
-        enqueue(chat, chat.text.trim() ? chat.text : t.image, chat.reply, mode, chat.files || [],dictation?.origin?.(chat));
+        if (!attachments.supported(chat.point,chat.files || [])) {
+            chat.notice=t.documentUnsupported;
+            return controls();
+        }
+        const fallback = chat.files?.some(item=>item.document) ? t.document : t.image;
+        enqueue(chat, chat.text.trim() ? chat.text : fallback, chat.reply, mode, chat.files || [],dictation?.origin?.(chat));
         dictation?.sent(chat);
         chat.text = chat.notice = '';
         chat.files = [];
@@ -60,7 +65,7 @@ const outbox = (() => {
     // Only a message that certainly never reached the session. An uncertain one could arrive twice.
     // One copy only: preparing, waiting here, or already in the history. Pictures alone share one text, so it proves nothing.
     const again = new Set();
-    const copied = (chat,item) => again.has(item.id) || (!item.images?.length && (chat.queue.some(job => job.intent?.input.content.text === item.text)
+    const copied = (chat,item) => again.has(item.id) || (!item.images?.length && !item.documents?.length && (chat.queue.some(job => job.intent?.input.content.text === item.text)
         || chat.history.slice(chat.history.findIndex(row => row.id === item.id)+1).some(row => row.direction === 'outgoing' && !row.observed && row.text === item.text)));
     const repeatable = (chat,item) => active === chat && !blocked && canWrite(chat.point) && rights.includes('messages.send') && item.direction === 'outgoing'
         && !item.observed && !item.answered && typeof item.text === 'string' && ['failed','expired'].includes(item.state) && !copied(chat,item);
@@ -70,12 +75,12 @@ const outbox = (() => {
         touch.say(t.resending);
         let files;
         try { files = await attachments.again(chat,item); }
-        catch { again.delete(item.id); return touch.say(t.imageUnavailable); }
+        catch { again.delete(item.id); return touch.say(item.documents?.length ? t.missing : t.imageUnavailable); }
         if (active !== chat || blocked || !canWrite(chat.point)) { again.delete(item.id); return; }
         const known = chat.history.some(row => row.id === item.replyTo && !row.earlier);
         enqueue(chat, item.text, known ? item.replyTo : null, item.timing ?? 'queue', files,item.dictation);
         // The copy itself now prevents a second one, unless it holds pictures.
-        if (!item.images?.length) again.delete(item.id);
+        if (!item.images?.length && !item.documents?.length) again.delete(item.id);
         refresh(chat);
         $('#history').scrollTop = $('#history').scrollHeight;
         void drain(chat);
@@ -83,6 +88,7 @@ const outbox = (() => {
 
     function enqueue(chat, text, reply, mode, files, origin) {
         const content = {type:'text', version:1, text};
+        transmission.bindFiles(content,files);
         if (origin) content.dictation = origin;
         if (mode!=='queue') content.timing = mode;
         const now = Date.now();
@@ -116,7 +122,7 @@ const outbox = (() => {
         const item = chat.history.find(i => i.id === result.id);
         // A paginated read places its own row at the original position.
         if (!item && !fromHistory) chat.history.push({id:result.id, direction:'outgoing', acceptedAt:result.created_at,
-            text:input.content.text, images:input.content.images, replyTo:input.in_reply_to,
+            text:input.content.text, images:input.content.images, documents:input.content.documents, replyTo:input.in_reply_to,
             timing:input.content.timing, dictation:input.content.dictation, state:result.deliveries[0].state});
         attachments.sent(job);
         chat.queue.shift();
@@ -156,7 +162,7 @@ const outbox = (() => {
         if (expired(job)) throw new Error('expired');
         if (!current(chat,job) || job.target !== point.id
             || (point.session_until && Date.parse(point.session_until)<=Date.now())
-            || (job.files.length && !point.capabilities.includes('image.receive.v1'))
+            || !attachments.supported(point,job.files)
             || (job.intent.input.content.timing && !point.capabilities.includes('turn.steer.v1'))) {
             throw new Error('unsupported_capability');
         }
@@ -189,7 +195,7 @@ const outbox = (() => {
                 refresh(chat);
                 const retired = await recovery.reconcile(job);
                 if (!retired || !current(chat,job)) return;
-                if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
+                transmission.bindFiles(job.intent.input.content,job.files);
                 job.uncertain = true;
                 const receipt = await request('messages.get.v1?original_request_id='+job.intent.request_id);
                 await accept(chat,job,receipt);
@@ -220,7 +226,7 @@ const outbox = (() => {
             if (job.files.length) {
                 job.state = 'uploading';
                 refresh(chat);
-                job.intent.input.content.images = await attachments.upload(job,()=>guard(chat,job));
+                await attachments.upload(job,()=>guard(chat,job));
             }
             guard(chat,job);
             job.state = 'pending';

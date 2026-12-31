@@ -4,6 +4,10 @@
 
 Retain the [blue entry](etapes-r35-bleu.html) at 3.25 rem with two lines of text and an 8 px gap. Stroke the 20 px icon in the state color with rounded ends and no fill. Only the current running arc spins, subject to reduced motion. Align tabular time and optional overall percentage at the trailing edge. Let the title and step truncate independently. Preserve the waiting chevron when review is available.
 
+## [Chat documents](documents-r8.html)
+
+Use the existing add sheet, a page icon and the Document label. Preserve the two image shortcuts. Keep filename and byte size in a bordered tile on the attachment rail. Remove from the draft with the existing dismiss action. Sent tiles identify attachments without executing or embedding their content. A share prepares a single conversation draft. Never infer consent to send from opening it.
+
 ## [Terminal zoom](terminal-r7.html)
 
 Keep the existing dark, scrollable viewport with an 8 px radius and a maximum height of 56dvh. Anchor the enlarged grid inside it, flush with the left and bottom edges. If the grid fits on either axis, keep that axis at its origin. Keep the title, close button and playback control outside the scrolling image.

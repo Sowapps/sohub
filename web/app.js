@@ -368,6 +368,7 @@ function historyRows(chat,result,head) {
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             referencedAt:item.referenced_at, retrievedAt:item.retrieved_at, groupReference:item.group_reference,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            documents:item.content?.documents,
             dictation:item.content?.dictation,
             operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
             approval: item.content?.answers?.[0]?.id === 'decision' && item.content.answers[0].values?.[0] === 'GO',

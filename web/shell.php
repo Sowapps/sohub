@@ -366,6 +366,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 <div id="imageRail" class="imageRail" hidden></div>
                 </div>
                 <input hidden type="file" id="gallery" accept="image/png,image/jpeg,image/webp" multiple>
+                <input hidden type="file" id="documents" multiple>
                 <input hidden type="file" id="camera" accept="image/png,image/jpeg,image/webp" capture="environment">
                 <div class="compose">
                     <div class="composeTools">

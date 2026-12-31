@@ -6,7 +6,7 @@
 if (typeof importScripts === 'function') {
     importScripts('/app/transfer.js');
     self.addEventListener('message',event=>{
-        if (event.data?.type!=='outbox' || !event.source?.url) return;
+        if (!['outbox',transmission.documentTransfer].includes(event.data?.type) || !event.source?.url) return;
         const source = new URL(event.source.url);
         if (source.origin!==self.location.origin || source.pathname!=='/app/') return;
         const {view,target} = event.data;

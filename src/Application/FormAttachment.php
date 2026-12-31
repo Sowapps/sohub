@@ -7,21 +7,19 @@ namespace Sowapps\SoHub\Application;
 use Sowapps\SoHub\Protocol\Fault;
 
 /** Independent of the transport, storage path and any client-provided extension. */
-final readonly class FormAttachment
+final readonly class FormAttachment extends PrivateUpload
 {
-    public const int LIMIT = 8388608;
     public const array TYPES = ['image/jpeg','image/webp','image/png','text/plain','application/pdf'];
 
-    public function __construct(public string $name, public string $media, public string $digest, public int $size)
+    public function __construct(string $name, string $media, string $digest, int $size)
     {
-        if (!in_array($media,self::TYPES,true) || $size<1 || $size>self::LIMIT || !preg_match('/^[a-f0-9]{64}$/D',$digest)
-            || trim($name)==='' || strlen($name)>200 || !mb_check_encoding($name,'UTF-8')
-            || preg_match('~[\\\\/\p{C}]~u',$name) || in_array($name,['.','..'],true)) throw Fault::invalid();
+        parent::__construct($name,$media,$digest,$size);
+        if (!in_array($media,self::TYPES,true)) throw Fault::invalid();
     }
 
     public function verify(string $bytes): void
     {
-        if (strlen($bytes)!==$this->size || hash('sha256',$bytes)!==$this->digest) throw Fault::invalid();
+        parent::verify($bytes);
         if ($this->media==='text/plain') {
             if (!mb_check_encoding($bytes,'UTF-8') || str_contains($bytes,"\0")) throw Fault::invalid();
         } elseif ($this->media==='application/pdf') {

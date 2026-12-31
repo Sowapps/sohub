@@ -34,7 +34,7 @@ final class DeliveryContract
             'request_id' => self::UUID, 'expires_at' => self::TIME,
             'expected_revision' => self::REVISION, 'input' => self::object($input + ($op===Operation::Dispatch
                 ? ['native_queue'=>['const'=>true], 'batch_limit'=>['type'=>'integer','minimum'=>1,'maximum'=>5],
-                   'batch_replies'=>['const'=>true], 'paired_author'=>['const'=>true]] : []),array_keys($input)),
+                   'batch_replies'=>['const'=>true], 'paired_author'=>['const'=>true], 'documents'=>['const'=>true]] : []),array_keys($input)),
         ]);
     }
 
@@ -44,7 +44,7 @@ final class DeliveryContract
         $routing = self::ROUTING;
         if ($op === Operation::Poll) {
             $summary = $delivery + $routing + ['expires_at' => self::TIME];
-            $item = self::object($summary + ['native_queue'=>['const'=>true], 'guide_at' => self::TIME,
+            $item = self::object($summary + ['documents'=>['const'=>true], 'native_queue'=>['const'=>true], 'guide_at' => self::TIME,
                 'steer_message'=>self::UUID, 'batch_limit'=>['const'=>5], 'batch_replies'=>['const'=>true]], array_keys($summary));
             return self::object(['result' => self::object([
                 'items' => ['type' => 'array', 'items' => $item, 'maxItems' => 100],
