@@ -119,3 +119,12 @@ Make SoHub able to apply settings on the selected client. A local script and a m
 Supervisor proposal: compare client, version, account, profile, bridge identity and effective policy with the intended scope. Show the difference between the normal subset, all reviewed tools and a rule that could include future tools. Require explicit authority for the chosen scope. Stop on unknown policy, denial, unsupported version, wrong bridge or conflicting edits.
 
 Preview the exact non-secret changes. Preserve unrelated settings and a private recovery copy. Apply once, validate syntax and stored values, then check the intended running process after a controlled reload or single restart. Verify a permitted read, refusal on another server and continued operation after relaunch. Check that the same request makes no further change. On failure restore only owned changes, preserve concurrent edits and verify recovery. Keep installation, live client approval, server permissions and operator authorization distinct. Repeat independently for Codex and Claude Code.
+
+## SV-014 Media production
+
+- Status: proposed
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#creative-work)
+- Evidence: [Existing service boundaries](../current/services.md)
+
+Evaluate the [eight-part proposal and seven creative trials](../media-qualification.md) against [extensible service offers](#sv-012-extensible-service-offers). Begin with one authorized, reproducible render and conversion, including failure and editable sources. Keep professional rights, host capacity, model selection, output quality and every later increment open. A list of candidates or a playable file alone is insufficient evidence.
