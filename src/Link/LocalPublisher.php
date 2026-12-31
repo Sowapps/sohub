@@ -111,13 +111,18 @@ final class LocalPublisher
     }
 
     // The relay owns these private, randomly named files across short-lived CLI calls.
-    private function download(string $id): array
+    private function download(string $id, ?string $message): array
     {
-        if (!$this->reply instanceof FormFileReader || strlen($id) !== 36
+        $supported = $message === null ? $this->reply instanceof FormFileReader
+            : $this->reply instanceof DocumentReader && $this->session instanceof VerifiedPublisherSession;
+        if (!$supported || strlen($id) !== 36
             || !Uuid::isValid($id) || strtolower($id) !== $id || count($this->downloads) >= 32) {
             throw new RuntimeException('File unavailable.');
         }
-        ['name'=>$name,'media'=>$media,'digest'=>$digest,'bytes'=>$bytes] = $this->reply->formFile($id);
+        ['name'=>$name,'media'=>$media,'digest'=>$digest,'bytes'=>$bytes] = $message === null
+            ? $this->reply->formFile($id) : $this->reply->document($id, $message);
+        // A transfer can span a revocation. Check again before creating any temporary copy.
+        if ($message !== null) $this->session->verifyContact();
         $size = strlen($bytes);
         if (!$this->session->observe() || !$size || $size > 8388608
             || array_sum(array_column($this->downloads, 'size')) + $size > 67108864
@@ -232,8 +237,11 @@ final class LocalPublisher
                 $bound = $this->incoming instanceof ReceptionTarget;
                 if ($bound && (!$this->reader || !is_array($data->process ?? null)
                     || !LocalPeer::paired($client,$this->reader) || !$this->incoming->pairedReader($data->process))) return;
-                if (count((array)$data) !== ($bound ? 3 : 2)) return;
-                $result = $this->download($data->form_file);
+                $message = $data->document_message ?? null;
+                if ($message !== null && (!is_string($message) || !Uuid::isValid($message)
+                    || (string) Uuid::fromString($message) !== $message)) return;
+                if (count((array)$data) !== ($bound ? 3 : 2) + (int)($message !== null)) return;
+                $result = $this->download($data->form_file, $message);
                 if ($this->session->observe() && (!$bound || $this->incoming->pairedReader($data->process))) {
                     @fwrite($client, json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
                 }
@@ -313,6 +321,7 @@ final class LocalPublisher
                 isset($data->permission) => "Permission evidence unavailable.\n",
                 isset($data->capture_request) => "Saved capture unavailable.\n",
                 isset($data->message_id) => "Incoming message unavailable.\n",
+                isset($data->document_message) => "Chat document unavailable.\n",
                 isset($data->form_file) => "Form attachment unavailable.\n",
                 default => "Explicit publication unconfirmed.\n",
             });

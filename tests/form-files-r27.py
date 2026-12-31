@@ -36,6 +36,9 @@ HEADERS = {'Content-Type':'application/octet-stream', 'X-SoHub-Media':'applicati
            'X-SoHub-Name':'%C3%A9tude%20%231.pdf', 'X-SoHub-Digest':hashlib.sha256(BODY).hexdigest(),
            'Content-Length':str(len(BODY))}
 PATH = '/api/v1/form-files/' + FILE
+DOCUMENT = dict(id=FILE, name='étude #1.py', size=len(BODY))
+OPAQUE = dict(HEADERS, **{'X-SoHub-Media':'application/octet-stream',
+                          'X-SoHub-Name':'%C3%A9tude%20%231.py','X-SoHub-Answer':MESSAGE})
 
 
 class Endpoint(BaseHTTPRequestHandler):
@@ -43,15 +46,16 @@ class Endpoint(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        self.server.answers.append(self.headers.get('X-SoHub-Answer'))
         self.server.calls.append((self.path, self.headers.get('Authorization'), self.headers.get('Accept')))
         self.send_response(self.server.code)
-        fields, body = self.server.fields, BODY
+        fields, body = self.server.fields, self.server.body
         if self.server.interrupted:
             offset = int(self.headers.get('X-SoHub-Offset', '0'))
             self.server.resumes.append((offset, self.headers.get('X-SoHub-Digest')))
-            fields = dict(fields, **{'X-SoHub-Offset':str(offset), 'X-SoHub-Size':str(len(BODY)),
-                                     'Content-Length':str(len(BODY)-offset)})
-            body = BODY[:7] if not offset else BODY[offset:]
+            fields = dict(fields, **{'X-SoHub-Offset':str(offset), 'X-SoHub-Size':str(len(body)),
+                                     'Content-Length':str(len(body)-offset)})
+            body = body[:7] if not offset else body[offset:]
             if offset:
                 fields.update(self.server.suffix)
         for key, value in fields.items():
@@ -61,11 +65,11 @@ class Endpoint(BaseHTTPRequestHandler):
 
 
 class FormFiles(unittest.TestCase):
-    def check_file(self, receipt):
+    def check_file(self, receipt, document=False):
         self.assertEqual(receipt['id'], FILE)
-        self.assertEqual(receipt['media'], 'application/pdf')
+        self.assertEqual(receipt['media'], 'application/octet-stream' if document else 'application/pdf')
         self.assertEqual(receipt['digest'], HEADERS['X-SoHub-Digest'])
-        self.assertEqual(receipt['name'], 'étude #1.pdf')
+        self.assertEqual(receipt['name'], DOCUMENT['name'] if document else 'étude #1.pdf')
         self.assertEqual(receipt['size'], len(BODY))
         self.assertTrue(time.time() < receipt['until'] <= time.time()+600)
         path = Path(receipt['path'])
@@ -85,6 +89,8 @@ class FormFiles(unittest.TestCase):
             setting.write_text(private.name)
             setting.chmod(0o600)
             server.code, server.fields, server.calls = 200, HEADERS, []
+            server.body = BODY
+            server.answers = []
             server.interrupted, server.resumes, server.suffix = False, [], {}
             sp.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',root/'key',
                     '-out',root/'cert','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1'],
@@ -148,12 +154,39 @@ class FormFiles(unittest.TestCase):
                     server.suffix = {}
                     final = self.check_file(json.loads(get()['content'][0]['text']))
                     self.assertEqual(server.resumes, [(0,None),(7,HEADERS['X-SoHub-Digest'])]*4)
+                    self.assertTrue(get(reply='../../other')['isError'])
+                    self.assertTrue(get(reply=MESSAGE)['isError'])  # Missing binding, form media.
+                    server.fields = {key:value for key,value in OPAQUE.items() if key != 'X-SoHub-Answer'}
+                    self.assertTrue(get(reply=MESSAGE)['isError'])
+                    server.fields = OPAQUE
+                    self.assertTrue(get()['isError'])  # A chat document cannot be read as a form upload.
+                    self.assertTrue(get(reply=CONTACT)['isError'])
+                    server.suffix = {'X-SoHub-Answer':CONTACT}
+                    self.assertTrue(get(reply=MESSAGE)['isError'])
+                    server.suffix = {}
+                    receipt = get(reply=MESSAGE)
+                    self.assertFalse(receipt['isError'],receipt)
+                    document = self.check_file(json.loads(receipt['content'][0]['text']), True)
+                    self.assertEqual(document.suffix, '.bin')
+                    self.assertEqual(server.answers[-5:], [CONTACT,MESSAGE,MESSAGE,MESSAGE,MESSAGE])
+                    # Preserve every byte value across a short response at the exact 8 MiB boundary.
+                    server.body = bytes(range(256))*32768
+                    digest = hashlib.sha256(server.body).hexdigest()
+                    server.fields = dict(OPAQUE, **{'X-SoHub-Digest':digest,'Content-Length':'8388608'})
+                    receipt = get(reply=MESSAGE)
+                    self.assertFalse(receipt['isError'],receipt)
+                    info = json.loads(receipt['content'][0]['text'])
+                    self.assertEqual((info['size'],info['digest']), (8388608,digest))
+                    large = Path(info['path'])
+                    self.assertEqual(large.read_bytes(), server.body)
                 finally:
                     relay.stdin.write('stop\n')
                     relay.stdin.flush()
                     relay.wait(timeout=5)
                     server.shutdown()
             self.assertFalse(final.exists())
+            self.assertFalse(document.exists())
+            self.assertFalse(large.exists())
 
     @staticmethod
     def response(data, fields):
@@ -189,6 +222,70 @@ class FormFiles(unittest.TestCase):
             self.assertEqual(request.args, ('GET',PATH))
             self.assertEqual(request.kwargs['headers']['X-SoHub-Offset'], '7')
             self.assertEqual(request.kwargs['headers']['X-SoHub-Digest'], HEADERS['X-SoHub-Digest'])
+
+    def test_channel_documents(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            prepare(root)
+            (root/'forge').write_text('Basic dGVzdDprZXk=')
+            (root/'forge').chmod(0o600)
+            factory = Mock()
+            gateway = Gateway(root,factory)
+            gateway.refresh = Mock(return_value=dict(contact=CONTACT,instance=str(uuid.uuid4()),
+                recipient=str(uuid.uuid4()),until=int(time.time())+600,features=['paired-author','images']))
+            link = Workstation(root,gateway)
+            self.addCleanup(link.close)
+            link.refresh()
+            link.settings = dict(form_file_limit=8388608, form_file='auto')
+            link.call = Mock()
+            sink = io.BytesIO()
+            channel = CHANNEL(sink,link)
+            other = str(uuid.uuid4())
+            docs = [DOCUMENT, dict(DOCUMENT,id=other)]
+            content = dict(type='text',version=1,text='Check both',documents=docs)
+            args = dict(reply=MESSAGE,file_id=FILE)
+            self.assertTrue(channel.emit(incoming(dict(message_id=MESSAGE,content=content,channel='phone'))))
+            self.assertEqual(json.loads(sink.getvalue())['params']['meta']['documents'], FILE+','+other)
+            self.assertNotIn('.py', str(sink.getvalue()))
+            self.assertTrue(channel.call('sohub_file',dict(args,reply=other))['isError'])
+            self.assertTrue(channel.call('sohub_file',dict(args,file_id=CONTACT))['isError'])
+            factory.assert_not_called()
+            reply = factory.return_value.getresponse
+            reply.return_value = self.response(BODY,{key:value for key,value in OPAQUE.items() if key != 'X-SoHub-Answer'})
+            self.assertTrue(channel.call('sohub_file',args)['isError'])
+            for key, value in [('X-SoHub-Answer',other),('X-SoHub-Digest','1'*64),
+                               ('X-SoHub-Media','application/pdf'),('X-SoHub-Name','changed.py')]:
+                reply.return_value = self.response(BODY,dict(OPAQUE, **{key:value}))
+                self.assertTrue(channel.call('sohub_file',args)['isError'],key)
+            self.assertFalse(link.downloads)
+            first = dict(OPAQUE, **{'X-SoHub-Offset':'0','X-SoHub-Size':str(len(BODY))})
+            tail = dict(first, **{'X-SoHub-Offset':'7','Content-Length':str(len(BODY)-7)})
+            reply.side_effect = [self.response(BODY[:7], first), self.response(BODY[7:], tail)]
+            receipt = channel.call('sohub_file',args)
+            self.assertFalse(receipt['isError'],receipt)
+            self.check_file(json.loads(receipt['content'][0]['text']), True)
+            for call in factory.return_value.request.call_args_list:
+                self.assertEqual(call.kwargs['headers']['X-SoHub-Answer'],MESSAGE)
+            # A fresh reader must recover the delivered original. It cannot grant a write.
+            restart = CHANNEL(io.BytesIO(),link)
+            restart.ready.set()
+            self.assertTrue(restart.call('sohub_file',args)['isError'])
+            original = dict(contact_point_id=CONTACT,instance=link.instance,recipient_id=link.exchange.recipient,
+                            messages=[dict(message_id=MESSAGE,attempt_id=str(uuid.uuid4()),channel='phone',content=content)])
+            link.settings.update(text='inline', text_limit=16384)
+            link.call.return_value = dict(result=original)
+            result = restart.call('sohub_message',dict(message_id=MESSAGE))
+            self.assertFalse(result['isError'],result)
+            self.assertEqual(json.loads(result['content'][0]['text'])['documents'],docs)
+            reply.side_effect = None
+            reply.return_value = self.response(BODY,OPAQUE)
+            link.settings['form_file'] = 'refuse'
+            self.assertTrue(restart.call('sohub_file',args)['isError'])
+            link.settings['form_file'] = 'inline'
+            receipt = restart.call('sohub_file',args)
+            self.assertFalse(receipt['isError'],receipt)
+            self.assertEqual(json.loads(receipt['content'][0]['text'])['digest'],HEADERS['X-SoHub-Digest'])
+            self.assertTrue(restart.call('sohub_post',dict(reply=MESSAGE,message='Replay'))['isError'])
 
     def test_historical_answer(self):
         uid = lambda: str(uuid.uuid4())

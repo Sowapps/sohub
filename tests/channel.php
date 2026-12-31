@@ -25,9 +25,9 @@ $input = new ChannelPrompt($folder, $contact, $instance, static function (?int $
     return $pid === $expected && ($sameInterpreter || $expected === getmypid());
 });
 $delivery = new LocalDelivery($folder, $contact, $instance, $input);
-$message = Closure::bind(static fn (bool $long = false) => new SubmissionRequest((string) Uuid::v7(), 1, (string) Uuid::v7(),
+$message = Closure::bind(static fn (bool $long = false, array $documents = []) => new SubmissionRequest((string) Uuid::v7(), 1, (string) Uuid::v7(),
     (string) Uuid::v7(), $contact, $instance, 'web', $long ? str_repeat('a',16384) : "Channel test\nNo approval", time()+29,
-    parent: $long ? (string)Uuid::v7() : null, excerpt: $long ? 'quote' : null), null, SubmissionRequest::class);
+    parent: $long ? (string)Uuid::v7() : null, excerpt: $long ? 'quote' : null, documents: $documents), null, SubmissionRequest::class);
 
 try {
     $out = new class implements SessionPublisher, \Sowapps\SoHub\Link\TreePublisher {
@@ -133,6 +133,12 @@ try {
     checkChannel($delivery->submit($long) === Submission::Transmitted, 'Long reply with optional quote');
     $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
     checkChannel($event['params']['content'] === $long->text, 'Preserve the complete body without a long quote');
+    $item = (object) ['id'=>(string) Uuid::v7(), 'name'=>'private.js', 'size'=>123];
+    $document = $message(documents: [$item]);
+    checkChannel($delivery->submit($document) === Submission::Transmitted, 'Document delivery');
+    $event = json_decode(fgets($pipes[1]),true,32,JSON_THROW_ON_ERROR);
+    checkChannel($event['params'] === ['content'=>$document->text,
+        'meta'=>['type'=>'mobile','message'=>$document->message,'documents'=>$item->id]], 'Only document IDs reach the native channel');
     $notice = SubmissionRequest::peerNotice($contact, $instance, (string)Uuid::v7(), (string)Uuid::v7(), (string)Uuid::v7());
     $steerable = new ChannelPrompt($folder, $contact, $instance, static fn () => true,
         static fn () => true, true);

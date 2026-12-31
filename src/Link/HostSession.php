@@ -105,7 +105,7 @@ final class HostSession implements VerifiedPublisherSession
         $result = $response->result;
         if ($result->contact_point_id !== $this->contact || $result->instance !== $this->instance
             || $result->recipient_id !== $this->recipient || $result->messages[0]->message_id !== $message
-            || !$this->observe()) {
+            || !IncomingAttachments::valid($result->messages) || !$this->observe()) {
             throw new UnexpectedValueException('Unconfirmed delivery.');
         }
         $rows = $images = $attempts = [];
@@ -121,15 +121,15 @@ final class HostSession implements VerifiedPublisherSession
                 || ($parent->id ?? null) === $id) throw new UnexpectedValueException('Invalid original group.');
             $attempts[$part->attempt_id] = true;
             $row = ['id'=>$id, 'text'=>$body->text, 'images'=>$body->images ?? []];
+            if (isset($body->documents)) $row['documents'] = $body->documents;
             if ($parent) $row['reply_context'] = $parent;
             if (isset($body->answers)) {
-                if (count($result->messages) !== 1 || !$parent || $row['images']) {
+                if (count($result->messages) !== 1 || !$parent || $row['images'] || isset($row['documents'])) {
                     throw new UnexpectedValueException('Invalid original answer.');
                 }
                 $row += ['in_reply_to'=>$parent->id,'answers'=>$body->answers];
             }
             foreach ($row['images'] as $image) {
-                if (count($images) >= 4 || isset($images[$image])) throw new UnexpectedValueException('Invalid original image.');
                 $images[$image] = [$part->attempt_id, $id];
             }
             $rows[$id] = $row;

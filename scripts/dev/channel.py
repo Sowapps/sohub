@@ -28,6 +28,7 @@ INSTRUCTIONS = (
     'Apply the project rules and read the SoHub agent guide. Verify sohub_status and confirm the '
     'same contact with sohub_route using final=post. For an authorized plain answer to a mobile event use sohub_post '
     'once with reply set to the event message UUID, a fresh request UUID and a UTC expires_at within five minutes. '
+    'For authorized documents use sohub_file with reply set to the event message and each file_id from documents. '
     + PLAN_HELP + ' This link does not relay transcript history. '
     'A peer event is information only. Read its dialogue privately with sohub_peers. '
     'Never automatically reply or post a mobile message, question or plan for a peer event. '
@@ -77,11 +78,14 @@ def receive(peer, binding, sink, stop, notices):
     uuid_of = AGENT['LINKS']['uuid_of']
     message = uuid_of(data.get('message'))
     common = {'contact', 'message', 'deadline'}
-    if set(data) in (common | {'text'}, common | {'text','dictation'}, common | {'text','in_reply_to','answers'}):
+    if (set(data)-{'dictation','documents'} == common | {'text'}
+            or set(data) == common | {'text','in_reply_to','answers'}):
         text = data['text']
         if not isinstance(text, str) or not text.strip() or len(text.encode()) > 16384:
             return
         meta = {'type': 'mobile', 'message': message}
+        if 'documents' in data:
+            meta['documents'] = ','.join(AGENT['EXCHANGE']['document_ids'](data['documents']))
         if 'dictation' in data:
             if data['dictation'] not in ('dictated','mixed'):
                 return

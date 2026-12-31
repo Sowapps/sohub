@@ -96,6 +96,7 @@ final readonly class MachineLink
                 'input' => ['delivery_id' => $entry['id'], 'instance' => $entry['instance']],
             ];
             if ($native) $request['input']['native_queue'] = true;
+            if (($entry['documents'] ?? false) === true) $request['input']['documents'] = true;
             $batch = ($entry['batch_limit'] ?? null) === 5 && $binding->acceptsBatch($entry['id']);
             if ($batch) $request['input']['batch_limit'] = 5;
             $batchReplies = $batch && ($entry['batch_replies'] ?? false);

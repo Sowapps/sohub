@@ -183,6 +183,16 @@ def exercise(client, root, server, adapter, check):
                 tail = json.loads(read(page=3)['content'][0]['text'])['messages']
                 assert tail[0]['id'] == second['id']
                 assert tail[0]['reply_context'] == second['reply_context']
+                assert tail[0]['documents'] == second['documents']
+                document, = second['documents']
+                assert document['name'] == 'Étude.js' and document['size'] == 8
+                args_file = dict(contact=contact, reply=second['id'], file_id=document['id'])
+                assert bridge('sohub_file',dict(args_file,reply=message_id))['isError']
+                document_result = bridge('sohub_file',args_file)
+                assert not document_result['isError'], document_result
+                receipt = json.loads(document_result['content'][0]['text'])
+                assert all(receipt[key] == value for key, value in document.items())
+                assert Path(receipt['path']).read_bytes() == b'data\0raw'
                 assert [row['text'] for row in tail] == ['🔔', 'Part 3', 'Part 4', 'Part 5']
                 assert [len(row['images']) for row in tail] == [0, 1, 0, 0]
                 photo = dict(contact=contact, reply=message_id, image_id=tail[1]['images'][0])
@@ -206,6 +216,7 @@ def exercise(client, root, server, adapter, check):
                 command('auto')
                 command('revoked')
                 assert bridge('sohub_photo', photo)['isError']
+                assert bridge('sohub_file',args_file)['isError']
                 check('incoming-status', 'started')
                 command('listen')
             assert read() == result

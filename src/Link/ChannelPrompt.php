@@ -54,6 +54,7 @@ final readonly class ChannelPrompt implements GuardedPrompt, DeliveryReadiness
             }
             if (strlen($text)>16384) return Submission::Deferred;
             $frame['text'] = $text;
+            if ($request->documents) $frame['documents'] = $request->documents;
             if ($request->dictation) $frame['dictation'] = $request->dictation;
             if ($request->answers !== null) {
                 $frame += ['in_reply_to'=>$request->parent, 'answers'=>$request->answers];
