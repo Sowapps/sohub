@@ -136,7 +136,7 @@ module.exports = async function gestures(context, base) {
         assert.equal(await page.locator('.swipeUnder').innerText(),copy.fileSession);
         await shot('swipe');
         await finger('touchEnd');
-        await toast('Session archivée');
+        await toast(copy.sessionFiled);
         assert.deepEqual(posts,['file']);
         await page.waitForFunction(() => !document.querySelector('.swipeUnder') && !document.querySelector('.leaving'),null,{timeout:1500});
         await row('Altair Codex').waitFor({state:'detached'});
