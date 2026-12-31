@@ -7,6 +7,11 @@ module.exports = async function documents(context,base) {
     const page = await context.newPage();
     page.setDefaultTimeout(7500);
     const errors = [], writes = [], uploads = [];
+    const receipts = new Map(), wrongPath = [];
+    await page.route(base+'/app/images/**',route=>{
+        wrongPath.push(route.request().url());
+        return route.abort();
+    });
     const contact = {name:'Files',id:crypto.randomUUID(),capabilities:['text.receive.v1','send.device.v1']};
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route(base+'/app/form-files/**',async route=>{
@@ -20,7 +25,12 @@ module.exports = async function documents(context,base) {
             const {request_id,input}=req.postDataJSON();
             writes.push(input);
             const result={id:crypto.randomUUID(),contact_point_id:contact.id,content:input.content,deliveries:[{state:'recorded'}]};
+            receipts.set(request_id,result);
             return route.fulfill({json:{request_id,result}});
+        }
+        if (path.endsWith('messages.get.v1')) {
+            const result=receipts.get(new URL(req.url()).searchParams.get('original_request_id'));
+            return result ? route.fulfill({json:{result}}) : route.fulfill({status:404,json:{error:{code:'not_found'}}});
         }
         const items=path.endsWith('contacts.list.v1') ? [contact] : [];
         return route.fulfill({json:{result:{items}}});
@@ -66,6 +76,40 @@ module.exports = async function documents(context,base) {
             assert.deepEqual(data,file.buffer);
             assert.deepEqual(writes[0].content.documents[i],{id,name:file.name,size:data.length});
         }
-        console.log('Private document draft, refusal, reload, removal and ordered opaque transfer passed');
+        // A still-active r7 worker knows only "outbox" and only takes slots
+        // marked true. The page owns fallback until the new worker activates.
+        await page.evaluate(()=>{
+            Object.defineProperty(navigator,'userAgent',{value:'Android'});
+            window.slots=[];
+            const add=IDBObjectStore.prototype.add;
+            IDBObjectStore.prototype.add=function(record,...args){
+                if (this.name==='pending') slots.push(record.background);
+                return add.call(this,record,...args);
+            };
+            const old={postMessage({type}){ if(type==='outbox') throw new Error('Legacy handoff'); }};
+            Object.defineProperty(navigator.serviceWorker,'controller',{value:old});
+            const content={images:['stale']};
+            transmission.bindFiles(content,[{document:{name:'ok'}}]);
+            if ('images' in content) throw Error('Stale image ID');
+        });
+        for (const mimeType of ['application/octet-stream','']) {
+            await select({...first,mimeType});
+            await page.locator('#sendMessage').tap();
+            await page.waitForFunction(()=>active?.queue.length===0);
+            await page.evaluate(()=>{
+                navigator.serviceWorker.controller.postMessage=({type,view,target},[port])=>{
+                    if (type!==transmission.documentTransfer) throw Error('Missing document handoff');
+                    port.postMessage('accepted');
+                    transmission.run(view,target).finally(()=>port.postMessage('finished'));
+                };
+            });
+        }
+        assert.deepEqual(await page.evaluate(()=>window.slots),['outbox-documents-v1','outbox-documents-v1']);
+        assert.equal(writes.length,3);
+        assert.equal(uploads.length,4);
+        assert(uploads.slice(2).every(file=>file.data.equals(first.buffer)));
+        assert.deepEqual(wrongPath,[]);
+        assert.deepEqual(errors,[]);
+        console.log('Document draft, refusal, reload, removal, ordered transfer and worker upgrade passed');
     } finally { await page.close(); }
 };

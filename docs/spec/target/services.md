@@ -74,6 +74,8 @@ Review key protection and recovery on the intended installation, including an ol
 
 Verify the [incoming Android share](mobile.md#mb-006-share-a-document-into-a-conversation) on hardware across providers, missing or misleading names and types, duplicate names, mixed selections and offline recovery. A supervisor proposal remains open to unify format guidance while allowing each form to narrow its policy. Extended media, sites and assets stay in [SV-002](#sv-002-attachments-media-sites-and-assets).
 
+Keep provider cases open for the same Markdown bytes with a Markdown type, generic type or no declared type, a lost response during Android transfer and cancellation during a slow upload. Confirm original bytes, one intended recipient and no duplicate on device.
+
 ## SV-010 Inert storage and explicit use
 
 - Status: retained

@@ -81,6 +81,11 @@ const attachments = (() => {
     function add(chat,files) {
         return selecting(chat,()=>decode(chat,files));
     }
+    function validDocumentName(name) {
+        return typeof name==='string' && !!name.trim() && name!=='.' && name!=='..'
+            && !/[\\/\p{C}\p{Zl}\p{Zp}]/u.test(name) && new TextEncoder().encode(name).length<=200;
+    }
+
     function addDocuments(chat,files) {
         return selecting(chat,()=>{
             if (!documentsAllowed(chat.point)) { notice(chat,t.documentUnsupported); return []; }
@@ -89,8 +94,7 @@ const attachments = (() => {
                 notice(chat,t.attachmentLimit);
                 return [];
             }
-            if (files.some(({name})=>!name || !name.trim() || name==='.' || name==='..'
-                || /[\\/\p{C}\p{Zl}\p{Zp}]/u.test(name) || new TextEncoder().encode(name).length>200)) {
+            if (files.some(({name})=>!validDocumentName(name))) {
                 notice(chat,t.documentName);
                 return [];
             }
@@ -579,5 +583,5 @@ const attachments = (() => {
         cache.clear();
         dialog?.close();
     }
-    return {add, addDocuments, supported, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
+    return {add, addDocuments, supported, validDocumentName, quick:choose, controls:sync, upload, sent, again, options, save, show, resetPreviews, queued, clear, schedule};
 })();

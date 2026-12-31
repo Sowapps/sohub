@@ -223,6 +223,7 @@ const recovery = (() => {
         const background = Boolean(/Android/i.test(navigator.userAgent) && navigator.serviceWorker?.controller
             && position>=0 && chat.queue.slice(0,position).every(previous=>previous.slot));
         const record = {writer:chat.writer,background,...header(job)};
+        if (background && job.intent.input.content.documents) record.background=transmission.documentTransfer;
         const files = [];
         record.parts = [];
         for (const item of job.files) {
@@ -237,12 +238,14 @@ const recovery = (() => {
         if (background) {
             // Each committed slot can outlive the page, including a second
             // message saved during the first upload.
-            job.transfer = handoff(job.target);
+            job.transfer = handoff(job);
         }
         expire(job);
     }
 
-    function handoff(target) {
+    function handoff(job) {
+        const target = job.target;
+        const type = job.intent.input.content.documents ? transmission.documentTransfer : 'outbox';
         const worker = navigator.serviceWorker?.controller;
         if (!worker) return transmission.run(scope,target).catch(()=>{});
         return new Promise(resolve=>{
@@ -259,12 +262,12 @@ const recovery = (() => {
                 if (data==='accepted') timer=setTimeout(finish,30000);
                 else finish();
             };
-            try { worker.postMessage({type:'outbox',view:scope,target},[port2]); }
+            try { worker.postMessage({type,view:scope,target},[port2]); }
             catch { /* The page fallback uses the same lock. */ }
         });
     }
     async function reconcile(job) {
-        await (job.transfer || handoff(job.target));
+        await (job.transfer || handoff(job));
         job.transfer = null;
         if (blocked || !job.slot) return false;
         const record = await transaction('readonly',store=>store.get(job.slot));

@@ -1,5 +1,7 @@
 # Interface guide
 
+Use the [document tile](system.md#chat-documents) consistently for opaque attachments in the chat draft, queue and history. Keep each display name as text. Never preview code as an image or executable content.
+
 Publish workshop screens in French by default, including examples, accessible labels and control states. Keep design notes in English. Place the list loading indicator at the trailing edge, with the label at the start.
 
 ## [Zooming a terminal capture](terminal-r7.html)

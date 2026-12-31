@@ -12,6 +12,11 @@ const transmission = (() => {
         const data = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:label(record,index)},key,bytes);
         return {iv,data};
     }
+    // Older workers accept only boolean true. They must leave document slots
+    // in place, even on a background sync initiated by an unrelated message.
+    const documentTransfer = 'outbox-documents-v1';
+    const delegated = record => record.background===true || record.background===documentTransfer;
+
     async function restore(record,slot,key) {
         const unseal = ({iv,data},index) => crypto.subtle.decrypt({
             name:'AES-GCM',iv,additionalData:label(record,index)
@@ -26,7 +31,7 @@ const transmission = (() => {
             file.document = intent.input.content.documents?.find(doc=>doc.id===file.id);
             file.ready = Promise.resolve(file.file);
         }
-        return {slot,background:record.background === true,intent,files,target:record.target,state:'localQueued',...retry};
+        return {slot,background:delegated(record),intent,files,target:record.target,state:'localQueued',...retry};
     }
     const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
         byte => byte.toString(16).padStart(2, '0')).join('');
@@ -36,7 +41,9 @@ const transmission = (() => {
         const images = files.filter(item=>!item.document).map(item=>item.id);
         const documents = files.filter(item=>item.document).map(item=>item.document);
         if (images.length) content.images = images;
+        else delete content.images;
         if (documents.length) content.documents = documents;
+        else delete content.documents;
     }
 
     async function upload(job,guard,exchange) {
@@ -116,7 +123,7 @@ const transmission = (() => {
             const cursor = store.index('contact').openCursor([view,target]);
             cursor.onsuccess = () => {
                 const row = cursor.result;
-                if (row?.value.background === true) done({slot:row.primaryKey, record:row.value});
+                if (row && delegated(row.value)) done({slot:row.primaryKey, record:row.value});
             };
         });
     }
@@ -257,5 +264,5 @@ const transmission = (() => {
         }
         if (retry) throw new Error('pending');
     }
-    return {seal,restore,digest,bindFiles,upload,verify,lock,run,resume,tag};
+    return {seal,restore,digest,bindFiles,upload,verify,lock,run,resume,tag,documentTransfer};
 })();
