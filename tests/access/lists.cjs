@@ -132,10 +132,10 @@ module.exports = async function lists(context, base) {
         await page.locator('#details').tap();
         const sheet = page.locator('#sessionDetails'), file = page.locator('#fileSession');
         await file.tap();
-        await sheet.getByText('Elle continue de communiquer').waitFor();
+        await sheet.getByText(copy.sessionFiled).waitFor();
         assert(await page.locator('#draft').isEnabled());
         await file.tap();
-        await sheet.getByText('de retour dans les actives').waitFor();
+        await sheet.getByText(copy.sessionUnfiled).waitFor();
 
         // Closing needs a second gesture, and cancelling sends nothing.
         await page.locator('#closeSession').tap();

@@ -2,15 +2,6 @@
 
 [Outstanding differences](README.md) · [Current behavior](../current/mobile.md)
 
-## MB-005 Immediate navigation
-
-- Status: approved
-- Horizon: v1.3.0
-- Source: [Release register](../../governance/releases.md) · 31 December, r6
-- Evidence: [Held response](../../../tests/access/responsiveness.cjs)
-
-Switch between scoped conversation and device lists while a read is stalled or offline. Keep the last authorized list until an update confirms a change. See [policy by view](../../design/guide.md#respond-before-the-network).
-
 ## MB-001 Installed Android and browser acceptance
 
 - Status: verification

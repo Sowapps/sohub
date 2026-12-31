@@ -73,6 +73,7 @@ function endAccess(preserve = false) {
     attachments.clear();
     for (const chat of chats.values()) questionForget(chat);
     chats.clear();
+    knownLists.clear();
     directorySnapshot = null;
     next = null;
     active = null;
@@ -1222,13 +1223,18 @@ const deviceList = (() => {
 })();
 // The first list comes back at once when the app opens. It stays on this device, for this sign-in only.
 const listStore = 'sohub.list.v1';
+const firstConversations = JSON.stringify(['contacts',false,'']);
 function remember(name, items) {
-    if (name !== JSON.stringify(['contacts', false, ''])) return;
-    try { localStorage.setItem(listStore, JSON.stringify([scope, name, items.slice(0, 25)])); } catch { /* The list is read again. */ }
+    if (name !== firstConversations) return;
+    try {
+        const value = JSON.stringify([scope,name,items.slice(0,25)]);
+        if (value !== localStorage.getItem(listStore)) localStorage.setItem(listStore,value);
+    } catch { /* The list is read again. */ }
 }
 try {
     const [owner, name, items] = JSON.parse(localStorage.getItem(listStore)) || [];
-    if (owner === scope && Array.isArray(items)) {
+    if (owner === scope && name === firstConversations && Array.isArray(items) && items.length <= 25
+        && items.every(item=>item && typeof item.id==='string' && typeof item.name==='string')) {
         for (const item of items) holdActivity(item.activity);
         knownLists.set(name, {items});
     } else localStorage.removeItem(listStore);
@@ -1281,9 +1287,9 @@ function load(append = false, background = false, pages = 1) {
     return work;
 }
 // After a change made here, a read that began before it would bring the former list back.
-function reload(pages = 1) {
+function reload(pages = 1, keepRows = false) {
     reading = null;
-    knownLists.clear();
+    if (!keepRows) knownLists.clear();
     return load(false, true, pages);
 }
 async function readList(append, background, name, pages) {

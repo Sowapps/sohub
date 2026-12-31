@@ -56,11 +56,11 @@ const sessions = (() => {
         document.addEventListener('sohub-rows', () => void count());
         let postponed = false;
         function recount() {
-            knownLists.clear();
+            // A read receipt changes badges, not directory membership.
             postponed = blocked || document.hidden || !navigator.onLine;
             if (postponed) { checked = 0; return; }
             void count(true);
-            if (view === 'contacts') void reload(directoryPages);
+            if (view === 'contacts') void reload(directoryPages,true);
         }
         document.addEventListener('sohub-local-read', recount);
         document.addEventListener('sohub-other-read', recount);

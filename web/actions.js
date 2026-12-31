@@ -19,7 +19,7 @@ window.SoHubActions = (() => {
     }
     function snapshot(chat) {
         const offer = bindingOffer(chat);
-        if (offer && (offer.visit===chat.visit || Date.now()<offer.until)) return offer.entries;
+        if (offer && Date.now()<offer.until) return offer.entries;
     }
     function shortcut(action) {
         if (!action || typeof action.id!=='string' || !action.id
@@ -44,22 +44,27 @@ window.SoHubActions = (() => {
         if (previous && previous.visit===visit && (previous.loading || (!refresh && Date.now()<previous.until))) {
             return previous.result;
         }
-        const offer = {id,visit,instance:chat.point.instance_id,epoch,loading:true,entries:snapshot(chat)};
+        const offer = {id,visit,instance:chat.point.instance_id,epoch,loading:true,entries:snapshot(chat),until:previous?.until || 0};
         offers.set(chat,offer);
         offer.result = discover(id).then(page=>{
             if (bindingOffer(chat)!==offer || chat.visit!==visit) return null;
             const actions = page.actions.map(shortcut).filter(Boolean);
             const history = !!page.items?.length || pending.has(chat);
+            offer.until = Date.now()+15000;
             offer.entries = actions.length || history ? {actions,history} : null;
             return offer.entries;
         }).catch(error=>{
-            // A transport failure cannot confirm availability. Preserve a lost
-            // receipt check while the local contact grant remains in force.
-            offer.entries = !refused(error) && pending.has(chat) ? {actions:[],history:true} : null;
-            return offer.entries;
+            if (bindingOffer(chat)!==offer || chat.visit!==visit) return null;
+            // Keep presentation only until its original deadline. Selection
+            // always fetches the current declaration before showing a task.
+            if (refused(error)) offer.entries=null;
+            else if (!snapshot(chat) && pending.has(chat)) {
+                offer.entries = {actions:[],history:true};
+                offer.until = Date.now()+15000;
+            }
+            return snapshot(chat) || null;
         }).finally(()=>{
             offer.loading=false;
-            offer.until=Date.now()+15000;
         });
         return offer.result;
     }

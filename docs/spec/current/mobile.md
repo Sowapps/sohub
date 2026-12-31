@@ -10,6 +10,12 @@ A directory tap changes the selected view synchronously, including offline. The 
 
 Use the current workspace name for the network group. Show only authorized devices and keep session links separate. During a visit keep the loaded devices in memory. In the same tab restore up to 25 names and grouping keys for the exact authorized view. Refresh the list on entry and remove withdrawn rows when the current snapshot arrives. Offline access cannot detect a new withdrawal. Never authorize a write from cached data. See [device checks](../../../tests/access/device-profile.cjs).
 
+## Conversation directory
+
+The Conversations tab names the exchange. A session is the running endpoint and a message is one item. Keep up to 25 active conversation rows for the exact sign-in view on this device. Read receipts refresh counts without blanking known rows. Recheck access on entry and discard withdrawn data. See [policy by view](../../design/guide.md#respond-before-the-network).
+
+[Recent history](../../../tests/access/preload-navigation.cjs) is prepared before entry and reconciled with the latest authorized sequence. [Shortcuts](../../../tests/access/actions.cjs) are display hints for the current contact and instance. A temporary outage cannot extend their 15 second lifetime. A refusal removes them. Always read the current declaration before an action.
+
 ## Entry and return
 
 An [alert selecting a conversation](../../design/notice-r5.html#opening) bypasses the list on first paint. Resolve the authorized contact before displaying history. A withdrawn or missing contact cannot fall back to another session with the same name.

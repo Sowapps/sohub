@@ -22,7 +22,7 @@ module.exports = async function actions(context,base) {
     const notice = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',
         created_at:task.created_at,content:{type:'text',version:1,text:'Internal notification'},
         deliveries:[{state:'received'}]};
-    let interrupted = false, declared = true, revoked = false, hold;
+    let interrupted = false, declared = true, revoked = false, outage = 0, hold;
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url = new URL(req.url()), op = url.pathname.split('/').pop();
         const result = {items:[]};
@@ -34,6 +34,7 @@ module.exports = async function actions(context,base) {
                 state:'recorded',expires_at:point.session_until}}];
         }
         if (op==='actions.list.v1') {
+            if (outage) return route.fulfill({status:outage,json:{error:{code:'retry'}}});
             if (interrupted) return route.abort();
             assert.equal(url.searchParams.get('contact_point_id'),point.id);
             result.actions=declared ? [entry,compact,invalid] : [];
@@ -117,6 +118,17 @@ module.exports = async function actions(context,base) {
             await menu.getByRole('button',{name,exact:true}).click();
         };
         await page.waitForFunction(()=>SoHubActions.snapshot(active)?.actions.length===2);
+        const refreshShortcuts=()=>page.evaluate(async()=>{
+            await SoHubActions.menu(active,true);
+            return SoHubActions.snapshot(active)?.actions.length || 0;
+        });
+        outage=503;
+        assert.equal(await refreshShortcuts(),2);
+        outage=404;
+        assert.equal(await refreshShortcuts(),0);
+        outage=0;
+        assert.equal(await refreshShortcuts(),2);
+        assert.equal(writes.length,0);
         assert.deepEqual(await page.evaluate(()=>{
             const visit=active.visit, id=active.point.id;
             const check=()=>!!SoHubActions.snapshot(active);
