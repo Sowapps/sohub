@@ -38,10 +38,14 @@ STABLE = INTEGRATED.union(OTHERS)
 FULL = STABLE.union(CLIENTS)
 DOCUMENT = re.compile(r'(?:docs/|notes/)(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.md')
 TOOL = re.compile(r'(?:scripts/dev|tests)/(?:authority|evidence|matrix|preflight|review|specs)\.py'
-                  r'|scripts/dev/work\.py|tests/test_work\.py')
+                  r'|scripts/dev/(?:work\.py|checks\.sh)|tests/test_work\.py')
+PHONE = 'tests/access/phone.cjs'
+WEB = {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
+FOCUSED = {'tooling', 'browser-phone'} | WEB
 PRESENTATION = re.compile(r'web/[a-z][a-z0-9-]*\.css')
 # Seconds measured on 25 December 2026. Only the order depends on them.
-COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
+COST = {'tooling': 5, 'browser-phone': 45,
+        'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
 # What the real clients exercise. Anything here makes them run again.
 # Operator decision, 25 December 2026: real clients run when they are the subject, never as a routine.
@@ -107,10 +111,12 @@ def required(changes):
     files = [name for name in changes if not documentation(name)]
     if not files:
         return set()
-    if all(TOOL.fullmatch(name) or PRESENTATION.fullmatch(name) for name in files):
-        suites = {'archive-core'} if any(TOOL.fullmatch(name) for name in files) else set()
+    if all(TOOL.fullmatch(name) or PRESENTATION.fullmatch(name) or name == PHONE for name in files):
+        suites = {'tooling'} if any(TOOL.fullmatch(name) for name in files) else set()
         if any(PRESENTATION.fullmatch(name) for name in files):
-            suites.update(('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'))
+            suites.update(WEB)
+        elif PHONE in files:
+            suites.add('browser-phone')
         return suites
     if any(not name.startswith(('src/', 'tests/', 'web/', 'scripts/', 'public/', 'database/'))
            or any(part.startswith('.') for part in name.split('/')) for name in files):
@@ -203,14 +209,23 @@ def inventory(paths):
     return digest.hexdigest()
 
 
+def source_key(head):
+    """Only the isolated browser case may differ. The evidence gate checks the consuming suite."""
+    if not (ROOT/'.git').exists():
+        return head
+    tree = sp.check_output(['git', 'ls-tree', '-rz', head], cwd=ROOT)
+    return hashlib.sha256(b'\0'.join(row for row in tree.split(b'\0')
+                                     if row.partition(b'\t')[2] != PHONE.encode())).hexdigest()
+
+
 def release_context(head, env, current):
     """A missing observation disables reuse. Never write environment values into evidence."""
     try:
-        if not all(current.get(key) for key in ('codex', 'claude')):
+        if current and not all(current.get(key) for key in ('codex', 'claude')):
             return None
         scope = EVIDENCE['read'](ROOT/'local/supervisor/active.json')
         effective = runtime(env)
-        inputs = [str(ROOT), head, hashlib.sha256(scope).hexdigest(), os.uname(), sys.version,
+        inputs = [str(ROOT), source_key(head), hashlib.sha256(scope).hexdigest(), os.uname(), sys.version,
                   current, env, effective, inventory(dependencies(effective))]
         return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     except (OSError, ValueError, KeyError, RuntimeError, sp.SubprocessError):
@@ -239,7 +254,7 @@ def choose(mode, since, proof, current, files):
         if any(re.match(r'src/Link/|scripts/link\.php|tests/(terminal|editor|tmux)', name) for name in files):
             picked.add('terminal')
         return sorted(picked, key=lambda name: (-COST[name], name)), 'changes since '+since[:10]
-    suites = minimum.union(STABLE if mode == 'stable' else ())
+    suites = STABLE.copy() if mode == 'stable' else minimum.copy()
     due = clients_due(proof, current)
     # A previous success on this candidate must not hide a later failed
     # attempt. Keep the four suites visible to the per-suite evidence check.
@@ -419,7 +434,7 @@ def verify(mode, suites, current, head, folders):
     saved, inputs = 0, 'unavailable'
     if context:
         started = time.monotonic()
-        final = release_context(head, env, versions())
+        final = release_context(head, env, versions() if current else {})
         inventory_seconds += time.monotonic()-started
         if final != context:
             if final:

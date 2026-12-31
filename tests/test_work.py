@@ -149,7 +149,7 @@ class Work(unittest.TestCase):
         def verify(action='publish'):
             release(self.root,self.private,record,head,action)
         self.assertRaises(KeyError,verify)
-        suite = 'archive-core'
+        suite = 'tooling'
         review.update(matrix='checks/release.json',checks={suite:2})
         (checks/f'{head[:10]}-{suite}-case.log').write_text(f'Start {head} {suite}\nEnd {suite} 2s exit 0\n')
         def receipt(**changes):
@@ -170,6 +170,31 @@ class Work(unittest.TestCase):
         (checks/f'{head[:10]}-{suite}-case.log').write_text(f'Start {head} {suite}\nEnd {suite} 2s exit 0\n')
         receipt()
         self.assertRaises(ValueError,verify)
+
+
+    def test_phone_reuse(self):
+        checks = self.root/'local/checks'
+        checks.mkdir(exist_ok=True)
+        head = self.base
+        context = 'a'*64
+        gate = matrix['EVIDENCE']
+        path = self.root/'tests/access'
+        path.mkdir(parents=True,exist_ok=True)
+        (path/'phone.cjs').write_text('case changed')
+        changed = self.commit()
+        for suite in ('terminal','browser-phone'):
+            log = checks/f'{head[:10]}-{suite}-original.log'
+            log.write_text(f'Start {head} {suite}\nEnd {suite} 1s exit 0\n')
+            log.chmod(0o600)
+            proof = log.with_suffix('.proof')
+            proof.write_text(gate['suite_stamp'](log,head,suite,context)[1])
+            proof.chmod(0o600)
+        reuse = gate['reusable']
+        self.assertEqual(reuse(checks,{checks},changed,'terminal',context)[0],1)
+        self.assertRaises(ValueError,reuse,checks,{checks},changed,'browser-phone',context)
+        self.assertRaises(ValueError,reuse,checks,{checks},changed,'terminal','b'*64)
+        (checks/f'{changed[:10]}-terminal-interrupted.attempt').touch()
+        self.assertRaises(ValueError,reuse,checks,{checks},changed,'terminal',context)
 
 
 class Matrix(unittest.TestCase):

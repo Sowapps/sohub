@@ -107,7 +107,11 @@ assert choice('stable') == everything and choice('stable', ['src/Link/ClientTurn
 documents = ['README.md', 'docs/spec/current/README.md', 'scripts/dev/README.md', 'notes/handover/current.md']
 for mode in ('work', 'release'):
     assert not choice(mode, documents, proof=None)
-    assert choice(mode, documents+['scripts/dev/work.py'], proof=None) == {'archive-core'}
+    assert choice(mode, documents+['scripts/dev/work.py'], proof=None) == {'tooling'}
+    phone = ['tests/access/phone.cjs']
+    assert choice(mode, phone, proof=None) == {'browser-phone'}
+    assert choice(mode, phone+['scripts/dev/checks.sh'], proof=None) == {'browser-phone','tooling'}
+    assert 'terminal' in choice(mode, phone+['src/Link/ClientTurn.php'], proof=None)
     assert choice(mode, documents+['web/layout.css'], proof=None) == {'archive-web1','archive-web2','archive-web3','archive-phone'}
 assert choice('stable', documents, proof=None) == everything | CLIENTS
 for path in ('AGENTS.md', 'CLAUDE.md', 'docs/agent.md', 'docs/governance/v1.md', '.rules.md',
@@ -117,7 +121,7 @@ for path in ('AGENTS.md', 'CLAUDE.md', 'docs/agent.md', 'docs/governance/v1.md',
 assert choice('release', []) == everything | CLIENTS
 assert choice('release', documents+['scripts/dev/work.py', 'src/Link/TmuxPrompt.php']) == application | CLIENTS
 assert choice('release', ['web/layout.css', 'tests/test_work.py']) == {
-    'archive-core', 'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
+    'tooling', 'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert choice('work', ['web/app.js']) == {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert 'terminal' in choice('work', ['src/Link/ClientTurn.php']) and not choice('work', ['README.md'])
 

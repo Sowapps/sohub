@@ -52,6 +52,7 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
+    tooling|browser-phone) ;;
     recovery|interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
     *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
@@ -88,6 +89,13 @@ finish() {
     exit "$code"
 }
 trap finish EXIT
+if [[ $action == tooling ]]; then
+    bash -n scripts/dev/checks.sh
+    for group in matrix test_work evidence review authority preflight specs; do
+        python3 -IB "tests/$group.py"
+    done
+    exit
+fi
 if [[ -f local/runtime/env.sh ]]; then
     source local/runtime/env.sh
     export SOHUB_TEST_PREFIX="$ROOT"
@@ -194,5 +202,6 @@ case "$action" in
     archive) bash scripts/dev/acceptance.sh ;;
     archive-*) bash scripts/dev/acceptance.sh "${action#archive-}" ;;
     browser) php tests/access.php --browser ;;
+    browser-phone) SOHUB_BROWSER_ONLY=phone php tests/access.php --browser ;;
     account) php tests/account.php --browser ;;
 esac

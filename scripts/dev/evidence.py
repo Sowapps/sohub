@@ -72,10 +72,35 @@ def suite_stamp(path, revision, suite, context):
     return int(end[1]), hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 
+def source_revision(folder, folders, revision, suite):
+    """Keep the original log. Never skip a newer attempt, even an interrupted one."""
+    if suite not in {'codex', 'claude', 'terminal', 'outage', 'tooling', 'console', 'restore'}:
+        return revision
+    pattern = re.compile(r'[a-f0-9]{10}-'+suite+r'-[^-]+\.(?:attempt|log)')
+    candidates = [p for directory in folders if directory.exists() for p in directory.iterdir()
+                  if pattern.fullmatch(p.name)]
+    if not candidates or any(p.name.startswith(revision[:10]+'-') for p in candidates):
+        return revision
+    latest = max(candidates, key=lambda p:p.stat().st_ctime_ns)
+    require(latest.suffix == '.log' and latest.parent == folder and latest.resolve() == latest)
+    with latest.open('rb') as stream:
+        origin = re.fullmatch(rb'Start ([0-9a-f]{40}) '+suite.encode()+rb'\n', stream.readline(120))
+    require(origin)
+    previous = origin[1].decode()
+    matrix = runpy.run_path(str(Path(__file__).with_name('matrix.py')))
+    try:
+        changes = matrix['diff'](folder.parent.parent, previous, revision)
+    except sp.CalledProcessError:
+        raise ValueError('Unrelated evidence') from None
+    require(changes == {matrix['PHONE']: True})
+    return previous
+
+
 def reusable(folder, folders, revision, suite, context):
-    log = newest_log(folders, revision, suite)
+    source = source_revision(folder, folders, revision, suite)
+    log = newest_log(folders, source, suite)
     require(log.parent == folder)
-    seconds, stamp = suite_stamp(log, revision, suite, context)
+    seconds, stamp = suite_stamp(log, source, suite, context)
     require(read(log.with_suffix('.proof')) == stamp.encode())
     return seconds, stamp
 
@@ -123,7 +148,9 @@ def matrix_receipt(directory, record, revision):
         require(isinstance(selected, list) and len(selected) == len(receipt['checks'])
                 and set(selected) == receipt['checks'].keys())
         shares = runpy.run_path(str(Path(__file__).with_name('review.py')))['SHARES']
-        require({*shares, 'endurance'} <= receipt['checks'].keys())
+        matrix = runpy.run_path(str(Path(__file__).with_name('matrix.py')))
+        require({*shares, 'endurance'} <= receipt['checks'].keys()
+                or receipt['checks'].keys() <= matrix['FOCUSED'])
     for suite, seconds in receipt['checks'].items():
         if suite in reused:
             require(reusable(path.parent, folders, revision, suite, receipt['context']) == (seconds, reused[suite]))
