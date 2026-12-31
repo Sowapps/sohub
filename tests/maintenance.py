@@ -109,7 +109,7 @@ def deployment(public):
     calls = []
 
     def compose(*args,env=None):
-        marked = bool(list(public.glob('update-*')))
+        marked = (public/'migration').exists()
         calls.append((args,marked))
         if args == preflight:
             assert env['SOHUB_GATEWAY'] == str(public.parent)
@@ -119,8 +119,13 @@ def deployment(public):
         if args[0] == 'stop':
             raise RuntimeError('interrupted replacement')
 
-    inspect = Mock(return_value={})
-    with patch.dict(main,compose=compose,inspect=inspect,configure=Mock(),gateway=Mock(return_value=True)), \
+    mounts = [dict(Type='bind',RW=False,Source=str(public.parent/name),Destination=destination)
+              for name,destination in [('nginx.conf','/etc/nginx/nginx.conf'),('public','/var/lib/sohub-public')]]
+    def inspect(*names):
+        return {name:dict(id=name,started='original',live=True,mounts=mounts)
+                for name in names if name not in deploy['APP'] and (name!='gateway' or len(calls)>1)}
+    state = public.parent.parent.parent/'deployment.json'
+    with patch.dict(main,STATE=state,compose=compose,inspect=inspect,configure=Mock(),gateway=Mock(return_value=True)), \
             patch.dict(deploy['release'],compatible=lambda *args:False):
         try:
             deploy['deliver']({'stack':'prior'},{'revision':'candidate','stack':'new'},'schema',False)
@@ -132,6 +137,9 @@ def deployment(public):
     assert [args[-1] for args,marked in calls if args[0] == 'exec' and not marked] == [
         '/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json']
     assert calls[-1] == (('stop',*deploy['APP']),True)
+    assert json.loads(state.read_text())['migration']['stage']=='database'
+    assert (public/'migration').stat().st_size==0
+    (public/'migration').unlink()
     assert not list(public.glob('update-*'))
 
 
@@ -162,7 +170,7 @@ def refusals(server,public,source):
         def inspect(*names):
             return {name:dict(id=name,started='original',live=True) for name in names}
 
-        with patch.dict(main,compose=compose,inspect=inspect,configure=Mock(),STATE=state,
+        with patch.dict(main,compose=compose,inspect=inspect,configure=Mock(),STATE=state,gateway=lambda:True,
                         transition=Mock(return_value='code'),image_id=Mock(return_value='image')), \
                 patch.dict(deploy['release'],tracked=Mock(),head=lambda:'live',runtime=lambda *args:'runtime'):
             try:
@@ -220,6 +228,13 @@ def exercise(server, public):
     assert request('POST',links)[0] == 405
     stale = public/('update-'+str(int(time.time())//100-1))
     stale.touch()
+    assert 'x-sohub-updating' not in request('GET',manifest)[1]
+    migration = public/'migration'
+    migration.touch()
+    assert request('GET',manifest)[1]['x-sohub-updating']=='1'
+    status,headers,body=request('GET','/app/',**html)
+    assert status==503 and headers['x-sohub-updating']=='1' and body==(root/'docker/maintenance.html').read_bytes()
+    migration.unlink()
     assert 'x-sohub-updating' not in request('GET',manifest)[1]
     with deploy['updating']():
         assert request('GET',manifest)[1]['x-sohub-updating'] == '1'
