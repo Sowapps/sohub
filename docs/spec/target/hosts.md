@@ -64,3 +64,29 @@ Consider sending a server alert to one on-call recipient and moving on if nobody
 - Evidence: [alerts.md](../../protocol/alerts.md)
 
 Consider alerting a chosen group on a server fault and recovery. No milestone or automatic trigger is agreed.
+
+## HO-008 Conversation at creation
+
+- Status: retained
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#agent-lifecycle)
+- Evidence: [Current receipt and session evidence](../current/hosts.md#one-start)
+
+A person starts an agent and sees its conversation directly in the ordinary list as soon as it is created, including while it starts. Selecting that entry opens the same thread. There is no separate recovery journey in normal use. Distinguish creation, an accepted run, a reachable recipient and actual response. Keep failure or uncertainty visible. A rejected request creates no apparent live agent.
+
+Supervisor interpretation to test: correlate a pending entry across reloads and replace its state in place on fresh evidence. Check a delayed start, immediate failure, duplicate receipt, return from another device and two concurrent starts with the same label. One run cannot produce duplicate entries or follow an unrelated instance. Keep the existing receipt for diagnostics.
+
+Agents remain referenceable across old conversations and relationships with permanent agents. Test dozens of older entries and two identical display names. An archive or changed link must not silently retarget a relationship or grant access. Decide how to organize old entries, when a resumed agent retains its identity and which relationships need renewed approval before fixing a lifecycle policy.
+
+## HO-009 Simple launch and initial context
+
+- Status: retained
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#agent-lifecycle)
+- Evidence: [Existing launch contract](../../protocol/launches.md#starting-one-declared-agent-in-r37)
+
+Start with a client choice such as Codex, an applicable effort and useful preset values. A routine launch works without advanced setup. Preserve the operator's preference to show a relevant fixed value as disabled if such settings exist. Expose deeper choices only where a client and its host support them. Test a host with one fixed profile and a second with several allowed choices. Refuse stale or unsupported values without silently substituting another agent.
+
+Retain optional starting context and selection of shared rules, SoHub functions and permitted server services. Decide defaults, how to select rule subsets, and who may grant each operation. Membership in a rule set grants no service rights. A client cannot widen the authorized profile. Check a revoked service immediately before use.
+
+Open design choice: distinguish context supplied at creation from a first message composed during startup. The supervisor proposes holding that message for the intended thread until its writable recipient is verified. Check delayed binding, cancellation and reconnection without losing or duplicating context. Never route a pending message by label. The present contract accepts no prompt or arbitrary argument.

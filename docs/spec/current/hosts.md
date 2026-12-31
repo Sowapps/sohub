@@ -10,6 +10,8 @@ The [inspection worker](../../../src/Application/InspectionWorker.php) handles d
 
 ## One start
 
+The [current request](../../protocol/launches.md#starting-one-declared-agent-in-r37) selects a declared offer and revision. It carries no initial message, effort override or selectable permissions. The receipt journey below does not establish [list visibility at creation](../target/hosts.md#ho-008-conversation-at-creation) or [advanced launch choices](../target/hosts.md#ho-009-simple-launch-and-initial-context).
+
 A [launch offer](../../protocol/launches.md) selects one named host or the first available member of an approved group. Acceptance pins the host, agent label, folder and revision. The [worker](../../../src/Application/AgentLaunchWorker.php) claims the start and rechecks authority before invoking the [launcher](../../../src/Application/AgentLauncher.php). A successful wrapper return cannot prove the agent is online or paired. Expiry, revocation and an uncertain result cannot trigger another invocation. There is no arbitrary command, network-wide selection or group broadcast in this operation.
 
 An opted-in launcher can [identify its new session](../../protocol/launches.md#session-evidence-from-r7). Only a fresh authorized detail read can return the contact after a corresponding live observation. Check [selection and receipt](../../../tests/access/agent-start.php), [session evidence](../../../tests/access/launch-session.php), [launcher substitution](../../../tests/agent-launcher.php) and [user flow](../../../tests/access/agent-start.cjs).
