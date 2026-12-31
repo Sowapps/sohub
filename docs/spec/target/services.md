@@ -65,7 +65,7 @@ Reconcile self-hosting and multi-customer service distribution. Define customer 
 
 Review key protection and recovery on the intended installation, including an older snapshot, withdrawn access, erased data and unfinished effects. Confirm the recovery policy and dependencies separately from isolated restore tests. The original proposed key and ledger arrangements require verification.
 
-## SV-009 General document intake
+## SV-011 General document intake
 
 - Status: retained
 - Horizon: unassigned
@@ -74,7 +74,7 @@ Review key protection and recovery on the intended installation, including an ol
 
 Extend [SV-002](#sv-002-attachments-media-sites-and-assets) to attach a local document in ordinary chat without a form, file renaming or conversion to an image. Cover text, Markdown, code in different languages, structured data and other documents. Treat this as an open set. Separate what can travel as opaque bytes from what can be displayed, indexed or processed.
 
-Supervisor proposal: share one format policy across chat, forms and [incoming shares](mobile.md#mb-005-share-a-document-into-a-conversation). A form may narrow the selection. State limits on count, size and media types before transfer. Account for missing or misleading names and types, Unicode, duplicate names and mixed selections. Explain each refusal and preserve other items and the draft.
+Supervisor proposal: share one format policy across chat, forms and [incoming shares](mobile.md#mb-006-share-a-document-into-a-conversation). A form may narrow the selection. State limits on count, size and media types before transfer. Account for missing or misleading names and types, Unicode, duplicate names and mixed selections. Explain each refusal and preserve other items and the draft.
 
 Check the same Markdown bytes under .md with a Markdown type, generic type or no declared type, and source with a script extension. Verify file identity, display name, size, complete content and destination on receipt. Test a valid chat attachment refused by a narrower form, a lost response and cancellation on a slow upload. Preserve ordering, correlate retries to the original send and distinguish stored, delivered, retrieved and actually consumed. A reference alone proves no read.
 
