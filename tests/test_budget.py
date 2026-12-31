@@ -172,10 +172,19 @@ class CheckTime(unittest.TestCase):
         alerts = io.StringIO()
         with redirect_stderr(alerts):
             clock['cost_alerts'](dict(total=dict(fresh=80),gaps=[]), dict(fresh=100,percent=80),
-                                 'codex · forge · 10080 min · 10% left')
+                                 'codex · forge · 10080 min · 10% left\n'
+                                 'claude · forge · 300 min · unknown now, last 90% left')
         self.assertIn('fresh', alerts.getvalue())
         self.assertIn('10% left', alerts.getvalue())
         self.assertIn('claude quota unknown', alerts.getvalue())
+
+    def test_group_exit(self):
+        from unittest.mock import Mock, call
+        import signal
+        with patch('os.killpg') as send, patch('time.sleep'):
+            clock['stop_group'](Mock(pid=321))
+        self.assertEqual(send.call_args_list, [call(321,signal.SIGTERM),call(321,signal.SIGKILL)])
+        self.assertRaises(SystemExit, clock['interrupted'],signal.SIGTERM,None)
 
 
 if __name__ == '__main__':

@@ -88,6 +88,9 @@ def diff(root, base, revision):
     for meta, path in zip(fields[::2], fields[1::2]):
         old, new, _, _, status = meta.split()
         regular = old in (b':000000', b':100644') and new in (b'000000', b'100644')
+        # The tracked launcher is executable. A mode change is still an unknown impact.
+        if path == b'scripts/dev/checks.sh' and old == b':100755' and new == b'100755':
+            regular = True
         result[os.fsdecode(path)] = regular and status in (b'A', b'M', b'D')
     if any(documentation(name) for name in result):
         stats = sp.check_output(['git', 'diff', '--numstat', *args], cwd=root)

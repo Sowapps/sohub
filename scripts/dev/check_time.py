@@ -89,9 +89,25 @@ def ledger(directory, record):
         os.replace(out.name, path)
 
 
+def interrupted(signum, frame):
+    raise SystemExit(128+signum)
+
+
+def stop_group(process):
+    # Keep the unreaped leader until the final signal. A child may ignore TERM.
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        time.sleep(.25)
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    process.wait()
+
+
 def supervise(command, deadline, development):
     process = sp.Popen(command, start_new_session=True, stdin=sp.DEVNULL,
                        env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid())))
+    prior = signal.signal(signal.SIGTERM, interrupted)
     try:
         warning = deadline - development * .2
         try:
@@ -104,13 +120,12 @@ def supervise(command, deadline, development):
             notice('Time cap reached. Stopped, evidence incomplete.')
             return 124
     finally:
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
-            try:
-                process.wait(timeout=1)
-            except sp.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        try:
+            if process.returncode is None:
+                stop_group(process)
+        finally:
+            signal.signal(signal.SIGTERM, prior)
 
 
 def run(directory, record, name, command, estimate):
@@ -136,11 +151,12 @@ def cost_alerts(report, budget, readings):
     if report['gaps']:
         notice('Partial usage counters')
     for provider in ('codex', 'claude'):
-        remaining = [float(value) for value in re.findall(
-            rf'^{provider} · [^\n]*? (\d+(?:\.\d+)?)% left', readings, re.M)]
-        if not remaining:
+        rows = [line for line in readings.splitlines() if line.startswith(provider+' · ')]
+        remaining = [float(m[1]) for line in rows
+                     if (m := re.search(r' min · (\d+(?:\.\d+)?)% left', line))]
+        if not remaining or len(remaining) < len(rows):
             notice(provider+' quota unknown')
-        elif min(remaining) <= 20:
+        if remaining and min(remaining) <= 20:
             notice(f'{provider} last reported quota {min(remaining):g}% left')
 
 
