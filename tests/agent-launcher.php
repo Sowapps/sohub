@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Infrastructure\ProjectAgentLauncher;
 
-require dirname(__DIR__).'/src/Application/AgentLauncher.php';
-require dirname(__DIR__).'/src/Infrastructure/ProjectAgentLauncher.php';
+require dirname(__DIR__).'/vendor/autoload.php';
 if (posix_geteuid()===0) throw new LogicException('Run as an unprivileged user');
 $root=sys_get_temp_dir().'/agent-launch-'.bin2hex(random_bytes(12));
 $file=$root.'/scripts/dev/sohub-start.sh';
@@ -31,6 +30,16 @@ try {
     if ($launcher->start()!==false || file_get_contents($root.'/starts')!=="started\n") throw new LogicException('Changed wrapper accepted');
     $uncertain=new ProjectAgentLauncher('profile','north','definition',$root,hash_file('sha256',$file));
     if ($uncertain->start()!==null) throw new LogicException('Uncertain start presented as a definite result');
+    $contact='86227972-9731-44be-b6b6-4115f6dfbd9c';
+    $instance='70ea9cee-16e6-40fb-a20a-020ea91ea420';
+    foreach (["$contact $instance"=>true,"$contact invalid"=>false,"$contact $instance extra"=>false] as $line=>$valid) {
+        file_put_contents($file,"#!/bin/bash\necho '$line' >&4\n");
+        $start=new ProjectAgentLauncher('profile','north','definition',$root,hash_file('sha256',$file));
+        $seen=$start->start();
+        if ($valid ? !is_object($seen) || $seen->contact!==$contact || $seen->instance!==$instance : $seen!==true) {
+            throw new LogicException('Expected only the exact address');
+        }
+    }
     file_put_contents($file,"#!/bin/bash\nexec sleep 30\n");
     $stuck=new ProjectAgentLauncher('profile','north','definition',$root,hash_file('sha256',$file));
     $before=hrtime(true);

@@ -16,5 +16,7 @@ interface LaunchStore
         ?string $prior = null, bool $hidden = false, ?string $startUntil = null): array;
     public function assigned(string $id, string $context, string $profile, string $host, string $definition): array;
     public function claim(array $run): array;
+    public function bindSession(array $run, LaunchedSession $session): void;
+    public function readyContact(Context $viewer, array $run): ?string;
     public function update(array $run, string $state, int $percent, ?string $answer = null, ?array $lines = null): array;
 }

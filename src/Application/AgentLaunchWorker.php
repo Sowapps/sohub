@@ -64,6 +64,9 @@ final readonly class AgentLaunchWorker
             $run=$this->assigned($context,$id);
             if ($run['state']!=='running') return $run['state'];
             $state=$result===null || !$this->authorized($run) ? 'unknown' : ($result?'completed':'failed');
+            if ($state==='completed' && $result instanceof LaunchedSession) {
+                $this->store->bindSession($run,$result);
+            }
             return $this->store->update($run,$state,$state==='completed'?100:$run['percent'])['state'];
         });
     }

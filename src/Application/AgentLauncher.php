@@ -9,6 +9,6 @@ interface AgentLauncher
 {
     public function matches(string $profile, string $host, string $definition): bool;
 
-    /** True on confirmation, false on refusal before execution, null on uncertainty. */
-    public function start(): ?bool;
+    /** A successful launch may also identify its session. Neither outcome proves presence. */
+    public function start(): bool|LaunchedSession|null;
 }

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Infrastructure;
 
-use Sowapps\SoHub\Application\AgentLauncher;
+use Sowapps\SoHub\Application\{AgentLauncher, LaunchedSession};
+use Symfony\Component\Uid\Uuid;
 
 /** Only the local installation supplies a project and a reviewed, no-argument wrapper. */
 final readonly class ProjectAgentLauncher implements AgentLauncher
@@ -17,7 +18,20 @@ final readonly class ProjectAgentLauncher implements AgentLauncher
         return [$this->profile,$this->host,$this->definition]===[$profile,$host,$definition];
     }
 
-    public function start(): ?bool
+    // The optional descriptor belongs to this invocation. Never parse ordinary
+    // output or wait for EOF from a descendant that inherited the descriptor.
+    private function confirmation($pipe): bool|LaunchedSession
+    {
+        stream_set_blocking($pipe,false);
+        $line=stream_get_contents($pipe,75);
+        if (!is_string($line) || strlen($line)!==74 || $line[36]!==' ' || $line[73]!=="\n") return true;
+        $contact=substr($line,0,36);
+        $instance=substr($line,37,36);
+        return Uuid::isValid($contact) && Uuid::isValid($instance)
+            ? new LaunchedSession($contact,$instance) : true;
+    }
+
+    public function start(): bool|LaunchedSession|null
     {
         $uid=posix_geteuid();
         $owner=posix_getpwuid($uid);
@@ -37,7 +51,8 @@ final readonly class ProjectAgentLauncher implements AgentLauncher
             $source=fopen('php://temp','w+b');
             if (!$source || fwrite($source,$script)!==strlen($script) || !rewind($source)) return false;
             $process=@proc_open(['/bin/bash','--noprofile','--norc','/proc/self/fd/3'],
-                [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w'],3=>$source],
+                [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w'],3=>$source,
+                    4=>['pipe','w']],
                 $pipes,$this->root,['HOME'=>$owner['dir'],'PATH'=>'/usr/local/bin:/usr/bin:/bin']);
             fclose($source);
             if (!$process) return false;
@@ -47,8 +62,9 @@ final readonly class ProjectAgentLauncher implements AgentLauncher
             do {
                 $state=proc_get_status($process);
                 if (!$state['running']) {
+                    $result=$state['exitcode']===0 ? $this->confirmation($pipes[4]) : null;
                     proc_close($process);
-                    return $state['exitcode']===0 ? true : null;
+                    return $result;
                 }
                 usleep(50000);
             } while (hrtime(true)<$deadline);
@@ -56,6 +72,7 @@ final readonly class ProjectAgentLauncher implements AgentLauncher
             proc_close($process);
             return null;
         } finally {
+            if (isset($pipes[4]) && is_resource($pipes[4])) fclose($pipes[4]);
             fclose($stream);
         }
     }

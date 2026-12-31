@@ -151,6 +151,7 @@ try {
     $call(Operation::Launches,['run_id'=>$lostGrant],404);
     $call(Operation::Launch,$input,403,request:$request);
     $f->check($worker->step($phone,$lostGrant)==='stopped' && $adapter->calls===1,'Withdrawn grant blocked before launch');
+    require __DIR__.'/launch-session.php';
 } finally {
     foreach ($paths as $path) {
         foreach (['starts','uncertain','scripts/dev/sohub-start.sh'] as $name) if (is_file($path.'/'.$name)) unlink($path.'/'.$name);

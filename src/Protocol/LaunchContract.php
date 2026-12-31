@@ -43,7 +43,7 @@ final class LaunchContract
             'kind'=>['enum'=>['documents','images','agent']],'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],'retryable'=>['type'=>'boolean']];
         $items = ['type'=>'array','maxItems'=>32,'items'=>self::fields($run + [
             'question'=>self::NAME,'answer'=>['enum'=>['yes','no']],'hidden_names'=>['type'=>'boolean'],
-            'agent'=>self::NAME],array_keys($run))];
+            'agent'=>self::NAME]+($op===Operation::Launches ? ['ready_contact'=>self::ID] : []),array_keys($run))];
         if ($op->writes()) return self::fields(['request_id'=>self::ID,'result'=>self::fields(['items'=>$items])]);
         return self::fields(['result'=>self::fields(['offers'=>['type'=>'array','maxItems'=>64,'items'=>$offer],
             'items'=>$items,'lines'=>['type'=>'array','maxItems'=>20,'items'=>['type'=>'string','maxLength'=>256]],

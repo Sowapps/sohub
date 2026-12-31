@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
-use Sowapps\SoHub\Application\{Context, LaunchStore};
+use Sowapps\SoHub\Application\{Context, LaunchedSession, LaunchStore};
 use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\Uid\Uuid;
 
@@ -155,6 +155,40 @@ final readonly class RunJournal implements LaunchStore
             [$run['id'],$run['revision']]);
         if (!$statement->rowCount()) throw Fault::unavailable();
         return $this->update($run,'running',80);
+    }
+
+    /** Bind only a newly registered instance on the selected device. A missing
+     * or duplicate witness never changes the outcome or rearms the run. */
+    public function bindSession(array $run, LaunchedSession $session): void
+    {
+        $this->db->run('INSERT INTO launch_session (run_id,contact_id,instance_id)
+            SELECT ?,p.id,p.instance_id FROM contact_point p
+            JOIN access_context s ON s.source_id=p.id
+            JOIN managed_credential k ON k.context_id=s.id AND k.kind=\'session\'
+            JOIN launch_profile l ON l.organization_id=p.organization_id
+            WHERE l.id=? AND p.id=? AND p.instance_id=? AND p.device_id=? AND p.name=?
+                AND k.created_at >= ?::timestamptz AND p.ended_at IS NULL
+            ON CONFLICT DO NOTHING',
+            [$run['id'],$run['profile_id'],$session->contact,$session->instance,$run['host_id'],$run['agent'],$run['claimed_at']]);
+    }
+
+    public function readyContact(Context $viewer, array $run): ?string
+    {
+        // Reuse the authority behind the phone directory and its 15-second
+        // observation window. Never follow a replacement by name or thread.
+        $point=$this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
+            SELECT w.contact FROM launch_session j
+            JOIN owned w ON w.contact=j.contact_id AND w.instance_id=j.instance_id
+            JOIN launch_target t ON t.host_id=w.device_id AND t.profile_id=? AND t.online_until>statement_timestamp()
+            JOIN session_activity a ON a.contact_id=w.contact AND a.instance_id=w.instance_id
+            WHERE j.run_id=? AND w.issuer=? AND w.actor_id=? AND w.source_id=? AND w.organization_id=?
+                AND w.device_id=? AND w.name=? AND w.closed IS NULL AND a.project=?
+                AND a.observed_at >= ?::timestamptz AND a.observed_at > statement_timestamp()-interval '15 seconds'
+                AND a.state IN ('idle','working','thinking')
+                AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=w.contact)
+            SQL,[$run['profile_id'],$run['id'],$viewer->id,$viewer->actor,$viewer->source,$viewer->organization,
+                $run['host_id'],$run['agent'],$run['folder'],$run['claimed_at']])->fetchColumn();
+        return $point ?: null;
     }
 
     /** Find only work addressed to this installed host and definition. */

@@ -9,6 +9,17 @@ The existing launch operations accept a separate `agent.start.v1` profile. The o
 
 **One accepted start consumes one profile revision across all contexts and hosts.** The [database constraint](../../database/069_agent_launch.sql) protects against different request IDs as well as concurrent submissions. If the receipt is lost, retrieve it with the original unchanged envelope in the same context. The same receipt can be read after consumption. Review the original run on the chosen host after any uncertain outcome. A fresh request ID, a changed host definition and a heartbeat cannot rearm the revision.
 
+### Session evidence from r7
+
+The start receipt records acceptance. A completed run records the wrapper's successful exit. Only a **fresh detail read** with `run_id` can additionally return `items[0].ready_contact` (contact UUID). Its absence gives no permission to launch again. Neither history nor the replayable write receipt carries this live address.
+
+1. Apply [079](../../database/079_launch_session.sql) after 078. Existing profiles remain launch-only unless their installation opts in. Use the actual registered device UUID as `host_id`, the registered agent name as `agent_name` and the activity project as `folder`. Rotate the definition and revision after reviewing any installation change.
+2. The fixed, reviewed wrapper verifies the new registration initiated by this invocation. Before returning success it can write one ASCII line to descriptor 4, consisting of the contact UUID, one space, instance UUID and LF. Close that descriptor in descendants. Never write a credential. Standard output is ignored. A malformed record has the same effect as silence. Other [launchers](../../src/Application/AgentLauncher.php) can return a [LaunchedSession](../../src/Application/LaunchedSession.php) directly.
+3. The host worker records at most one address for the run, registered since its exclusive claim. The installed wrapper is trusted to associate that exact process with its registration. An observation alone never creates this association. Check [the database adapter](../../src/Infrastructure/RunJournal.php) for the device and instance match.
+4. The original, direct phone or web context needs the current launch grant, contacts, history and send rights. The profile revision, online target, current session authorization and a matching observation less than 15 seconds old must agree. Idle, thinking and working are positive states. Recheck before opening. Never substitute a similar display name, different context or successor. Credentials and normal message checks remain independent.
+
+See [the integration cases](../../tests/access/launch-session.php). Physical host provisioning and the correctness of a third-party wrapper require separate installation checks.
+
 ### Installation and evidence
 
 1. Apply migration 069 in a reviewed installation. Existing grants and inspection profiles retain their behavior. A trusted administrator provisions a separate `launch_profile` with the agent contract, a nonempty display name in `agent_name`, the owner, expiry and scope `target` or `group`. Configure ordered `launch_target` entries with distinct host identities, local definitions and current liveness. Grant `launch_access.agent_start` explicitly on this profile to each permitted context, alongside the normal launch operation permissions. No such grant is installed by default.

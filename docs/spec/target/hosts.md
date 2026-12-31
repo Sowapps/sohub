@@ -7,7 +7,9 @@
 - Status: retained
 - Horizon: unassigned
 - Source: [Original design](../../specification-sources.md) · E16 and scenarios 15, 24–26
-- Evidence: [launches.md](../../protocol/launches.md)
+- Evidence: [session evidence](../../protocol/launches.md#session-evidence-from-r7)
+
+For the mobile return path, validate the original receipt and live contact when reopening and at selection. Keep the receipt on a transient loss without allowing a second start. On withdrawal discard the invitation. Retain the field test with two physical installations separately.
 
 Follow the chosen host and folder through actual agent readiness, connection, rejoin and lifecycle. Determine remote provisioning, foreground and background lifetimes, offer expiry and participant delegation. Retain whole-network targeting separately from one host, first available and all group members. Test two independently registered physical hosts, an authorized participant and loss of permission. A successful wrapper alone leaves this journey open.
 
