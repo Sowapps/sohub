@@ -76,18 +76,37 @@ self.addEventListener('pushsubscriptionchange', event => event.waitUntil((async 
     const pending = await rememberRotation(old.endpoint, next.endpoint).catch(() => null);
     if (await recover(next.endpoint, old.endpoint)) await pending?.delete('/app/push/rotation');
 })().catch(() => { /* The next opening of the app tries again. */ })));
+// One atomic entry. A text/* stream is still a file. Keep its original name
+// separately so a second multipart encoding cannot escape it again.
+async function stageShare(request) {
+    const profile = await caches.open('sohub-share-view');
+    const owner = await (await profile.match('/app/share/owner'))?.text();
+    if (!owner) throw new Error();
+    const form = await request.formData();
+    const parts = ['title','text','url'].map(key=>form.get(key)).filter(value=>typeof value==='string' && value.trim());
+    const text = [...new Set(parts)].join('\n');
+    const files = form.getAll('files');
+    if ((!text && !files.length) || text.length>16000 || files.length>4 ||
+        files.some(file=>!(file instanceof File) || !file.name || !file.size || file.size>8388608))
+        throw new Error();
+    const data = new FormData();
+    data.set('text',text);
+    for (const file of files) {
+        data.append('name',file.name);
+        data.append('files',file,'file');
+    }
+    const id = crypto.randomUUID();
+    const response = new Response(data,{headers:{'X-Share':id,'X-Owner':owner,'X-At':String(Date.now())}});
+    const store = await caches.open('sohub-share');
+    await store.put('/app/share/pending',response);
+    return Response.redirect('/app/#shared='+id,303);
+}
 self.addEventListener('fetch', event => {
-    if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/app/share') return;
+    const url = new URL(event.request.url);
+    if (event.request.method !== 'POST' || url.origin!==self.location.origin || url.pathname !== '/app/share') return;
     event.respondWith((async () => {
-        try {
-            const form = await event.request.formData(), store = await caches.open('sohub-share');
-            const text = ['title','text','url'].map(name => form.get(name)).filter(value => typeof value === 'string' && value.trim());
-            const files = form.getAll('files').filter(file => file instanceof File && ['image/jpeg','image/png','image/webp'].includes(file.type)).slice(0,4);
-            for (const key of await store.keys()) await store.delete(key);
-            await store.put('/app/share/text',new Response([...new Set(text)].join('\n').slice(0,16000),{headers:{'X-At':String(Date.now())}}));
-            for (const [index,file] of files.entries()) await store.put('/app/share/'+index,new Response(file,{headers:{'Content-Type':file.type}}));
-        } catch { /* The page opens without the share. */ }
-        return Response.redirect('/app/#shared',303);
+        try { return await navigator.locks.request('sohub-share',()=>stageShare(event.request)); }
+        catch { return Response.redirect('/app/#share-failed',303); }
     })());
 });
 // A transient interruption on wake can happen on either side of the

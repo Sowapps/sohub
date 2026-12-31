@@ -1,5 +1,6 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Exercise the cached Android Browser Helper and production recovery. No device or signing."""
+import json
 import os
 from pathlib import Path
 import re
@@ -157,7 +158,7 @@ with tempfile.TemporaryDirectory() as folder:
         *CACHE.glob('org.jetbrains.kotlin/kotlin-stdlib/2.2.10/*/kotlin-stdlib-2.2.10.jar'),
     ]))
     # The recovery policy depends on the ordering in the installed helper.
-    code = subprocess.check_output([TOOLS / 'jdk/bin/javap', '-classpath', classpath, '-c',
+    code = subprocess.check_output([TOOLS / 'jdk/bin/javap', '-classpath', classpath, '-p', '-c',
                                     'com.google.androidbrowserhelper.trusted.LauncherActivity'], text=True)
     launch = code.split('protected void launchTwa();', 1)[1].split('\n\n', 1)[0]
     assert launch.index('TwaLauncher.launch:') < launch.index('ManageDataLauncherActivity.addSiteSettingsShortcut:')
@@ -181,6 +182,11 @@ with tempfile.TemporaryDirectory() as folder:
         android+'scheme': 'https', android+'host': '${host}', android+'pathPrefix': '/app/'}]
     metadata = {item.get(android+'name'): item for item in entry.findall('meta-data')}
     assert metadata['android.support.customtabs.trusted.DEFAULT_URL'].get(android+'value') == '@string/launch_url'
+    assert metadata['android.support.customtabs.trusted.METADATA_SHARE_TARGET'].get(android+'resource') == '@string/share_target'
+    for action in ('SEND', 'SEND_MULTIPLE'):
+        route = routes['android.intent.action.'+action]
+        assert route.find('category').get(android+'name') == 'android.intent.category.DEFAULT'
+        assert [node.get(android+'mimeType') for node in route.findall('data')] == ['*/*']
     assert not any(key.endswith('ADDITIONAL_TRUSTED_ORIGINS') for key in metadata)
     build = (ROOT / 'android/app/build.gradle').read_text().replace(
         "' + value('sohubHost') + '", "${value('sohubHost')}")
@@ -190,6 +196,18 @@ with tempfile.TemporaryDirectory() as folder:
     for key, path in (('ORIGIN', ''), ('launch_url', '/app/'), ('asset_statements', ''), ('share_target', '/app/share')):
         field, = [part for part in declarations if "'"+key+"'" in part]
         assert host+path in field and field.count('https://') == 1, key
+    # The helper reads streams independently of EXTRA_TEXT and maps them
+    # through the manifest resource. Verify the complete multipart contract.
+    helper = subprocess.check_output([TOOLS / 'jdk/bin/javap', '-classpath', classpath, '-c',
+                                      'com.google.androidbrowserhelper.trusted.SharingUtils'], text=True)
+    assert 'getParcelableExtra:' in helper and 'getParcelableArrayListExtra:' in helper
+    assert 'android.intent.extra.STREAM' in helper and 'android.intent.extra.TEXT' in helper
+    assert 'SharingUtils.parseShareTargetJson:' in code and 'TrustedWebActivityIntentBuilder.setShareParams:' in code
+    source = field.split("'share_target', ",1)[1].split('}}',1)[0]+'}}'
+    target = json.loads(re.sub(r"'\s*\+\s*'", '', source.strip("'")).replace(r'\\"','"').replace(host,''))
+    assert target == json.loads((ROOT/'web/manifest.webmanifest').read_text())['share_target']
+    assert target['method']=='POST' and target['enctype']=='multipart/form-data'
+    assert target['params']['files']==[{'name':'files','accept':['*/*']}]
     subprocess.run([*java, 'com.sowapps.sohub.DispatchTest', *declared], check=True)
     settings = declared['com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity']
     assert settings.get(android + 'exported') == settings.get(android + 'enabled') == 'false'
