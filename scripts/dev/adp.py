@@ -403,16 +403,7 @@ def main(args):
     directory = home()
     if directory != ROOT/'local/supervisor':
         raise ValueError('Select the primary checkout')
-    if len(args) == 2 and args[0] == '--open':
-        return activate(directory,args[1])
-    if len(args) == 2 and args[0] == '--snapshot':
-        return snapshot(directory,args[1])
-    if len(args) == 4 and args[0] == '--transfer':
-        return transfer(directory, *args[1:])
     current = holder(directory)
-    if args == ['--status']:
-        print('Holder:', current, '| Binding configured. Liveness and phone access checked separately.')
-        return
     if len(args) > 1 or (args and args[0] not in CLIENTS) or not sys.stdin.isatty():
         raise ValueError('Expected an interactive terminal')
     client = args[0] if args else current

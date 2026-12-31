@@ -104,9 +104,16 @@ def summary(text, code):
     done = {}
     repeats = set()
     extra = {}
-    for line in lines[1:-1]:
+    attempted = 0
+    records = lines[1:-1]
+    if records and records[-1].startswith('Proofs '):
+        proof = re.fullmatch(r'Proofs (\d+) · inputs (stable|changed|unavailable) · inventory (\d+) ms',records.pop())
+        if not proof:
+            return None
+        extra.update(proofs=int(proof[1]), inputs=proof[2], inventory_ms=int(proof[3]))
+    for line in records:
         if line.startswith('Reused '):
-            if done or extra:
+            if done or 'reused' in extra:
                 return None
             match = re.fullmatch(r'Reused ([0-9a-f]{64})((?: [a-z0-9-]+=[0-9a-f]{64})+)', line)
             if not match:
@@ -115,7 +122,7 @@ def summary(text, code):
             reused = dict(item.split('=') for item in pairs)
             if not reused.keys() <= set(names) or len(pairs) != len(reused):
                 return None
-            extra = dict(context=match[1], reused=reused, selected=names)
+            extra.update(context=match[1], reused=reused, selected=names)
             continue
         found = re.fullmatch(r'\d\d:\d\d:\d\d End ([a-z0-9-]+) (\d+)s exit (-?\d+)', line)
         if not found:
@@ -126,6 +133,7 @@ def summary(text, code):
                 return None
             repeats.add(key)
         done[key] = (int(seconds),int(result))
+        attempted += int(seconds)
     finish = re.fullmatch(r'Finished in (\d+) s · failed (.+) · passed only alone (.+)',lines[-1])
     if not finish or set(names) != set(done):
         return None
@@ -134,9 +142,15 @@ def summary(text, code):
     for group, actual in ((2,failed),(3,unstable)):
         if sorted(finish[group].split()) != (actual or ['none']):
             return None
-    if bool(code) != bool(failed) or set(extra.get('reused', {})) & (set(failed) | repeats):
+    reused = set(extra.get('reused', {}))
+    if bool(code) != bool(failed) or reused & (set(failed) | repeats):
         return None
+    direct = set(names) - reused - set(failed) - repeats
+    if extra.get('proofs',0) > len(direct) or (extra.get('inputs','stable')!='stable' and (reused or extra['proofs'])):
+        return None
+    retained = sum(done[name][0] for name in reused)
     return dict(seconds=int(finish[1]), failed=failed, retried=unstable,
+                attempts=len(names)+len(repeats)-len(reused), suite_seconds=attempted-retained, retained_seconds=retained,
                 checks={name: row[0] for name,row in done.items()}, **extra)
 
 
@@ -170,6 +184,8 @@ def run(root, record, mode):
     with log.with_suffix('.json').open('x') as receipt:
         json.dump(data,receipt)
     print(revision[:10], mode, len(data['checks']), 'suites', data['seconds'], 's',
+          'attempts',data['attempts'],'suite-seconds',data['suite_seconds'],'retained',data['retained_seconds'],
+          'proofs',data.get('proofs',0),'inputs',data.get('inputs','n/a'),'inventory-ms',data.get('inventory_ms',0),
           'failed', ','.join(data['failed']) or 'none', 'retried', ','.join(data['retried']) or 'none',
           'reused', ','.join(data.get('reused', {})) or 'none',
           'evidence',log.name)

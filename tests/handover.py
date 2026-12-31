@@ -36,8 +36,8 @@ def save(name, value):
     path.chmod(0o600)
 
 
-def launch(*args, **kw):
-    return command('bash', 'scripts/dev/adp.sh', *args, **kw)
+def track(*args, **kw):
+    return command('python3', '-IB', 'scripts/dev/supervisor.py', *args, **kw)
 
 
 def publish(ok=True, prior=None, outgoing=None):
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as work:
     past = command('git','rev-parse','HEAD').strip()
     dev = root/'scripts/dev'
     dev.mkdir(parents=True)
-    for name in ['adp.sh', 'authority.py', 'adp.py']:
+    for name in ['adp.sh', 'authority.py', 'adp.py', 'supervisor.py']:
         shutil.copy(SOURCE/'scripts/dev'/name, dev)
     shutil.copytree(SOURCE/'scripts/dev/hooks', dev/'hooks')
     command('git', 'config', 'core.hooksPath', 'scripts/dev/hooks')
@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as work:
     state = root/'local/supervisor'
     command('scripts/dev/hooks/pre-commit', expected=False)
     command('scripts/dev/hooks/pre-push', expected=False)
-    launch('--status', expected=False)
+    track('status', expected=False)
     command('git','config','--unset','sohub.supervisorRoot')
     command('scripts/dev/hooks/pre-commit')
     checkpoint = root/'notes/handover/AF.md'
@@ -88,12 +88,12 @@ with tempfile.TemporaryDirectory() as work:
     save('holder','codex')
     save('thread',old)
     save('claude-thread',new)
-    assert 'codex' in launch('--status')
+    assert 'codex' in track('status')
     untouched = root/'untracked'
     untouched.write_text('keep')
-    launch('claude', expected=False)
-    launch('--transfer','codex','claude','AF',expected=False)
-    assert 'codex' in launch('--status')
+    track('claude', expected=False)
+    track('transfer','codex','claude','AF',expected=False)
+    assert 'codex' in track('status')
     record = dict(plan='AF', version='v1.1.0-r1', base=head, approval='GO',
                   holder='codex', evidence='test only', transferTo='claude',
                   scope=['verify','publish','handover'], verified=head,
@@ -101,13 +101,24 @@ with tempfile.TemporaryDirectory() as work:
                   review=dict(revision=head,alternative='a',observation='b',
                               independent='c',counterexample='d'))
     save('AF.pending.json',record)
-    launch('--open','AF')
+    stub = Path(work)/'forge'
+    stub.write_text('#!/bin/sh\necho "$@"\n')
+    stub.chmod(0o700)
+    isolated = {**base, 'PATH':str(work)+os.pathsep+os.environ['PATH']}
+    for args in [('--open','AF'), ('codex','--status'), ('claude','--open','AF'), ('',)]:
+        command('bash','scripts/dev/adp.sh',*args,expected=False,env=isolated)
+    for args in [(), ('codex',), ('claude',)]:
+        started = command('bash','scripts/dev/adp.sh',*args,env=isolated)
+        assert started.split() == ['agent','start','ADP','--','python3','-IB','scripts/dev/adp.py',*args]
+    command('python3','-IB','scripts/dev/adp.py','--open','AF',expected=False)
+    assert (state/'AF.pending.json').exists() and not (state/'active.json').exists()
+    track('open','AF')
     save('AF.pending.json',record)
-    launch('--open','AF',expected=False)
+    track('open','AF',expected=False)
     command('scripts/dev/hooks/pre-commit')
     command('scripts/dev/hooks/pre-commit', native=None, expected=False)
-    launch('--snapshot','AF')
-    launch('--snapshot','AF',expected=False)
+    track('snapshot','AF')
+    track('snapshot','AF',expected=False)
     command('scripts/dev/hooks/pre-commit', env={**base,'CODEX_THREAD_ID':new}, expected=False)
     publish()
     publish(False, outgoing='0'*40)
@@ -122,10 +133,10 @@ with tempfile.TemporaryDirectory() as work:
     save('holder','codex')
     save('active.json',record)
     save('AF.closed.json',record)
-    transfer = ('--transfer','codex','claude','AF')
-    launch(*transfer,expected=False)
+    transfer = ('transfer','codex','claude','AF')
+    track(*transfer,expected=False)
     (state/'active.json').rename(state/'suspended')
-    launch(*transfer,expected=False)  # remote has no verified checkpoint
+    track(*transfer,expected=False)  # remote has no verified checkpoint
     (state/'suspended').rename(state/'active.json')
     publish(False)
     (state/'AF.closed.json').rename(state/'provisional')
@@ -156,34 +167,34 @@ with tempfile.TemporaryDirectory() as work:
     for change in (dict(approval='NO'),dict(verified='a'*40),dict(targetThread=old),
                    dict(readiness=''),dict(scope=['verify']),dict(transferTo='codex')):
         save('AF.closed.json',{**record,**change})
-        launch(*transfer,expected=False)
+        track(*transfer,expected=False)
     save('AF.closed.json',record)
-    launch('--open','AF',expected=False)
+    track('open','AF',expected=False)
     untouched.write_text('changed')
-    launch(*transfer,expected=False)
+    track(*transfer,expected=False)
     untouched.write_text('keep')
-    racers = [sp.Popen(fixture(['bash','scripts/dev/adp.sh',*transfer]), cwd=root,
+    racers = [sp.Popen(fixture(['python3','-IB','scripts/dev/supervisor.py',*transfer]), cwd=root,
                        stdout=sp.PIPE, stderr=sp.PIPE, env=base) for _ in range(2)]
     assert sorted(p.wait(timeout=15) for p in racers) == [0,1]
-    assert 'claude' in launch('--status')
+    assert 'claude' in track('status')
     save('claude-lead.json',dict(thread=str(uuid.uuid4()),model='opus',effort='high'))
-    launch('--status',expected=False)
+    track('status',expected=False)
     (state/'claude-lead.json').rename(state/'unrelated.json')
     save('holder','codex')
-    launch(*transfer,expected=False)
+    track(*transfer,expected=False)
     save('holder','claude '+new)
-    launch(*transfer,expected=False)
-    launch('--transfer','claude','codex','AF', expected=False)
+    track(*transfer,expected=False)
+    track('transfer','claude','codex','AF', expected=False)
     save('active.json',record)
     publish(False)
     save('holder','conflict')
-    launch('--status',expected=False)
+    track('status',expected=False)
     assert untouched.read_text()=='keep'
     save('holder','claude '+new)
     (state/'claude-thread').chmod(0o644)
-    launch('--status',expected=False)
+    track('status',expected=False)
     (state/'claude-thread').rename(state/'original')
     (state/'claude-thread').symlink_to('original')
-    launch('--status',expected=False)
+    track('status',expected=False)
     assert (state/'original').read_text() == new
 print('Handover, rival holders, protected files, approval, hooks and local remote checks passed.')

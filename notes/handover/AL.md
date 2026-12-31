@@ -1,6 +1,6 @@
 # AL · 26 December 2026 · SoHub supervision, from Claude to Codex
 
-**Scope.** The operator asked for this handover on the morning of 26 December, once the Codex allowance had renewed. It covers the notes, the publication of this page and the change of holder. It authorizes no development, delivery or tag. The incoming holder proposes the next plan in French and waits for an explicit GO. The approval of AK ended with this handover and covers nothing any more. Until `adp.sh --status` names Codex, Codex stays on standby. The former checkpoint is [AF](AF.md).
+**Scope.** The operator asked for this handover on the morning of 26 December, once the Codex allowance had renewed. It covers the notes, the publication of this page and the change of holder. It authorizes no development, delivery or tag. The incoming holder proposes the next plan in French and waits for an explicit GO. The approval of AK ended with this handover and covers nothing any more. Until `python3 -IB scripts/dev/supervisor.py status` names Codex, Codex stays on standby. The former checkpoint is [AF](AF.md).
 
 **Starting point.** Candidate v1.2.0-r3, revision `e7ff0e19e8abea79d6e1ccc5ee379296d05b2e94`, is on main and serves on the development host. Schema 044. The last stable release is v1.0.0. The registers [v1.1](../../docs/governance/v1.1.md) and [v1.2](../../docs/governance/v1.2.md) are fully implemented. The release suites passed on this revision. The real Codex and Claude suites passed on `30a688b`, the last change of the relay.
 
@@ -16,7 +16,7 @@
 
 **Preserve.** Every failed or indeterminate delivery: none is ever replayed. The running links of both sessions and the independent ADP OS session. The private Android signing key: without it no update can replace an installed application. The local branch `archive/2026-12-22-message-author-time`. The private plan folders.
 
-**Resume.** Read [the current state](current.md), then the head of the private log and `reprise.md` in the latest private plan folder. Run `bash scripts/dev/adp.sh --status`, `forge.sh revision`, `forge.sh queue` and `forge.sh quota`. A newly started client needs a new approval of its phone link. Restart `held.sh`: no guard runs at the time of writing. Sessions of Claude cannot be addressed from Codex, so a reload of the OS relay goes through the operator.
+**Resume.** Read [the current state](current.md), then the head of the private log and `reprise.md` in the latest private plan folder. Run `python3 -IB scripts/dev/supervisor.py status`, `forge.sh revision`, `forge.sh queue` and `forge.sh quota`. A newly started client needs a new approval of its phone link. Restart `held.sh`: no guard runs at the time of writing. Sessions of Claude cannot be addressed from Codex, so a reload of the OS relay goes through the operator.
 
 **Checks.** `bash scripts/dev/checks.sh` and `python3 -IB scripts/dev/matrix.py plan release` show what a change requires, see [repeatable checks](../../scripts/dev/README.md#repeatable-checks). `python3 -IB tests/handover.py` and `python3 -IB tests/authority.py` cover this procedure.
 

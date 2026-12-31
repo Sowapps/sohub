@@ -6,13 +6,16 @@ from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 import re
 import runpy
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 matrix = runpy.run_path(str(ROOT/'scripts/dev/matrix.py'))
+renewal = runpy.run_path(str(ROOT/'scripts/dev/renewal.py'))
 review = runpy.run_path(str(ROOT/'scripts/dev/review.py'))
 work_tool = runpy.run_path(str(ROOT/'scripts/dev/work.py'))
 glob = matrix['choose'].__globals__
@@ -30,6 +33,57 @@ with tempfile.TemporaryDirectory() as shared:
             assert 'already active' in str(error)
     with lock(shared):
         pass
+
+
+# Offline Composer can refresh the access time even when data and mtime stay identical.
+# This must still invalidate the inventory if it happens on the shared source.
+with tempfile.TemporaryDirectory() as work:
+    project = Path(work).resolve()
+    files = project/'files'
+    files.mkdir()
+    archive = files/'package.zip'
+    archive.write_bytes(b'package')
+    def touch_access(path):
+        stat = path.stat()
+        time.sleep(.01)
+        os.utime(path, ns=(stat.st_atime_ns + 1_000_000,stat.st_mtime_ns))
+    initial = matrix['inventory']([files])
+    touch_access(archive)
+    before = matrix['inventory']([files])
+    assert before != initial
+
+    def composer_config(cmd, **kwargs):
+        assert cmd[-3:] == ['config','cache-files-dir','--absolute']
+        assert kwargs['env']['COMPOSER_DISABLE_NETWORK'] == '1'
+        return str(Path(kwargs['env'].get('COMPOSER_CACHE_DIR',project))/'files')
+
+    copies = []
+    def install(cmd, **kwargs):
+        assert cmd[:2] == ['composer','install'] and '--no-scripts' in cmd and '--no-plugins' in cmd
+        assert kwargs['env']['COMPOSER_DISABLE_NETWORK'] == '1' and kwargs['check']
+        assert kwargs['timeout'] == (None if not copies else 60)
+        target = Path(kwargs['env']['COMPOSER_CACHE_DIR'])/'files/package.zip'
+        copies.append(target)
+        assert target.read_bytes() == archive.read_bytes() and not target.samefile(archive)
+        touch_access(target)
+
+    with patch('subprocess.check_output', side_effect=composer_config), patch('subprocess.run',install):
+        renewal['install_packages'](project,{})
+        renewal['install_packages'](project,{},timeout=60)
+        assert len(copies)==2 and not any(p.exists() for p in copies) and before==matrix['inventory']([files])
+        with patch('subprocess.check_output',return_value=str(files)):
+            try:
+                renewal['install_packages'](project,{})
+                raise AssertionError('Composer ignored the scratch location')
+            except ValueError:
+                pass
+        (files/'redirect.zip').symlink_to(archive)
+        try:
+            renewal['install_packages'](project,{})
+            raise AssertionError('Linked package could update shared input')
+        except ValueError:
+            pass
+        assert len(copies)==2
 
 
 def choice(mode, files=(), proof=proof, current=same, ancestor=0):
@@ -84,6 +138,31 @@ calls.clear()
 with patch.dict(glob, run=fake):
     assert matrix['execute'](['good','terminal'], {}, 'e'*40) == (['terminal'], [])
     assert calls == ['terminal','good','terminal']
+
+# Reduce the next wave during contention without losing a suite or blocking the last worker.
+with tempfile.TemporaryDirectory() as work:
+    pressure = Path(work)
+    assert matrix['capacity'](pressure) == 2
+    for resource,kind,threshold in [('cpu','some',50),('memory','full',5),('io','full',20)]:
+        sensor = pressure/resource
+        sensor.write_text(f'{kind} avg10={threshold-1}.99 avg60=0.00 total=1\n')
+        assert matrix['capacity'](pressure) == 2
+        sensor.write_text(f'{kind} avg10={threshold}.00 avg60=0.00 total=2\n')
+        assert matrix['capacity'](pressure) == 1
+        sensor.write_text('unknown\n')
+        assert matrix['capacity'](pressure) == 2
+    finished = threading.Event()
+    together = threading.Barrier(2,timeout=5)
+    def bounded(name,*args):
+        if name == 'start':
+            time.sleep(.02)
+            finished.set()
+        else:
+            assert finished.is_set()
+            together.wait()
+        return True
+    with patch.dict(glob, run=bounded, capacity=Mock(side_effect=[1,2])):
+        assert matrix['execute'](['start','middle','last'], {}, 'e'*40) == ([],[])
 
 # A runner that stops before writing its record proves nothing, even beside an older success.
 with tempfile.TemporaryDirectory() as work:
@@ -168,6 +247,7 @@ with tempfile.TemporaryDirectory() as work:
             assert kwargs['check']
             return
         assert command[:2] == ['bash', 'scripts/dev/checks.sh']
+        assert 'CODEX_TOOL_CALL_ID' not in kwargs['env']
         name = command[2]
         executed.append(name)
         code = int(name == 'restore' and bool(state['failing']))
@@ -189,13 +269,19 @@ with tempfile.TemporaryDirectory() as work:
                     git=lambda *a: head if a[0]=='rev-parse' else '', versions=lambda: same,
                     runtime=lambda env: dict(PATH='test'), dependencies=lambda env: [dependency]), \
             patch('subprocess.run', runner):
-        result, _ = exercise()
+        with patch.dict('os.environ',CODEX_TOOL_CALL_ID='initial'):
+            result, _ = exercise()
         assert result['failed'] == ['restore'] and executed.count('restore') == 2
+        assert result['proofs'] == 12 and result['inputs'] == 'stable'
+        assert (result['attempts'],result['suite_seconds'],result['retained_seconds']) == (14,98,0)
         assert len(list(folder.glob('*.proof'))) == 12 and not (folder/'clients.json').exists()
         executed.clear()
         state['failing'] = False
-        result, trace = exercise()
+        with patch.dict('os.environ',CODEX_TOOL_CALL_ID='next'):
+            result, trace = exercise()
         assert executed == ['restore'] and state['authorized'] == 2
+        assert (result['attempts'],result['suite_seconds'],result['retained_seconds']) == (1,7,84)
+        assert result['proofs'] == 1 and result['inputs'] == 'stable'
         assert len(result['reused']) == 12 and result['checks'] == dict.fromkeys(names,7)
         assert result['failed'] == result['retried'] == []
         receipt = dict(result, revision=head, mode='release')
@@ -255,6 +341,12 @@ with tempfile.TemporaryDirectory() as work:
         assert 'reused' not in exercise(selected=['terminal'])[0]
         with patch.dict(glob, dependencies=lambda _: [project/'missing']):
             assert identity(head, {}, same) is None
-            assert 'reused' not in exercise(selected=['terminal'])[0]
+            unavailable = exercise(selected=['terminal'])[0]
+            assert 'reused' not in unavailable and unavailable['proofs'] == 0 and unavailable['inputs'] == 'unavailable'
+        with patch.dict(glob, versions=lambda: dict(same, codex='new')):
+            drift = exercise(selected=['terminal'])[0]
+            assert 'reused' not in drift and drift['proofs'] == 0 and drift['inputs'] == 'changed'
+
+print('13 selected at 7 s each: fresh 91 suite-seconds, 1 rerun 7, retained 84. First failure and retry cost 98.')
 
 print('Suite choice, complete shares, named retries and release resumption passed.')
