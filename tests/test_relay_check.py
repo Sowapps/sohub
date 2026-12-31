@@ -119,6 +119,21 @@ class RelayCheckTest(unittest.TestCase):
         self.assertFalse(report['pairing']['recovery_frame'])
         self.assertEqual('idle', report['submissions'])
 
+    def test_probe_events_are_diagnostic_only(self):
+        log = self.directory/'link.log'
+        self.file(log, 'Session registered.\nLocal binding probe unavailable.\nLocal supervisor probe recovered.\n'
+                       'Local binding probe recovered.\nLocal binding probe private.\n')
+        report = inspect('alpha')
+        self.assertEqual('recovered', report['last_binding_event'])
+        self.assertEqual('recovered', report['last_supervisor_event'])
+        self.assertNotIn('private', check['text'](report))
+        self.assertTrue(report['ready_for_reload'])
+        self.file(log, 'Local binding probe changed.\nUnable to verify target after three checks.\n')
+        self.assertEqual('changed', inspect('alpha')['last_binding_event'])
+        self.assertEqual('unavailable', inspect('alpha')['last_supervisor_event'])
+        log.chmod(0o644)
+        self.assertIsNone(inspect('alpha')['last_binding_event'])
+
     def test_renderer_transition_never_echoes_a_path_or_frame(self):
         log = self.directory/'link.log'
         self.file(log, 'Session registered.\nTerminal renderer timeout retry=2\nTerminal renderer private retry=5\n')

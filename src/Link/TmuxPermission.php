@@ -47,7 +47,7 @@ final readonly class TmuxPermission implements PermissionTarget
             if (hrtime(true) >= $until || !($prompt = $this->read($sample, $columns, $offset, $turn))
                 || !hash_equals($prompt['fingerprint'], $fingerprint)
                 || !in_array($choice, array_column($prompt['choices'], 'id'), true)) return 'failed';
-            $allowed = fn () => $this->log->size() === $offset && $this->active();
+            $allowed = fn () => $this->log->size(beforeWrite: true) === $offset && $this->active();
         } catch (\Throwable) {
             return 'failed';
         }

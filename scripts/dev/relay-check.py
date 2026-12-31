@@ -25,8 +25,8 @@ SUPERVISING = (b'_serve', b'_follow', b'_watch', b'_upgrade', b'_completed')
 USAGE = 'Usage: python3 -IB scripts/dev/relay-check.py NAME [--json] or --batch NAME [NAME ...] [--json]'
 
 
-def renderer_event(path):
-    """Last transition only. A successful check is not proof of a delivered frame."""
+def local_events(path):
+    """Fixed diagnostic codes from one bounded private read. No message bodies."""
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     with os.fdopen(fd, 'rb') as stream:
         info = os.fstat(fd)
@@ -34,10 +34,21 @@ def renderer_event(path):
             return None
         stream.seek(max(0, info.st_size - 32768))
         lines = stream.read(32768).split(b'\n')
-        for line in reversed(lines[int(info.st_size > 32768):-1]):
+        events = {}
+        for line in lines[int(info.st_size > 32768):-1]:
             found = re.fullmatch(rb'Terminal renderer (timeout|renderer|input|output|start|pipes|unknown|ready) retry=(?:0|2|5|15|60)', line)
             if found:
-                return found[1].decode('ascii')
+                events['renderer'] = found[1].decode('ascii')
+            found = re.fullmatch(rb'Local binding probe (recovered|changed|unavailable)\.', line)
+            if found:
+                events['binding'] = found[1].decode('ascii')
+            if line == b'Local supervisor probe recovered.':
+                events['supervisor'] = 'recovered'
+            elif line == b'Target changed, expired or no longer available.':
+                events['supervisor'] = 'changed'
+            elif line == b'Unable to verify target after three checks.':
+                events['supervisor'] = 'unavailable'
+        return events
 
 
 def attempt(call):
@@ -170,7 +181,9 @@ def inspect(name):
         return report
 
     controller = report['controller'] = attempt(lambda: G['state'](name))
-    report['last_renderer_event'] = attempt(lambda: renderer_event(directory / 'link.log'))
+    events = attempt(lambda: local_events(directory / 'link.log')) or {}
+    for kind in ('renderer','binding','supervisor'):
+        report['last_'+kind+'_event'] = events.get(kind)
     need(controller == 'registered', 'controller_unknown' if controller is None else 'not_registered')
 
     pairing = report['pairing']
@@ -239,8 +252,9 @@ def text(report):
                                                 code(report['supervisor']['outdated'])),
              'deadline: ' + ('unknown' if remaining is None else
                              'passed' if remaining <= 0 else '%d min left' % (remaining // 60))]
-    if report.get('last_renderer_event'):
-        lines.append('last renderer event: ' + report['last_renderer_event'])
+    for kind in ('renderer','binding','supervisor'):
+        if report.get('last_'+kind+'_event'):
+            lines.append('last '+kind+' event: ' + report['last_'+kind+'_event'])
     if report['reasons']:
         lines.append('reasons: ' + ', '.join(report['reasons']))
     return '\n'.join(lines)

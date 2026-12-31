@@ -204,8 +204,18 @@ with tempfile.TemporaryDirectory(dir='/tmp') as raw:
     messages = Mock()
     with patch('time.sleep'), patch.dict(glob, identity=Mock(side_effect=[OSError, subprocess.TimeoutExpired('t', 1), PIN])):
         links['monitor'](cfg, PIN, messages)
-    with patch.dict(glob, identity=Mock(return_value=('other',))):
+    messages.write.assert_called_once_with(b'Local supervisor probe recovered.\n')
+    replaced = Mock(side_effect=[('other',), PIN])
+    with patch.dict(glob, identity=replaced):
         refused(lambda: links['monitor'](cfg, PIN, messages), 'changed identity')
+    replaced.assert_called_once_with(cfg)
+    missing = Mock(side_effect=[OSError, OSError, OSError, PIN])
+    with patch('time.sleep'), patch.dict(glob, identity=missing):
+        try:
+            links['monitor'](cfg, PIN, messages)
+            raise AssertionError('unbounded target checks')
+        except OSError:
+            assert missing.call_count == 3
     print('Automatic stop on client replacement passed.')
 
     # The same pane or conversation cannot be bound twice.

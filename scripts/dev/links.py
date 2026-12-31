@@ -229,6 +229,8 @@ def monitor(cfg, pinned, messages):
         try:
             if identity(cfg) != pinned:
                 raise ValueError('Target changed')
+            if attempt:
+                messages.write(b'Local supervisor probe recovered.\n')
             return
         except ValueError:
             messages.write(b'Target changed, expired or no longer available.\n')
@@ -357,12 +359,15 @@ def serve(name, *, renewal=(), expected=None, profile=None, package=None, resume
         if cfg != load(name, expiry=False):
             raise ValueError('Profile changed')
         try:
-            if identity(cfg) != pinned:
-                raise ValueError('Pending target changed')
+            # A replacement must pass the same bounded identity check as a
+            # running relay. A proven mismatch is never retried.
+            monitor(cfg, pinned, messages)
         except (OSError,ValueError,sp.SubprocessError):
             if folder and (folder/'frame').is_file():
                 raise driver['Interrupted'](0)
             raise
+        if cfg != load(name, expiry=False):
+            raise ValueError('Profile changed during target check')
         exclusive(name, cfg, recovering=True)
 
     def observe():

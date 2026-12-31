@@ -25,7 +25,7 @@ final readonly class TmuxPane implements SessionBinding
             return null;
         }
         $binding = self::identity($socket, $pane, $paused);
-        return $binding === null ? null : new self($socket, $pane, $binding);
+        return is_string($binding) ? new self($socket, $pane, $binding) : null;
     }
 
     /** Return bounded text for the local client adapter. Never forward it to the hub. */
@@ -51,15 +51,23 @@ final readonly class TmuxPane implements SessionBinding
 
     public function attached(): bool
     {
-        return $this->binding === self::identity($this->socket, $this->pane, true);
+        return BindingProbe::confirm($this->owner(...)) === true;
     }
 
-    private static function identity(string $socket, string $pane, bool $allowPaused = false): ?string
+    /** One read for the full transcript probe. Do not retry a nested part on its own. */
+    public function owner(): ?bool
+    {
+        $identity = self::identity($this->socket, $this->pane, true);
+        return $identity === null ? null : $this->binding === $identity;
+    }
+
+    // Only the read-only tmux command can return an inconclusive observation.
+    private static function identity(string $socket, string $pane, bool $allowPaused = false): string|false|null
     {
         clearstatcache(true, $socket);
         $stat = @lstat($socket);
         if (!$stat || ($stat['mode'] & 0170000) !== 0140000) {
-            return null;
+            return false;
         }
         $raw = TmuxCommand::run($socket, ['display-message', '-p', '-t', $pane, self::FORMAT]);
         if ($raw === null) {
@@ -68,7 +76,7 @@ final readonly class TmuxPane implements SessionBinding
         $identity = rtrim($raw, "\n");
         if (!preg_match('/^[0-9]+\|\$[0-9]+\|(%[0-9]+)\|[0-9]+\|0\|([01])\|([01])\|[^|\r\n]+$/D', $identity, $match)
             || $match[1] !== $pane || (!$allowPaused && ($match[2] !== '0' || $match[3] !== '0'))) {
-            return null;
+            return false;
         }
         $parts = explode('|', $identity);
         unset($parts[5], $parts[6]);

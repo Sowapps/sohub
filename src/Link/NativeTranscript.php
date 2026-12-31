@@ -55,16 +55,24 @@ final class NativeTranscript
             $this->thread, $this->stream, $this->verify(...));
     }
 
-    public function verify(): void
+    // A sampled draft or permission must never survive a retry delay.
+    public function verify(bool $beforeWrite = false): void
+    {
+        $verified = $beforeWrite ? $this->binding() : BindingProbe::confirm($this->binding(...));
+        if ($verified === null) throw new BindingUnavailable('Client transcript ownership unavailable.');
+        if (!$verified) throw new RuntimeException('Client transcript binding changed.');
+    }
+
+    private function binding(): ?bool
     {
         clearstatcache(true);
         $named = @lstat($this->file);
         $open = fstat($this->stream);
         if (!$named || !$open || $open['dev'] !== $named['dev'] || $open['ino'] !== $named['ino']
-            || $open['size'] < $this->position || $open['nlink'] !== 1 || realpath($this->file) !== $this->file
-            || !$this->editor->owns($this->file, $this->thread)) {
-            throw new RuntimeException('Client transcript binding changed.');
+            || $open['size'] < $this->position || $open['nlink'] !== 1 || realpath($this->file) !== $this->file) {
+            return false;
         }
+        return $this->editor->owns($this->file, $this->thread);
     }
 
     // A colored empty input also appears during long-running tasks. A terminal
@@ -138,13 +146,12 @@ final class NativeTranscript
 
     // A turn that began in or after the acceptance second is ambiguous.
     // Require a root Codex user turn with no later completion or interruption.
-    public function running(int $accepted): ?string
+    public function running(int $accepted, bool $beforeWrite = false): ?string
     {
+        $this->verify($beforeWrite);
         if ($this->editor->client === AgentClient::Claude) {
-            $this->verify();
             return $this->claudeTurn($accepted);
         }
-        $this->verify();
         // A live writer can append during inspection. Read only the new suffix once
         // more and still require an exact boundary before trusting the turn.
         for ($pass = 0; $pass < 2; ++$pass) {
@@ -429,9 +436,9 @@ final class NativeTranscript
         return new ClientTurn($request->message, $this->editor->client, $this->thread, $literal, $running);
     }
 
-    public function size(): int
+    public function size(bool $beforeWrite = false): int
     {
-        $this->verify();
+        $this->verify($beforeWrite);
         return fstat($this->stream)['size'];
     }
 

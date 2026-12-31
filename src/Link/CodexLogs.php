@@ -13,9 +13,16 @@ final class CodexLogs
     /** @param list<string> $logs */
     public static function matches(string $root, string $thread, array $logs): bool
     {
+        return self::observe($root, $thread, $logs) === true;
+    }
+
+    /** A child may open its rollout just before writing the first record. */
+    public static function observe(string $root, string $thread, array $logs): ?bool
+    {
         if (!in_array($root, $logs, true) || !str_ends_with($root, '-'.$thread.'.jsonl')) {
             return false;
         }
+        $complete = true;
         foreach ($logs as $path) {
             if ($path === $root) continue;
             $id = substr($path, -42, 36);
@@ -27,7 +34,12 @@ final class CodexLogs
             if (!$handle) return false;
             try {
                 $line = fgets($handle, 1048577);
-                if (!$line || !str_ends_with($line, "\n")) return false;
+                if (!$line || !str_ends_with($line, "\n")) {
+                    if (strlen((string)$line) >= 1048576) return false;
+                    // Still check the remaining files. A known mismatch wins.
+                    $complete = false;
+                    continue;
+                }
                 $row = json_decode($line, true, 32);
                 $meta = $row['payload'] ?? null;
                 $spawn = $meta['source']['subagent']['thread_spawn'] ?? null;
@@ -37,6 +49,6 @@ final class CodexLogs
                 }
             } finally { fclose($handle); }
         }
-        return true;
+        return $complete ? true : null;
     }
 }
