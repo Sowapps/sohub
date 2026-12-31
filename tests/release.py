@@ -2,6 +2,7 @@
 """Exercise real Git snapshots and simulated service changes without a Docker daemon."""
 import contextlib
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess as sp
@@ -177,3 +178,132 @@ with tempfile.TemporaryDirectory() as work:
         main['switch'].assert_called_with(old,'code',recover=True)
         assert json.loads(main['STATE'].read_text())==dict(current=old,previous=new)
     print('Targeted deployment, failed verification recovery, explicit rollback and timings passed.')
+
+    # A full switch has no safe automatic code rollback. Interrupt it at
+    # each side of the database commit, then drive the actual start path.
+    class Interrupted(BaseException):
+        pass
+
+    def migration(interrupt,stopped=False):
+        trial=private/(interrupt+('-stopped' if stopped else ''))
+        trial.mkdir()
+        state=trial/'releases.json'
+        target=dict(new,revision=fourth,stack=fourth)
+        original=dict(current=new,previous=old)
+        state.write_text(json.dumps(original))
+        events=[]
+        services={s:dict(id=s,started='original',live=True) for s in (*main['APP'],'database','hub')}
+        committed=[]
+        pending={interrupt}
+
+        def inspect(*names):
+            return {name:services[name] for name in names if name in services}
+
+        def reached(event):
+            events.append(event)
+            if event in pending:
+                pending.remove(event)
+                raise Interrupted()
+
+        def compose(*args,env=None):
+            if args[-1]=='gateway-check':
+                reached('preflight')
+                return
+            directory=Path(os.environ['SOHUB_GATEWAY'])
+            if args[-1]=='gateway':
+                mounts=[dict(Type='bind',RW=False,Source=str(directory/name),Destination=dest)
+                        for name,dest in [('public','/var/lib/sohub-public'),('nginx.conf','/etc/nginx/nginx.conf')]]
+                services['gateway']=dict(id='gateway',started='candidate',live=True,mounts=mounts)
+                reached('gateway')
+                return
+            if args[0]=='exec':
+                assert args[2:5]==('gateway','test','-r')
+                return
+            assert (directory/'public/migration').is_file()
+            if args[-1]=='database':
+                if not services['database']['live']:
+                    assert '--no-recreate' in args
+                    services['database']['live']=True
+                reached('database')
+            elif args[0]=='stop':
+                assert args[1:]==main['APP']
+                for service in main['APP']:
+                    services[service]['live']=False
+                reached('stop')
+            elif args[-1]=='setup':
+                reached('keys')
+            elif args[-1]=='scripts/migrate.php':
+                assert not any(services[s]['live'] for s in main['APP'])
+                if not committed:
+                    committed.append(fourth)
+                reached('migrate')
+            elif args[-1]=='scripts/health.php':
+                if not committed:
+                    raise ValueError('Schema no longer current')
+                assert committed==[fourth]
+                reached('proof')
+            else:
+                assert args[0]=='up' and '--no-deps' in args and args[-4:]==(*main['APP'],'hub') and committed==[fourth]
+                reached('up')
+                for service in main['APP']:
+                    services[service]['live']=True
+
+        def verify(item):
+            assert item==target and all(services[s]['live'] for s in main['APP'])
+            reached('verify')
+
+        with patch.dict(main,PRIVATE=trial,STATE=state,compose=compose,inspect=inspect,verify=verify,
+                        image_id=lambda name:'runtime',gateway=lambda:True), \
+                patch.dict(release,head=lambda:fourth,tracked=Mock(),runtime=lambda *args:'a',stage=lambda rev:trial), \
+                patch.dict(os.environ):
+            try:
+                main['deliver'](new,target,'schema',False)
+                raise AssertionError('Expected interrupted migration')
+            except Interrupted:
+                pass
+            checkpoint=state.read_bytes()
+            journal=json.loads(checkpoint)
+            stage={'database':'gateway','stop':'database','keys':'stopped','migrate':'keys',
+                   'up':'migrated','verify':'started'}[interrupt]
+            expected=dict(target=target,mode='schema',stage=stage)
+            if stage!='gateway':
+                expected['database']='database'
+            assert journal.pop('migration')==expected
+            assert journal==original
+            marker=Path(os.environ['SOHUB_GATEWAY'])/'public/migration'
+            assert marker.is_file()
+            events.clear()
+            with patch.dict(release,head=lambda:second), refused():
+                main['run']('start')
+            for action in ('restart','rollback','deploy','install','check-rollback','revision'):
+                with refused(): main['run'](action)
+            with patch.dict(release,runtime=lambda *args:'other'), refused():
+                main['run']('start')
+            assert events==[] and state.read_bytes()==checkpoint and marker.is_file()
+            if stage!='gateway':
+                with patch.dict(services['database'],id='replacement'), refused():
+                    main['run']('start')
+                assert events==['preflight'] and state.read_bytes()==checkpoint and marker.is_file()
+            if stage in ('migrated','started'):
+                committed.clear()
+                with refused(): main['run']('start')
+                assert events==['preflight','preflight'] and state.read_bytes()==checkpoint and marker.is_file()
+                committed.append(fourth)
+            if stopped:
+                services['database']['live']=services['worker']['live']=False
+            events.clear()
+            main['run']('start')
+            assert events==['preflight']+{
+                'database':['database','stop','keys','migrate','up','verify'],
+                'stop':['stop','keys','migrate','up','verify'],
+                'keys':['keys','migrate','up','verify'],
+                'migrate':['migrate','up','verify'],
+                'up':['proof','up','verify'],
+                'verify':['database','proof','up','verify'] if stopped else ['proof','verify']}[interrupt],events
+            assert committed==[fourth] and not marker.exists()
+            assert json.loads(state.read_text())==dict(current=target,previous=None)
+
+    for interruption in ('database','stop','keys','migrate','up','verify'):
+        migration(interruption)
+    migration('verify',stopped=True)
+    print('Migration interruption, preserved gateway, target refusal and verified forward recovery passed.')

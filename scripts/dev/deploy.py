@@ -200,7 +200,7 @@ def check_gateway_files(directory,files):
                 'Gateway candidate changed or unreadable: '+name)
     for path in public.iterdir():
         if 'public/'+path.name not in files:
-            require(re.fullmatch(r'update-[0-9]+',path.name) and not path.is_symlink() and path.is_file()
+            require(re.fullmatch(r'update-[0-9]+|migration',path.name) and not path.is_symlink() and path.is_file()
                     and path.stat().st_nlink==1 and not path.stat().st_size,'Unexpected gateway file.')
 
 
@@ -260,67 +260,140 @@ def updating():
 
 
 def switch(item,mode,phases=None,*,recover=False):
+    require(mode=='code','Use the migration journal for a full switch.')
     configure(item)
     with updating():
-        replace_services(item,mode,phases,recover)
+        replace_services(item,phases,recover)
         verify(item)
 
 
-def replace_services(item,mode,phases,recover):
-    if mode=='code':
-        # Compose waits for all replacements before starting the group. Keep
-        # the serving container out of the background processes' stop window.
-        background=('worker','relay')
-        web=('sohub',)
-        groups=(web,background) if recover else (background,web)
-        for services in groups:
-            started=time.monotonic()
-            ok=False
-            try:
-                compose('up','-d','--no-build','--pull','never','--no-deps','--wait',*services)
-                if services==background and not recover:
-                    mounted(inspect(*services),item,services)
-                ok=True
-            finally:
-                if phases is not None:
-                    phases.append(dict(services=services,recover=recover,ok=ok,
-                                       seconds=round(time.monotonic()-started,3)))
-    else:
-        compose('up','-d','--wait','database')
-        compose('stop',*APP)
-        compose('run','--rm','--no-deps','-T','setup')
-        compose('run','--rm','--no-deps','-T','setup','php','scripts/migrate.php')
-        compose('up','-d','--no-build','--wait',*APP,'gateway','hub')
+def replace_services(item,phases,recover):
+    # Compose waits for all replacements before starting the group. Keep
+    # the serving container out of the background processes' stop window.
+    background=('worker','relay')
+    web=('sohub',)
+    groups=(web,background) if recover else (background,web)
+    for services in groups:
+        started=time.monotonic()
+        ok=False
+        try:
+            compose('up','-d','--no-build','--pull','never','--no-deps','--wait',*services)
+            if services==background and not recover:
+                mounted(inspect(*services),item,services)
+            ok=True
+        finally:
+            if phases is not None:
+                phases.append(dict(services=services,recover=recover,ok=ok,
+                                   seconds=round(time.monotonic()-started,3)))
 
 
-def save(current,previous,interrupted=False):
+def save(current,previous,interrupted=False,*,migration=None):
     pending=STATE.with_suffix('.next')
     record=dict(current=current,previous=previous)
     if interrupted:
         record['recover']=True
+    if migration:
+        record['migration']=migration
     pending.write_text(json.dumps(record)+'\n')
     os.replace(pending,STATE)
 
 
-def deliver(old,item,mode,built,rollback=False):
-    infrastructure=inspect(*INFRA)
-    before=signature(infrastructure,INFRA)
-    if mode!='code':
-        configure(item)
-        preflight_gateway()
-        # Install the fallback before stopping the application, including on the first upgrade.
-        options = ('--force-recreate',) if old and not release['compatible'](
+def gateway_matches(row,directory):
+    if not row or not row['live']:
+        return False
+    mounts={m['Destination']:m for m in row['mounts']}
+    for destination,name in (('/etc/nginx/nginx.conf','nginx.conf'),('/var/lib/sohub-public','public')):
+        entry=mounts.get(destination,{})
+        if entry.get('Type')!='bind' or entry.get('RW') is not False or entry.get('Source')!=str(directory/name):
+            return False
+    return True
+
+
+def ensure_migration_gateway(old,item,directory,prepared):
+    # Recheck the actual mounts after an uncertain Compose receipt. Never
+    # replace an already serving candidate just because old.stack differs.
+    serving=gateway_matches(inspect('gateway').get('gateway'),directory)
+    if prepared or not serving:
+        options = ('--force-recreate',) if not serving and old and not release['compatible'](
             old['stack'],item['stack'],['docker/nginx.conf']) else ()
         compose('up','-d','--no-deps','--wait',*options,'gateway')
-        # Check the real read-only mount as the gateway user before taking down the application.
-        for path in ('/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json'):
-            compose('exec','-T','gateway','test','-r',path)
+    require(gateway_matches(inspect('gateway').get('gateway'),directory),'Unexpected gateway mounts.')
+    for path in ('/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json'):
+        compose('exec','-T','gateway','test','-r',path)
+
+
+def migration_database(expected):
+    database=inspect('database').get('database')
+    require(database and database['id']==expected,'Migration database changed or missing.')
+    return database['live']
+
+
+def migrate(old,item,mode,journal,prior):
+    configure(item)
+    preflight_gateway()
+    directory=Path(os.environ['SOHUB_GATEWAY'])
+    marker=directory/'public/migration'
+
+    def checkpoint(stage):
+        journal['stage']=stage
+        save(old,prior,migration=journal)
+        print('Migration checkpoint',stage,flush=True)
+
+    if journal is None:
+        require(not marker.exists(),'Unexpected migration marker. Check the release record.')
+        journal=dict(target=item,mode=mode)
+        checkpoint('prepared')
+    ensure_migration_gateway(old,item,directory,journal['stage']=='prepared')
+    marker.touch()
+    marker.chmod(0o444)
+    if journal['stage']=='prepared':
+        checkpoint('gateway')
+    if journal['stage']=='gateway':
+        compose('up','-d','--wait','database')
+        journal['database']=inspect('database')['database']['id']
+        checkpoint('database')
+    if not migration_database(journal['database']):
+        compose('up','-d','--no-recreate','--wait','database')
+        require(migration_database(journal['database']),'Migration database stopped.')
+    if journal['stage']=='database':
+        require(gateway_matches(inspect('gateway').get('gateway'),directory),'Gateway unavailable before stop.')
+        compose('stop',*APP)
+        require(not any(row['live'] for row in inspect(*APP).values()),'Application still running.')
+        checkpoint('stopped')
+    # A stable name prevents racing a surviving setup container after SIGTERM.
+    setup=('run','--rm','--no-deps','-T','--name','sohub-migration','setup')
+    if journal['stage'] in ('stopped','keys'):
+        require(not any(row['live'] for row in inspect(*APP).values()),'Unexpected live application.')
+        if journal['stage']=='stopped':
+            compose(*setup)
+            checkpoint('keys')
+        # Migrations.apply checks the history under a transaction lock. A
+        # lost commit receipt cannot cause an applied script to run again.
+        compose(*setup,'php','scripts/migrate.php')
+        checkpoint('migrated')
+    else:
+        # Validate the recorded schema against the current database, even
+        # when only the application verification was interrupted.
+        compose(*setup,'php','scripts/health.php')
+    services=inspect(*APP,'hub')
+    if journal['stage']=='migrated' or any(not services.get(s,{}).get('live') for s in (*APP,'hub')):
+        compose('up','-d','--no-deps','--no-build','--wait',*APP,'hub')
+        checkpoint('started')
+    verify(item)
+    require(migration_database(journal['database']),'Migration database stopped during verification.')
+    require(gateway_matches(inspect('gateway').get('gateway'),directory),'Gateway changed during migration.')
+    marker.unlink()
+
+
+def deliver(old,item,mode,built,rollback=False,*,journal=None):
+    infrastructure=inspect(*INFRA)
+    before=signature(infrastructure,INFRA)
+    prior=json.loads(STATE.read_text()).get('previous') if STATE.exists() else None
     if mode=='code':
         require(len(before)==len(INFRA) and all(row['live'] for row in infrastructure.values()),
                 'Infrastructure unavailable. Check status first.')
         configure(old)
         configure(item)
-        prior=json.loads(STATE.read_text()).get('previous') if STATE.exists() else None
         save(old,prior,interrupted=True)
     result=dict(mode=mode,revision=item['revision'],built=built,rollback=rollback,ok=False,phases=[])
     monitor=Monitor()
@@ -328,9 +401,11 @@ def deliver(old,item,mode,built,rollback=False):
     monitor.thread.start()
     try:
         try:
-            switch(item,mode,result['phases'])
             if mode=='code':
+                switch(item,mode,result['phases'])
                 require(before==signature(inspect(*INFRA),INFRA),'Unexpected infrastructure replacement.')
+            else:
+                migrate(old,item,mode,journal,prior)
         except Exception:
             if mode=='code':
                 print('Release check failed. Restoring previous compatible code.',flush=True)
@@ -371,6 +446,28 @@ def run(action):
     release['tracked']()
     state=json.loads(STATE.read_text()) if STATE.exists() else {}
     old=state.get('current')
+    if 'migration' in state:
+        journal=state['migration']
+        require(isinstance(journal,dict) and not state.get('recover') and
+                journal.get('mode') in ('setup','schema','runtime','stack') and
+                journal.get('stage') in ('prepared','gateway','database','stopped','keys','migrated','started'),
+                'Invalid migration record. Preserve the installation for inspection.')
+        target=journal['target']
+        require(isinstance(target,dict) and revision==target.get('revision')==target.get('stack'),
+                'Interrupted migration. Restore the exact target revision before resuming.')
+        require(action in ('plan','start'),'Interrupted migration. Check status and resume with start.')
+        print('Interrupted migration',revision,'last checkpoint',journal['stage'],flush=True)
+        if action=='plan':
+            return
+        base=image_id(BASE)
+        require(base and target.get('image') and release['runtime'](revision,base)==target['runtime'],
+                'Restore the original migration runtime before resuming.')
+        deliver(old,target,journal['mode'],False,journal=journal)
+        return
+    if action=='restart':
+        require(not state.get('recover'),'Interrupted code switch. Check status and use rollback.')
+        compose('restart',*APP)
+        return
     if state.get('recover'):
         require(action=='rollback','Interrupted code switch. Check status and use rollback.')
         require(release['compatible'](old['stack'],revision,release['STACK']),
@@ -456,10 +553,10 @@ if __name__=='__main__':
     os.chdir(ROOT)
     try:
         action,=sys.argv[1:]
-        require(action in ('plan','revision','check-rollback','build','start','install','deploy','rollback'),'Invalid action.')
+        require(action in ('plan','revision','check-rollback','build','start','restart','install','deploy','rollback'),'Invalid action.')
         require(os.environ.get('DOCKER_HOST')=='unix:///run/user/%s/docker.sock'%os.getuid()
                 and 'rootless' in read('docker','info','--format','{{.SecurityOptions}}'),'Use the Forge launcher.')
-        if action in ('start','install','deploy','rollback','check-rollback'):
+        if action in ('start','restart','install','deploy','rollback','check-rollback'):
             sp.run([sys.executable,'-IB','scripts/dev/authority.py','--hook','deploy'],check=True)
         with (PRIVATE/'delivery.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

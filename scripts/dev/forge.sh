@@ -74,7 +74,7 @@ if [[ "$1" == start || "$1" == restart ]]; then
 fi
 compose+=(--env-file "$settings")
 case "$1" in
-    plan|build|start|deploy|rollback|check-rollback|revision|install)
+    plan|build|start|restart|deploy|rollback|check-rollback|revision|install)
         exec python3 -IB scripts/dev/deploy.py "$1"
         ;;
     status) "${compose[@]}" ps --all ;;
@@ -92,6 +92,5 @@ case "$1" in
         ;;
     backup) exec python3 -IB scripts/dev/backup.py ;;
     quota) exec python3 -IB scripts/dev/quota.py status ;;
-    restart) "${compose[@]}" restart sohub worker relay ;;
     stop) "${compose[@]}" stop sohub worker gateway relay hub database ;;
 esac
