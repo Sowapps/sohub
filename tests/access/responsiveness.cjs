@@ -46,7 +46,14 @@ module.exports = async function responsiveness(context, base) {
         await page.waitForFunction(()=>!navigator.onLine);
         const offline = await sample('devices');
         console.log('Directory latency',JSON.stringify({first,back,cached,offline}));
-        assert(offline.selected && offline.busy==='false');
+        assert(offline.selected && offline.busy==='false' && offline.rows===1);
+        await context.setOffline(false);
+        await page.addInitScript(()=>sessionStorage.setItem('sohub.devices.v1', JSON.stringify({
+            scope:'other',items:[{id:'foreign',name:'Private device',owner_kind:'organization'}]
+        })));
+        await page.route(base+'/app/v1/devices.list.v1**',route=>route.abort());
+        await page.reload();
+        assert.equal(await page.evaluate(()=>deviceList.read(JSON.stringify(['devices',null,'']))),undefined);
     } finally {
         resume();
         await page.close();

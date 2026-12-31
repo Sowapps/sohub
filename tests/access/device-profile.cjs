@@ -17,6 +17,11 @@ module.exports = async function deviceProfile(context,base) {
             {name:'Shared station',owner_kind:'organization'},
         ].map(item=>({...item,id:crypto.randomUUID(),revision:1}));
         await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({json:{result:{items}}}));
+        await page.route(base+'/app/',async route=>{
+            const response = await route.fetch();
+            const body = (await response.text()).replace('<header>', '<header><span class="workspace">Northwind</span>');
+            await route.fulfill({response,body});
+        });
         await page.goto(base+'/app/#devices');
         const phone = page.locator('.deviceReport').filter({hasText:'Test phone'});
         await phone.locator('summary').click();
@@ -25,7 +30,7 @@ module.exports = async function deviceProfile(context,base) {
         await phone.getByText(copy.devicePermission_granted).waitFor();
         await phone.getByText(copy.deviceRegistered).waitFor();
         assert.equal(await page.locator('#devices-organization details').count(),0);
-        await page.getByText(copy.organizationAccess).waitFor();
+        assert.equal(await page.locator('#devices-organization h2').textContent(),copy.networkDevices.replace('{name}','Northwind'));
         await page.locator('#devices-session').getByText('Atelier Codex').waitFor();
         await page.locator('#devices-organization').getByText('Shared station').waitFor();
         assert.equal(await page.locator('#devices-session details,#devices-organization details').count(),0);
@@ -33,6 +38,11 @@ module.exports = async function deviceProfile(context,base) {
             ['devices-person','devices-organization','devices-session']);
         assert.equal(await page.locator('#placeFilter:visible,#sessionFilter:visible,#searchBox:visible').count(),0);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        assert.equal(await page.locator('#devices-person h2').textContent(),'Mes appareils');
+        const snapshot = await page.evaluate(()=>JSON.parse(sessionStorage.getItem('sohub.devices.v1')));
+        assert.equal(snapshot.items.length,4);
+        assert(!JSON.stringify(snapshot).includes('Pixel 8'));
+        const shared = await page.locator('#devices-organization .row').elementHandle();
         profile.notifications='denied';
         profile.push_registered=false;
         delete profile.apk_version;
@@ -42,6 +52,11 @@ module.exports = async function deviceProfile(context,base) {
         await phone.getByText(copy.deviceUnregistered).waitFor();
         await page.locator('.deviceReport summary').filter({hasText:'Test tablet'}).click();
         await page.getByText(copy.deviceNoReport).waitFor();
+        assert(await shared.evaluate(node=>node.isConnected),'Keep unchanged network rows');
+        items.pop();
+        await page.locator('#refresh').click();
+        await page.locator('#devices-organization').waitFor({state:'detached'});
+        assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('sohub.devices.v1')).items.length),3);
         await page.locator('nav [data-view=contacts]').click();
         await page.locator('#searchBox').waitFor();
     } finally { await page.close(); }

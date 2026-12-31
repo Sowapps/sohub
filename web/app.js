@@ -64,7 +64,10 @@ function endAccess(preserve = false) {
     delete document.body.dataset.notice;
     recovery.close(preserve);
     // Leaving the page is not signing out.
-    if (!preserve) try { localStorage.removeItem(listStore); } catch {}
+    if (!preserve) {
+        deviceList.clear();
+        try { localStorage.removeItem(listStore); } catch {}
+    }
     blocked = true;
     document.dispatchEvent(new Event('sohub-ended'));
     ++generation;
@@ -1129,7 +1132,9 @@ function section(item) {
         if (!group) {
             group = element('section', '');
             group.id = id;
-            group.append(element('h2', {person:t.person,organization:t.organizationAccess,session:t.sessionLinks}[kind]));
+            const organization = document.querySelector('header .workspace')?.textContent.trim();
+            const network = organization ? t.networkDevices.replace('{name}',()=>organization) : t.sharedDevices;
+            group.append(element('h2', {person:t.person,organization:network,session:t.sessionLinks}[kind]));
             if (kind==='session') group.append(element('small',t.sessionLinksHelp));
             if (kind==='person') rows.prepend(group);
             else rows.insertBefore(group,kind==='organization' ? $('#devices-session') : null);
@@ -1181,6 +1186,39 @@ function fill(items, append = false) {
 // What a list shows: its page, its filter and its search. Two different lists never share a row.
 const listed = () => JSON.stringify([view, view === 'contacts' ? sessions.filed() : null, $('#search').value]);
 const knownLists = new Map();
+// The device snapshot belongs to this tab and authenticated view. Persist only
+// the display names and grouping keys. Profiles and guide choices stay in memory.
+const deviceList = (() => {
+    const key = 'sohub.devices.v1';
+    const name = JSON.stringify(['devices',null,'']);
+    let latest;
+    function clear() {
+        latest = undefined;
+        try { sessionStorage.removeItem(key); } catch { /* Storage is optional. */ }
+    }
+    try {
+        const entry = JSON.parse(sessionStorage.getItem(key));
+        if (entry?.scope===scope && rights.includes('devices.list') && Array.isArray(entry.items)
+            && entry.items.every(item=>typeof item?.id==='string' && typeof item.name==='string'
+                && ['organization','person'].includes(item.owner_kind))) latest = entry;
+        else clear();
+    } catch { clear(); }
+    return {
+        clear,
+        read: list => list===name ? latest : undefined,
+        update(list, items) {
+            if (list!==name) return;
+            const updated = Date.now();
+            latest = {items,updated};
+            try {
+                const rows = items.slice(0,25).map(({id,name,owner_kind,session_access})=>({id,name,owner_kind,session_access}));
+                sessionStorage.setItem(key,JSON.stringify({scope,items:rows,updated}));
+            } catch {
+                try { sessionStorage.removeItem(key); } catch { /* Memory only. */ }
+            }
+        },
+    };
+})();
 // The first list comes back at once when the app opens. It stays on this device, for this sign-in only.
 const listStore = 'sohub.list.v1';
 function remember(name, items) {
@@ -1216,8 +1254,12 @@ function present() {
     next = null;
     $('#more').hidden = true;
     $('#rows').replaceChildren();
-    const known = knownLists.get(name);
-    if (known) fill(known.items);
+    const known = deviceList.read(name) || knownLists.get(name);
+    if (known) {
+        fill(known.items);
+        directoryUpdate = known.updated || null;
+        if (!navigator.onLine) network();
+    }
     sessions.places(view === 'contacts', false);
     $('#feedback').textContent = known ? directoryNotice(known.items.some(item => !item.archived_at)) : connectionNotice() || t.loading;
 }
@@ -1271,13 +1313,16 @@ async function readList(append, background, name, pages) {
         // Nothing moves under a finger. The new rows wait until it leaves.
         await touch.still();
         if (revision !== generation || name !== listed()) return;
-        if (!append) {
+        const late = lateRead(epoch);
+        if (!late && view==='devices') {
+            const previous = append ? [...document.querySelectorAll('#rows .row')].map(node=>node.point) : [];
+            deviceList.update(name,previous.concat(page.items));
+        } else if (!append && !late) {
             knownLists.delete(name);
-            knownLists.set(name,{items:page.items});
+            knownLists.set(name,{items:page.items,updated:Date.now()});
             if (knownLists.size > 8) knownLists.delete(knownLists.keys().next().value);
         }
         directoryMissed = 0;
-        const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
         else if (view==='contacts' && typeof primeDirectory==='function') primeDirectory(page.items,epoch);
         const visible = page.items.some(item => !item.archived_at) || (!connectionStarted && page.items.length);

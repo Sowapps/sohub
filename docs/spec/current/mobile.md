@@ -6,6 +6,10 @@ A directory tap changes the selected view synchronously, including offline. The 
 
 [Current scope](README.md) · [Outstanding differences](../target/mobile.md)
 
+## Device directory
+
+Use the current workspace name for the network group. Show only authorized devices and keep session links separate. During a visit keep the loaded devices in memory. In the same tab restore up to 25 names and grouping keys for the exact authorized view. Refresh the list on entry and remove withdrawn rows when the current snapshot arrives. Offline access cannot detect a new withdrawal. Never authorize a write from cached data. See [device checks](../../../tests/access/device-profile.cjs).
+
 ## Entry and return
 
 An [alert selecting a conversation](../../design/notice-r5.html#opening) bypasses the list on first paint. Resolve the authorized contact before displaying history. A withdrawn or missing contact cannot fall back to another session with the same name.
