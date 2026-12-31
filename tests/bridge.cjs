@@ -1045,7 +1045,8 @@ async function exchange(phone, token, renewed=false) {
         await tabs.getByText(copy.devices).click();
         await phone.locator('#title').getByText(copy.devices, {exact:true}).or(phone.locator('#title:text-is("Devices")')).waitFor();
         await tabs.getByText(copy.messages).click();
-        await phone.locator('#title:text-is("Messages")').waitFor();
+        await phone.locator('#title').filter({hasText:copy.messages}).waitFor();
+        assert.equal((await phone.locator('#title').innerText()).trim(),copy.messages);
         console.log('Same navigation on all three pages passed');
         if (e.TEST_OUTAGE) await enablePush(phone);
         phone = await exchange(phone, token);
