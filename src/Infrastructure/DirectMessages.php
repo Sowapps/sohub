@@ -36,7 +36,7 @@ final readonly class DirectMessages implements Mailbox
         // A question is an explicit outbound message of a session. Only the
         // original browser may answer it, and never with a session credential.
         if (((isset($input->content->form) || isset($input->content->actions) || isset($input->content->tree)) && !$session)
-            || ((isset($input->content->answers) || isset($input->content->dictation))
+            || ((isset($input->content->answers) || isset($input->content->dictation) || isset($input->content->documents))
                 && !in_array($caller->channel, ['web', 'phone'], true))) {
             throw Fault::denied();
         }
@@ -61,6 +61,7 @@ final readonly class DirectMessages implements Mailbox
                 || ($input->content->timing ?? null) !== ($existing['body']->timing ?? null)
                 || ($input->content->dictation ?? null) !== ($existing['body']->dictation ?? null)
                 || ($input->content->images ?? []) !== ($existing['body']->images ?? [])
+                || Form::canon($input->content->documents ?? null) !== Form::canon($existing['body']->documents ?? null)
                 || ($input->content->parts ?? null) !== ($existing['body']->parts ?? null)
                 || ($input->content->caption ?? null) !== ($existing['body']->caption ?? null)
                 || Form::canon($input->content->actions ?? null) !== Form::canon($existing['body']->actions ?? null)
@@ -167,6 +168,9 @@ final readonly class DirectMessages implements Mailbox
         if (isset($input->content->answers)) {
             FormFiles::claim($this->db, $caller, $target, $point['instance_id'], $form, $input->content->answers, $id);
             $this->db->run("DELETE FROM form_draft WHERE resource_type='message' AND resource_id=?", [$parent['id']]);
+        }
+        if (isset($input->content->documents)) {
+            FormFiles::claimDocuments($this->db,$caller,$target,$point['instance_id'],$input->content->documents,$id);
         }
         foreach ($input->content->images ?? [] as $image) {
             if (isset($input->content->parts)) {

@@ -37,7 +37,7 @@ function watchInbox(managing, visible, stale, epochNow) {
     }
     function toastKind(item) {
         if (item.content.form) return 'actions';
-        return item.content.images?.length || item.content.actions?.items?.some(action=>action.kind==='download')
+        return item.content.images?.length || item.content.documents?.length || item.content.actions?.items?.some(action=>action.kind==='download')
             ? 'download' : 'messageNotice';
     }
     const artwork=use=>document.querySelector('#noticeArtwork').content

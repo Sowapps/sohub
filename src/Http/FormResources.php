@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http;
 
-use Sowapps\SoHub\Application\{FormAttachment, ImageStorage};
+use Sowapps\SoHub\Application\{ChatDocument, FormAttachment, ImageStorage};
 use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database, FormDrafts, FormFiles, Services};
 use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\HttpFoundation\{JsonResponse, Request, Response};
@@ -66,8 +66,12 @@ final readonly class FormResources
                 foreach (['X-SoHub-Size','X-SoHub-Offset'] as $name) {
                     if (!preg_match('/^[0-9]{1,8}$/D',$headers->get($name,''))) throw Fault::invalid();
                 }
-                $file=new FormAttachment(rawurldecode($headers->get('X-SoHub-Name','')), $headers->get('X-SoHub-Media',''),
-                    $headers->get('X-SoHub-Digest',''), (int)$headers->get('X-SoHub-Size'));
+                $name=rawurldecode($headers->get('X-SoHub-Name',''));
+                $media=$headers->get('X-SoHub-Media','');
+                $digest=$headers->get('X-SoHub-Digest','');
+                $size=(int)$headers->get('X-SoHub-Size');
+                $file=$headers->all('X-SoHub-Document')===['1'] && $media===ChatDocument::MEDIA
+                    ? new ChatDocument($name,$digest,$size) : new FormAttachment($name,$media,$digest,$size);
                 $offset=$this->db->transaction(fn () => $store->append($access->current($id),$key,$target,$file,
                     (int)$headers->get('X-SoHub-Offset'),$request->getContent()));
                 return new JsonResponse(['offset'=>$offset],200,self::HEADERS);

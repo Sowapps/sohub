@@ -131,7 +131,7 @@ const recovery = (() => {
         chat.draftSaving = true;
         const save = async () => {
             try {
-                const files = images.map(({id,file})=>({id,type:file.type}));
+                const files = images.map(({id,file,document})=>({id,type:file.type,document}));
                 const body = await sealDraft(name,encoder.encode(JSON.stringify({text,reply,files,voice})));
                 const parts = [];
                 for (const image of images) {
@@ -180,10 +180,10 @@ const recovery = (() => {
                 voice = {value:text,mask:contents.voice};
             reply = contents.reply;
             if (contents.files.length !== saved.parts.length) throw new Error('incomplete');
-            for (const [index,{id,type}] of contents.files.entries()) {
+            for (const [index,{id,type,document}] of contents.files.entries()) {
                 const part = saved.parts[index];
                 const file = new Blob([await openPart(name,part,id)],{type});
-                const image = {id,file,ready:attachments.schedule(file)};
+                const image = {id,file,document,ready:document ? Promise.resolve(file) : attachments.schedule(file)};
                 sealedFiles.set(image,Promise.resolve(part));
                 files.push(image);
             }
@@ -198,8 +198,8 @@ const recovery = (() => {
             text = new TextDecoder().decode(plain);
         }
         if (blocked || !chat.authorized || !chat.release || !canWrite(chat.point) || chat.draftRevision) return;
-        if (files.length && !chat.point.capabilities.includes('image.receive.v1')) throw new Error('images unavailable');
-        for (const image of files) image.url = URL.createObjectURL(image.file);
+        if (!attachments.supported(chat.point,files)) throw new Error('attachments unavailable');
+        for (const image of files) if (!image.document) image.url = URL.createObjectURL(image.file);
         chat.files = files;
         chat.reply = reply || null;
         chat.text = chat.savedDraft = text;
@@ -452,9 +452,9 @@ const recovery = (() => {
         if (blocked || !canWrite(chat.point) || owned!==chat.leases || !owned.size || !chat.authorized) return;
         for (const job of restored) {
             expire(job);
-            for (const file of job.files) file.url = URL.createObjectURL(file.file);
+            for (const file of job.files) if (!file.document) file.url = URL.createObjectURL(file.file);
             job.uncertain = !job.damaged && !job.stop;
-            if (job.files.length) job.intent.input.content.images = job.files.map(file=>file.id);
+            transmission.bindFiles(job.intent.input.content,job.files);
             chat.queue.push(job);
         }
         if (restored.length) {

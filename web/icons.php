@@ -93,6 +93,10 @@ $drawings = [
         'uses' => ['again' => 'Refresh or retry a failed operation'], 'dynamic' => true,
         'svg' => '<path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>',
     ],
+    'foldedPage' => [
+        'uses' => ['document' => 'Attach a document or identify an opaque file'], 'dynamic' => true,
+        'svg' => '<path d="M5 3h9l5 5v13H5Z M14 3v6h5 M8 13h8 M8 17h6"/>',
+    ],
     'clipboard' => [
         'uses' => [
             'copy' => 'Copy to the clipboard',

@@ -28,8 +28,9 @@ try {
     $browser('drafts/'.$previewCard['id'],'GET',409);
     $id=$f->id('test.upload');
     $filePath='files/'.$id;
-    $read = fn ($token, array $fields=[]) => $sessionFiles->handle(Request::create($origin.'/api/v1/form-files/'.$id,'GET',
+    $readFile = fn ($file, $token, array $fields=[]) => $sessionFiles->handle(Request::create($origin.'/api/v1/form-files/'.$file,'GET',
         server:['HTTP_AUTHORIZATION'=>'Bearer '.$token]+$fields));
+    $read = fn ($token, array $fields=[]) => $readFile($id,$token,$fields);
     $bytes="Line 1\nLine 2\n";
     $headers=['CONTENT_TYPE'=>'application/octet-stream','HTTP_X_SOHUB_NAME'=>'Notes%20de%20test.log',
         'HTTP_X_SOHUB_MEDIA'=>'text/plain','HTTP_X_SOHUB_TARGET'=>$room,'HTTP_X_SOHUB_DIGEST'=>hash('sha256',$bytes),
@@ -147,6 +148,7 @@ try {
     $f->sql("DELETE FROM allowed_device WHERE context_id=? AND device_id=?",[$f->id('limited'),$f->id('mobile')]);
     $f->check(!$list(),'Removing the original pairing closes continuation on PC');
     $answers=fn ($file) => $reply($askedFile['id'],[['id'=>'log','values'=>[$file]]],'Report: "'.$file.'"');
+    require __DIR__.'/documents.php';
     $call(Operation::Send,$answers($f->id('file.drop')),404);
     $recorded=$call(Operation::Send,$answers($id),202);
     $call(Operation::Send,$answers($id),409);

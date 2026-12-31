@@ -1,7 +1,7 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 
-// The page and the service worker share one stored intent, one image protocol and one receipt check.
+// The page and service worker share one stored intent, one transfer and one receipt check.
 const transmission = (() => {
     const encoder = new TextEncoder();
     const label = (record,index) => encoder.encode(JSON.stringify([
@@ -23,12 +23,21 @@ const transmission = (() => {
         for (const [i,file] of files.entries()) {
             const bytes = await unseal(record.parts[i],i+1);
             file.file = new Blob([bytes],{type:file.type});
+            file.document = intent.input.content.documents?.find(doc=>doc.id===file.id);
             file.ready = Promise.resolve(file.file);
         }
         return {slot,background:record.background === true,intent,files,target:record.target,state:'localQueued',...retry};
     }
     const digest = async file => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
         byte => byte.toString(16).padStart(2, '0')).join('');
+
+    // Older encrypted records only contain image IDs in the parts table.
+    function bindFiles(content,files) {
+        const images = files.filter(item=>!item.document).map(item=>item.id);
+        const documents = files.filter(item=>item.document).map(item=>item.document);
+        if (images.length) content.images = images;
+        if (documents.length) content.documents = documents;
+    }
 
     async function upload(job,guard,exchange) {
         for (const item of job.files) {
@@ -37,21 +46,29 @@ const transmission = (() => {
             const file = await item.ready;
             guard();
             item.hash ??= await digest(file);
+            const metadata = item.document ? {
+                'X-SoHub-Document':'1','X-SoHub-Media':'application/octet-stream',
+                'X-SoHub-Name':encodeURIComponent(item.document.name)
+            } : {};
             // Probe a committed prefix on retry, including when a reservation has expired.
             let offset = 0;
             while (offset < file.size) {
                 guard();
-                const response = await exchange(id, {method:'POST', headers:{
+                const response = await exchange(id, {method:'POST', headers:{...metadata,
                     'Content-Type':'application/octet-stream','X-SoHub-Target':job.target,
                     'X-SoHub-Digest':item.hash,'X-SoHub-Size':String(file.size),'X-SoHub-Offset':String(offset),
-                },body:file.slice(offset,offset+1048576)});
+                },body:file.slice(offset,offset+1048576)},'',!!item.document);
                 const next = (await response.json()).offset;
                 if (!Number.isInteger(next) || next <= offset || next > file.size) throw new Error();
                 offset = next;
             }
             item.uploaded = true;
         }
-        return job.files.map(item=>item.id);
+    }
+
+    function sameDocuments(expected=[],actual=[]) {
+        return expected.length===actual.length && expected.every(({id,name,size},i)=>
+            actual[i].id===id && actual[i].name===name && actual[i].size===size);
     }
 
     function verify(job,result) {
@@ -64,6 +81,7 @@ const transmission = (() => {
             || (result.content && (result.content.text !== input.content.text
                 || result.content.timing !== input.content.timing
                 || result.content.dictation !== input.content.dictation
+                || !sameDocuments(input.content.documents,result.content.documents)
                 || JSON.stringify(result.content.images || []) !== JSON.stringify(input.content.images || [])))) {
             throw new Error('request_conflict');
         }
@@ -133,7 +151,7 @@ const transmission = (() => {
     async function send(db,entry,job) {
         const {record:{view,target,until,id}} = entry;
         const {intent,files} = job;
-        if (files.length) intent.input.content.images = files.map(file=>file.id);
+        bindFiles(intent.input.content,files);
         const guard = () => {
             if (until<=Date.now()) throw new Error('expired');
         };
@@ -141,10 +159,10 @@ const transmission = (() => {
             if ((await first(db,view,target))?.slot!==entry.slot) throw new Error('withdrawn');
             guard();
         }
-        const image = async (id,options)=>{
+        const part = async (id,options,suffix,opaque)=>{
             if (!valid(id)) throw new Error('invalid_input');
             await authorized();
-            return exchange(view,'images/'+id,options);
+            return exchange(view,(opaque ? 'form-files/' : 'images/')+id+suffix,options);
         };
         const lookup = 'v1/messages.get.v1?original_request_id='+id;
         let result;
@@ -153,7 +171,7 @@ const transmission = (() => {
             job.uncertain = true;
         } catch (error) {
             if (error.status!==404 || error.message!=='not_found') throw error;
-            await upload(job,guard,image);
+            await upload(job,guard,part);
             await authorized();
             job.uncertain = true;
             const answer = await (await exchange(view,'v1/messages.send.v1',{
@@ -239,5 +257,5 @@ const transmission = (() => {
         }
         if (retry) throw new Error('pending');
     }
-    return {seal,restore,digest,upload,verify,lock,run,resume,tag};
+    return {seal,restore,digest,bindFiles,upload,verify,lock,run,resume,tag};
 })();

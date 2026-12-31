@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Envoyer un document</title>
+<style>
+*{box-sizing:border-box}
+body{--paper:white;--ink:#122f40;--blue:#075e93;--edge:#98b3c3;--tint:#e1f1fc;background:#edf5f8;color:var(--ink);font:1rem/1.4 system-ui;margin:0 auto;max-width:440px}
+header,section,dialog{background:var(--paper);padding:14px;border:none}
+header{border-top:4px solid var(--blue);font-weight:700}
+section,dialog,article{border-radius:18px;margin:12px}
+h1,h2{font-size:1rem;margin:0 0 8px}small{color:var(--blue)}
+article{background:var(--tint);padding:12px;margin-left:10%}
+button{color:var(--blue);background:var(--paper);border:1px solid var(--edge);border-radius:12px;padding:10px;font:inherit;min-height:44px;cursor:pointer}
+.send{width:100%;margin-top:8px;background:var(--blue);color:var(--paper);border:none}
+.rail{display:flex;gap:6px;overflow:auto;padding:6px 0}
+.file{display:flex;align-items:center;border:1px solid var(--edge);background:var(--paper);border-radius:12px;gap:6px;min-width:0;padding:8px;font-size:.875rem}
+.file b{overflow-wrap:anywhere;flex:1}
+.file button{border:none}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;vertical-align:middle;flex:none}
+textarea{width:100%;border:1px solid var(--edge);border-radius:12px;font:inherit;padding:10px}
+dialog{margin:auto;width:min(92vw,400px);color:inherit}dialog button{width:100%;margin-top:6px}
+</style>
+<svg style="display:none"><symbol id="page" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5Z M14 3v6h5 M8 13h8 M8 17h6"/></symbol></svg>
+<header>ADP SoHub Codex</header>
+<article>Voici le code à examiner.
+<div class="file"><svg><use href="#page"/></svg><b>exemple.php</b> 920 o</div>
+<small>Remis</small></article>
+<section><button onclick="menu.showModal()" aria-label="Ajouter">＋</button>
+<div class="rail" id="rail"><div class="file"><svg><use href="#page"/></svg><b>notes-réunion.md</b> 12 Ko <button aria-label="Retirer notes-réunion.md" onclick="rail.hidden=true;rail.style.display='none'">×</button></div></div>
+<textarea aria-label="Message">Vérifie aussi ces notes.</textarea><button class="send" onclick="info.hidden=false">Envoyer</button>
+<p id="info" hidden role="status">Exemple de refus · Ce fichier dépasse 8 Mo. Le brouillon est conservé.</p>
+</section>
+<dialog id="menu"><h1>Ajouter</h1><button>Galerie</button><button>Appareil photo</button><button onclick="rail.hidden=false;rail.style.display='flex';menu.close()"><svg><use href="#page"/></svg> Document</button><small>4 pièces jointes au total, 8 Mo chacune.</small><button onclick="menu.close()">Fermer</button></dialog>
+<section id="share"><h2>Partager avec SoHub</h2><div class="file"><svg><use href="#page"/></svg><b>notes-réunion.md</b> 12 Ko</div>
+<p>Choisis une conversation pour préparer ton message.</p>
+<button onclick="menu.close();document.querySelector('header').scrollIntoView();rail.hidden=false;rail.style.display='flex'">ADP SoHub Codex</button>
+<button onclick="this.parentNode.hidden=true">Annuler</button></section>
+</html>

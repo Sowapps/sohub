@@ -33,6 +33,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('ongoing','lots');
         parts.push('links','terminal-permission','reception-ui');
         parts.push('device-guides','responsiveness');
+        parts.push('chat-documents');
         if (process.env.SOHUB_BROWSER_ONLY) {
             assert(parts.includes(process.env.SOHUB_BROWSER_ONLY),'Unknown browser case');
         }

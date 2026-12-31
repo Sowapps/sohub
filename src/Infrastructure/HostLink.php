@@ -192,6 +192,7 @@ final readonly class HostLink implements Link
         foreach ($items as $index => $item) {
             $items[$index]['batch_limit'] = 5;
             $items[$index]['batch_replies'] = true;
+            $items[$index]['documents'] = true;
             if (!$item['native_queue']) unset($items[$index]['native_queue']);
             elseif (($filter->native_queue ?? null) !== $item['contact_point_id']) {
                 // Older clients cannot interpret a native offer. Preserve head-of-line order.
@@ -237,6 +238,8 @@ final readonly class HostLink implements Link
         if ($prior) {
             return $this->status($row, $prior, $write);
         }
+        // A text-only relay must never accept a document and silently drop its reference.
+        if (isset(self::content($row)->documents) && !isset($input->documents)) throw self::stale();
         if (((self::content($row)->timing ?? null) === 'native') !== isset($input->native_queue)) {
             throw self::stale();
         }
@@ -315,7 +318,8 @@ final readonly class HostLink implements Link
         $following = [];
         foreach ([$first, ...$rows] as $i => $item) {
             $content = self::content($item);
-            $images += count($content->images ?? []);
+            if (isset($content->documents) && !isset($write->input->documents)) break;
+            $images += count($content->images ?? []) + count($content->documents ?? []);
             $bytes += strlen($content->text);
             if (($i && (!$item['ready'] || $item['attempted'])) || $item['state'] !== 'recorded'
                 || $item['context_id'] !== $first['context_id'] || $item['channel'] !== $first['channel']

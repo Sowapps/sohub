@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
-use Sowapps\SoHub\Application\{Context, FormAttachment, ImageStorage};
+use Sowapps\SoHub\Application\{ChatDocument, Context, FormAttachment, ImageStorage};
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\Uid\Uuid;
 
@@ -27,7 +27,7 @@ final readonly class FormFiles
         return $point['instance_id'];
     }
 
-    public function append(Context $caller, string $id, string $target, FormAttachment $file, int $offset, string $chunk): int
+    public function append(Context $caller, string $id, string $target, FormAttachment|ChatDocument $file, int $offset, string $chunk): int
     {
         $instance = self::recipient($this->db,$caller,$target);
         if ($offset<0 || $chunk==='' || strlen($chunk)>1048576 || $offset+strlen($chunk)>$file->size) throw Fault::invalid();
@@ -73,8 +73,25 @@ final readonly class FormFiles
         foreach ($ids as $id) {
             if ($db->run("UPDATE form_file SET reference_id=?,source_id=?,expires_at=now()+interval '24 hours'
                 WHERE id=? AND organization_id=? AND owner_id=? AND target_id=? AND instance_id=?
-                AND received=size_bytes AND expires_at>now() AND reference_id IS NULL",
-                [$reference,$caller->source,$id,$caller->organization,$caller->actor,$target,$instance])->rowCount()!==1) throw Fault::hidden();
+                AND received=size_bytes AND expires_at>now() AND reference_id IS NULL AND media<>?",
+                [$reference,$caller->source,$id,$caller->organization,$caller->actor,$target,$instance,ChatDocument::MEDIA])->rowCount()!==1) throw Fault::hidden();
+        }
+    }
+
+    /** Bind only completed opaque uploads from this exact sender in the message transaction. */
+    public static function claimDocuments(Database $db, Context $caller, string $target, string $instance,
+        array $documents, string $reference): void
+    {
+        if (self::recipient($db,$caller,$target)!==$instance) throw Fault::hidden();
+        // Stable lock order without changing the order in the message.
+        usort($documents,fn ($a,$b)=>strcmp($a->id,$b->id));
+        foreach ($documents as $file) {
+            if ($db->run("UPDATE form_file SET reference_id=?,expires_at=now()+interval '24 hours'
+                WHERE id=? AND organization_id=? AND owner_id=? AND source_id=? AND target_id=? AND instance_id=?
+                AND media=? AND filename=? AND size_bytes=? AND received=size_bytes
+                AND expires_at>now() AND reference_id IS NULL",
+                [$reference,$file->id,$caller->organization,$caller->actor,$caller->source,$target,$instance,
+                    ChatDocument::MEDIA,$file->name,$file->size])->rowCount()!==1) throw Fault::hidden();
         }
     }
 
@@ -87,6 +104,7 @@ final readonly class FormFiles
         }
         if ($caller->channel==='session') {
             if ($remove || !$r['reference_id'] || $caller->source!==$r['target_id']
+                || ($r['media']===ChatDocument::MEDIA && $answer===null)
                 || !in_array(Operation::Send,$caller->operations,true)
                 || !$this->db->run("SELECT 1 FROM managed_credential k JOIN host_binding b ON b.context_id=k.issuer_id
                     WHERE k.context_id=? AND k.kind='session' AND b.revoked_at IS NULL AND b.target_id=? AND b.instance_id=?
@@ -99,13 +117,15 @@ final readonly class FormFiles
                 SELECT m.*, a.context_id, a.delegation_id, a.session_id
                 FROM message m JOIN message_audit a ON a.message_id=m.id
                 WHERE m.id=? AND m.organization_id=? AND m.source_id=? AND m.target_id=?
-                    AND m.target_instance_id=? AND jsonb_exists(m.content,'answers')
+                    AND m.target_instance_id=? AND m.withdrawn_at IS NULL AND (jsonb_exists(m.content,'answers') OR EXISTS (
+                        SELECT FROM jsonb_array_elements(m.content->'documents') AS f
+                        WHERE (f->>'id')::uuid=?))
                 FOR SHARE OF m
-                SQL, [$r['reference_id'],$r['organization_id'],$r['source_id'],$r['target_id'],$r['instance_id']])
+                SQL, [$r['reference_id'],$r['organization_id'],$r['source_id'],$r['target_id'],$r['instance_id'],$id])
                 ->fetch(PDO::FETCH_ASSOC);
             if ($message) {
                 CurrentAccess::checkSender($access,$message);
-            } elseif ($answer !== null || !$this->db->run('SELECT 1 FROM agent_task
+            } elseif ($answer !== null || $r['media']===ChatDocument::MEDIA || !$this->db->run('SELECT 1 FROM agent_task
                 WHERE id=? AND organization_id=? AND contact_id=? AND instance_id=? FOR SHARE',
                 [$r['reference_id'],$r['organization_id'],$r['target_id'],$r['instance_id']])->fetchColumn()) {
                 throw Fault::hidden();
