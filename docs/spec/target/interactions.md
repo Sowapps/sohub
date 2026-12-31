@@ -9,6 +9,8 @@
 - Source: [Release register](../../governance/releases.md) · r29–r34, activity and quota review
 - Evidence: [operations.md](../../protocol/operations.md)
 
+For the 31 December mobile report, verify the r8 [two-line entry](../../design/progress-r8.html) on an upgraded phone. Confirm a numbered lot, distinct step and overall percentage after loading earlier pages, the open arc and state when a sender repeats the title, and the absence of unknown numbers and stale estimates. Preserve the plan grouping option, original messages, access checks and recovery in details.
+
 Verify sender adoption, client support for a native progress request and the distinction between ordinary activity and executing an approved plan. Review waiting, blocked, failed and complete states, a possible timeline, labels, plan style and the quiet quota gauge versus a transient reminder. The operator approved the two-line [progress sample](../../design/etapes-r35-bleu.html). Verify reporting on upgraded clients separately.
 
 ## IN-003 Decision taps and live permissions

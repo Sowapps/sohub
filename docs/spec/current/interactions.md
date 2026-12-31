@@ -20,6 +20,8 @@ On 31 December 2026 the operator reconfirmed the [blue design](../../design/etap
 
 Session details offer grouping by lot, by plan or by the server default. The choice applies to the viewer in this browser. The PHP setting `SOHUB_PROGRESS_DETAIL=plan` groups tagged reports by opening by default. Otherwise the default is by lot. Open the entry and select a report to read its full text or use the original message tools. A request for progress targets the opening. A current blocker opens the [request review](../../../web/thread-drawer.js), where the user can answer an exact request. Earlier reports cannot reactivate it. Compare [work state](../../../src/Application/OngoingWork.php), [protocol cases](../../../tests/access/operations.php), [grouped history](../../../tests/access/lots.cjs) and [older reports](../../../tests/access/ongoing.cjs).
 
+In r8 the [entry](../../design/progress-r8.html) keeps the sender’s numbered lot name and shows a distinct step or state beside the open arc. The trailing column reserves space for the reported overall percentage, including zero. A missing measurement or an overdue live report hides that value. See [browser coverage](../../../tests/access/lots.cjs).
+
 ## Terminal permission
 
 An inconclusive terminal read on a verified binding can recover within the original offer lifetime. The relay never presses a choice based on cached evidence. [Load and replacement checks](../../../tests/permission-load.php) exercise the boundary while the local capture renderer is busy.

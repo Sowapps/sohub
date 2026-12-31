@@ -79,12 +79,28 @@ const workLots = (() => {
         return {state,label};
     }
 
+    function distinct(parts) {
+        const seen = new Set();
+        return parts.filter(part=>{
+            if (!part) return false;
+            const key = part.normalize().trim().replace(/\s+/g,' ').toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }
+
     function paint(group, summary) {
         const {row,latest} = group;
         const snapshot = stage(latest);
         const state = summary?.mode==='waiting' ? 'waiting' : latest.operation.state;
-        const caption = summary?.value || snapshot.label;
         const heading = title(group,latest);
+        const status = summary?.mode==='waiting' ? t.workWaiting : snapshot.state;
+        const reason = summary ? summary.reason : latest.operation.label;
+        const percent = summary ? summary.percent : latest.operation.percent;
+        const total = Number.isInteger(percent) ? t.workTotal.replace('{percent}',String(percent)) : '';
+        const parts = distinct([heading,!summary && state!=='running' && status,reason,summary?.notice]);
+        const caption = parts.slice(1).join(' · ') || distinct([heading,status]).slice(1).join('');
         const time = new Date(latest.acceptedAt).toLocaleTimeString(document.documentElement.lang,
             {hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
         const live = !!summary && !summary.job.pending && group.chat.authorized && navigator.onLine;
@@ -92,7 +108,7 @@ const workLots = (() => {
         const button = row.querySelector('.lotStep');
         row.dataset.workState = state;
         row.classList.toggle('lotLive',live && summary.mode==='running');
-        const name = [heading,summary?.mode==='waiting' ? t.workWaiting : snapshot.state,caption,time].join(' · ');
+        const name = distinct([heading,status,reason,summary?.notice,total,time]).join(' · ');
         if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===latest.acceptedAt
             && !!button.querySelector('.lotNext')===!!review) return;
         const symbol = {running:'lotRunning',waiting:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss'}[state];
@@ -101,7 +117,9 @@ const workLots = (() => {
         const stamp = element('time',time);
         stamp.dateTime = latest.acceptedAt;
         button.setAttribute('aria-label',name);
-        button.replaceChildren(touch.icon(symbol),lines,stamp);
+        const facts = element('small','');
+        facts.append(stamp,total);
+        button.replaceChildren(touch.icon(symbol),lines,facts);
         if (review) {
             const next = touch.icon('details');
             next.classList.add('lotNext');

@@ -2,6 +2,10 @@
 
 Publish workshop screens in French by default, including examples, accessible labels and control states. Keep design notes in English. Place the list loading indicator at the trailing edge, with the label at the start.
 
+## [Progress in a conversation](progress-r8.html)
+
+Keep the sender's position at the start of the lot name. Use the second line for a distinct step or the state if the sender repeats the heading. Reserve space beside both lines for the time and any reported total, even when text grows. A reader can open the original for long text. Never derive progress or numbering from the loaded page.
+
 ## [Zooming a terminal capture](terminal-r7.html)
 
 Position the image when the reader enters zoom. For a terminal, start at the lower left where recent output begins. Refreshes must respect the reader’s subsequent pan. Keep this rule local to terminal captures. A photograph has no last line.

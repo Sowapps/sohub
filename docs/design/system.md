@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Lot and overall progress](progress-r8.html)
+
+Retain the [blue entry](etapes-r35-bleu.html) at 3.25 rem with two lines of text and an 8 px gap. Stroke the 20 px icon in the state color with rounded ends and no fill. Only the current running arc spins, subject to reduced motion. Align tabular time and optional overall percentage at the trailing edge. Let the title and step truncate independently. Preserve the waiting chevron when review is available.
+
 ## [Terminal zoom](terminal-r7.html)
 
 Keep the existing dark, scrollable viewport with an 8 px radius and a maximum height of 56dvh. Anchor the enlarged grid inside it, flush with the left and bottom edges. If the grid fits on either axis, keep that axis at its origin. Keep the title, close button and playback control outside the scrolling image.

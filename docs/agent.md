@@ -274,21 +274,22 @@ In Codex and Claude, compare the fields your client offers with the server's `to
 
 When the client and server support [lot identity](protocol/operations.md#lot-identity), give each lot its own lowercase UUID. Keep it with the work record and repeat `operation.lot` with that ID and name on every report for this lot, even after a restart. Two lots named “Launch checks” need different IDs. When combining a finish and a start, identify the new lot. If the lot is unknown or unsupported, omit the entire object.
 
-Use `running` with a short `label` naming the current step. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. Add the parent and the routing fields for your client to this example.
+For a numbered plan, start the lot name with the known position and count, such as `2/4 · Launch checks`. Leave out unknown numbers. Use `running` with a short `label` naming a distinct step. Avoid repeating the name or plan title. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. Add the parent and the routing fields for your client to this example.
 
 ```json
 {
   "message": "Atlas. I verified the build. Please reconnect the phone so I can test launch. Estimated finish 14:30.",
   "operation": {
     "state": "waiting",
-    "lot": {"id": "a9b08388-fe32-4e8c-a779-24877eb3f38b", "name": "Launch checks"},
-    "label": "Phone offline"
+    "lot": {"id": "a9b08388-fe32-4e8c-a779-24877eb3f38b", "name": "2/4 · Launch checks"},
+    "label": "Phone offline",
+    "percent": 25
   }
 }
 ```
 
 On an authorized [CLI route](#session-tools), `python3 -IB scripts/dev/agent.py operation CONTACT REQUEST EXPIRES_AT` takes the same object on standard input with `text` in place of `message`. Include `reply` in that object for every update.
 
-Include `percent` only for measured progress. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the entire operation once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
+Include `percent` for measured progress across the whole operation. Here one of four equal lots is complete. A lot's position alone gives no percentage. Omit the field when the total cannot be measured. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the entire operation once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
 
 Only a session authorized to initiate can open independent work. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.

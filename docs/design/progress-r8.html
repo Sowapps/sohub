@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Suivi par lot</title>
+<style>
+* { box-sizing:border-box }
+body { margin:auto; max-width:440px; background:#edf5f8; color:#122f40; font:1rem/1.4 system-ui }
+header, dialog { background:white; padding:16px; border:0; border-top:4px solid #075e93 }
+h1 { margin:0; font-size:1.0625rem }
+h2 { font-size:.875rem; margin:22px 10px 6px }
+button { font:inherit; border:0; border-radius:14px; padding:0 10px; height:3.25rem;
+  display:flex; gap:8px; align-items:center; text-align:start; margin:7px 10px; max-width:calc(100% - 20px);
+  color:#075e93; background:color-mix(in srgb,currentColor 12%,white); cursor:pointer }
+button span { min-width:0; font:600 .8125rem/1.125rem system-ui }
+strong, b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+strong { font-size:.875rem }
+small { flex:none; text-align:end; font-size:.75rem; font-variant-numeric:tabular-nums }
+time { display:block; color:#4d6370; font-weight:400 }
+svg { width:20px; height:20px; flex:none; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round }
+.wait { color:#934800 }
+.done { color:#066659 }
+dialog { width:min(92vw,400px); border-radius:16px }
+dialog::backdrop { background:#0b182173 }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:no-preference) { .live svg { animation:spin 1.4s linear infinite } }
+</style>
+<header><h1>ADP SoHub Codex</h1>Suivi par lot · Exemples</header>
+<main>
+<h2>Plan en cours</h2>
+<button class="live" data-report="Le deuxième lot est en cours. Un lot sur quatre est terminé. Je vérifie la reprise.">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a9 9 0 1 1-8-5"/></svg>
+  <span><strong>2/4 · Documents</strong><b>Vérifier la reprise</b></span>
+  <small><time>16:12</time>Total 25 %</small>
+</button>
+<h2>Libellé identique au titre, sans mesure</h2>
+<button class="live" data-report="Je prépare la lecture des documents.">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a9 9 0 1 1-8-5"/></svg>
+  <span><strong>Documents</strong><b>En cours</b></span>
+  <small><time>16:12</time></small>
+</button>
+<h2>Accord demandé</h2>
+<button class="wait" data-report="Je dois obtenir ton accord pour ouvrir le document.">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+  <span><strong>2/4 · Documents</strong><b>Accord requis</b></span>
+  <small><time>16:15</time>Total 25 %</small>
+  <svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px"><path d="M9 5l7 7-7 7"/></svg>
+</button>
+<h2>Reprise après accord</h2>
+<button class="live" data-report="La lecture a repris sur le téléphone.">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a9 9 0 1 1-8-5"/></svg>
+  <span><strong>2/4 · Documents</strong><b>Lecture sur mobile</b></span>
+  <small><time>16:17</time>Total 25 %</small>
+</button>
+<h2>Plan terminé</h2>
+<button class="done" data-report="Les quatre lots ont été vérifiés.">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+  <span><strong>4/4 · Contrôles</strong><b>Terminé</b></span>
+  <small><time>16:44</time>Total 100 %</small>
+</button>
+</main>
+<dialog><h1>Rapport</h1><p></p><form method="dialog"><button>Fermer</button></form></dialog>
+<script>
+const detail = document.querySelector('dialog');
+for (const button of document.querySelectorAll('main button')) button.onclick = () => {
+    detail.querySelector('p').textContent = button.dataset.report;
+    detail.showModal();
+};
+</script>
+</html>
