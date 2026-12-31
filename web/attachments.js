@@ -177,7 +177,7 @@ const attachments = (() => {
         const visit = chat.visit;
         const buttons = [];
         let group;
-        function add(label,entry) {
+        function add(target,label,entry) {
             const compact = entry?.display==='icon';
             const item = button(compact ? '' : label,()=>{
                 dialog.close();
@@ -190,24 +190,42 @@ const attachments = (() => {
                 item.title=label;
                 if (!group) {
                     group=element('div','','agentIcons');
-                    items.push(group);
+                    target.push(group);
                 }
                 group.append(item);
             } else {
                 group=null;
-                items.push(item);
+                target.push(item);
             }
             buttons.push({item,entry});
         }
-        for (const entry of snapshot?.actions || []) add(entry.title,entry);
-        if (snapshot?.history) add(t.taskHistory);
+        function choices(offer) {
+            const nodes=[];
+            for (const entry of offer?.actions || []) add(nodes,entry.title,entry);
+            if (offer?.history) add(nodes,t.taskHistory);
+            return nodes;
+        }
+        const loading = snapshot ? null : element('p',t.loading,'pendingMedia');
+        items.push(...(loading ? [loading] : choices(snapshot)));
         // Never replace a visible target under the finger. Withdraw stale
         // controls now and present new choices together on the next opening.
-        actions.menu(chat,true).then(()=>{
+        actions.menu(chat,true).then(async result=>{
+            await touch.still();
             if (active!==chat || visit!==chat.visit) return;
             const fresh = actions.snapshot(chat);
             if (only) $('#attach').hidden=!fresh;
-            if (!dialog.open || !buttons.length || !dialog.contains(buttons[0].item)) return;
+            if (!dialog.open) return;
+            if (loading) {
+                if (!dialog.contains(loading)) return;
+                if (fresh) loading.replaceWith(...choices(fresh));
+                else if (result===undefined) {
+                    loading.classList.remove('pendingMedia');
+                    loading.textContent=t.actionReadFailed;
+                } else if (only) dialog.close();
+                else loading.remove();
+                return;
+            }
+            if (!buttons.length || !dialog.contains(buttons[0].item)) return;
             for (const {item,entry} of buttons) {
                 const keep = entry ? fresh?.actions.some(a=>a.id===entry.id && a.version===entry.version
                     && a.revision===entry.revision) : fresh?.history;

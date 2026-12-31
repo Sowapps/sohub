@@ -140,6 +140,20 @@ module.exports = async function actions(context,base) {
             active.visit=visit;
             return [same,replaced,check()];
         }),[true,false,true]);
+        // The only available control must open on the first tap even after expiry.
+        await page.evaluate(()=>{
+            const now=Date.now.bind(Date);
+            Date.now=()=>now()+16000;
+        });
+        let finishDiscovery;
+        hold=new Promise(resolve=>{finishDiscovery=resolve;});
+        await page.locator('#attach').click();
+        await menu.locator('.pendingMedia').waitFor();
+        hold=null;
+        finishDiscovery();
+        await menu.getByText(entry.title,{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await menu.waitFor({state:'hidden'});
         await page.evaluate(()=>{
             active.point.capabilities.push('image.receive.v1');
             controls();

@@ -62,7 +62,8 @@ window.SoHubActions = (() => {
                 offer.entries = {actions:[],history:true};
                 offer.until = Date.now()+15000;
             }
-            return snapshot(chat) || null;
+            // Undefined means discovery failed. Null means an empty catalogue.
+            return snapshot(chat) || undefined;
         }).finally(()=>{
             offer.loading=false;
         });
