@@ -4,12 +4,12 @@
 
 ## IN-001 Compact progress by lot
 
-- Status: blocked
+- Status: approved
 - Horizon: v1.3.0
 - Source: [Release register](../../governance/releases.md) · 29–30 December, r34–r38 and r1–r2
 - Evidence: [etapes-r35-bleu.html](../../design/etapes-r35-bleu.html)
 
-Await the operator's separate visual decision. Keep each lot in chronological position with an icon and at most two lines, updating in place from the creator or observed state. Retain the requested choice of detail, a direct action for an actual blocker and a safe fallback for old reports without lot IDs. Verify resumed history, two identically named lots, an intervening reply and a replaced request. Existing lot identity alone does not deliver this view.
+Visual decision reconfirmed on 31 December. Keep each lot in chronological position with an icon and at most two lines, updating in place from the creator or observed state. Retain the requested choice of detail, a direct action for an actual blocker and a safe fallback for old reports without lot IDs. Verify resumed history, two identically named lots, an intervening reply and a replaced request. Existing lot identity alone does not deliver this view.
 
 ## IN-002 Operation state and progress requests
 

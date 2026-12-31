@@ -1,5 +1,9 @@
 # Product design · 22 December 2026
 
+## [Conversations and network devices](directory-r6.html#devices)
+
+Switch between the [first read](directory-r6.html#loading), [cached view](directory-r6.html#offline) and [conversations](directory-r6.html#conversations). Use the [read policy](guide.md#respond-before-the-network) and [feedback pattern](system.md#lists-and-local-feedback).
+
 ## [Returning after an unavailable page](maintenance-r5.html#update)
 
 When the development gateway cannot serve the requested page, the person can wait at the same address during a confirmed update or a [connection fault](maintenance-r5.html#fault). Automatic verification avoids a reload button. Resume only a safe document read once the application answers. A failed submission stays outside this journey. Without scripting, explain how to check the page again.

@@ -1,6 +1,6 @@
 # Resume here · 31 December 2026
 
-For **v1.3.0-r5** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r5) and [the acceptance cases](../../docs/governance/acceptance.md#mobile-access-and-shared-guides). Keep the visual decision on lot progress separate. Check the original decision and the [night workflow](../../AGENTS.md#night-plan-shortcuts) before reserving a future start. Never infer one from a plan title.
+For **v1.3.0-r5** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r5) and [the acceptance cases](../../docs/governance/acceptance.md#mobile-access-and-shared-guides). The operator reconfirmed the r35 blue progress mockup on 31 December. Use the r6 release entry for current scope. Check the original decision and the [night workflow](../../AGENTS.md#night-plan-shortcuts) before reserving a future start. Never infer one from a plan title.
 
 For **v1.3.0-r4** see [upgrade order](../../docs/install.md#upgrading-to-v130-r4), [mobile permission evidence](../../docs/protocol/permission-evidence.md) and the [remaining field check](../../docs/spec/target/interactions.md#in-003-decision-taps-and-live-permissions). Preserve restrictions across relaunch. Check the actual tool inventory before attempting diagnostics. Verify action ownership after interruption and never replay an uncertain claim.
 

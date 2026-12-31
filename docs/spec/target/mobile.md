@@ -2,6 +2,15 @@
 
 [Outstanding differences](README.md) · [Current behavior](../current/mobile.md)
 
+## MB-005 Immediate navigation
+
+- Status: approved
+- Horizon: v1.3.0
+- Source: [Release register](../../governance/releases.md) · 31 December, r6
+- Evidence: [Held response](../../../tests/access/responsiveness.cjs)
+
+Switch between scoped conversation and device lists while a read is stalled or offline. Keep the last authorized list until an update confirms a change. See [policy by view](../../design/guide.md#respond-before-the-network).
+
 ## MB-001 Installed Android and browser acceptance
 
 - Status: verification
@@ -9,7 +18,7 @@
 - Source: [Release register](../../governance/releases.md) · r19–r37, physical checks
 - Evidence: [acceptance.md](../../governance/acceptance.md)
 
-Compare the installed app, PWA and browser on the operator's handset and a recent second device. Measure cold launch, browser handoff, first paint and usable conversation separately. Reproduce the dark gap or repeated mark. Verify the installed version, offline or evicted state, update during an edit, zoom, heading, touch navigation, Back, Close, scroll and intentional reply position. Include genuine keyboard image input on both devices, sharing and external browser preferences.
+Compare the installed app, PWA and browser on the operator's handset and a recent second device. Measure cold launch, browser handoff, first paint and usable conversation separately. Reproduce the dark gap or repeated mark. Verify the installed version, offline or evicted state, update during an edit, zoom (start an enlarged terminal capture at the bottom left), heading, touch navigation, Back, Close, scroll and intentional reply position. Include genuine keyboard image input on both devices, sharing and external browser preferences.
 
 ## MB-002 Background delivery and visible alerts
 

@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Returning to a list</title>
+<style>/* @author Florent HAZARD <f.hazard@sowapps.com> */
+:root {
+    /* Boréal. The theme preference resolves System before the first paint. */
+    color-scheme: light;
+    --floor: #edf5f8;
+    --surface: #ffffff;
+    --ink: #122f40;
+    --primary: #075e93;
+    --success: #066659;
+    --attention: #934800;
+    --critical: #b72152;
+    --terminal: #0b1821;
+    --on-terminal: #eaf6ff;
+    --scrim: rgb(11 24 33 / 45%);
+    --bg: var(--floor);
+    --card: var(--surface);
+    --brand: var(--primary);
+    --accent: var(--primary);
+    --muted: color-mix(in srgb,var(--ink) 75%,var(--surface));
+    --line: color-mix(in srgb,var(--ink) 15%,var(--surface));
+    --border: color-mix(in srgb,var(--ink) 61%,var(--surface));
+    --soft: color-mix(in srgb,var(--primary) 12%,var(--surface));
+    --quiet: color-mix(in srgb,var(--success) 10%,var(--surface));
+    --shade: color-mix(in srgb,var(--ink) 8%,transparent);
+    --band: linear-gradient(110deg,var(--primary),var(--success));
+    --caution: color-mix(in srgb,var(--attention) 8%,var(--surface));
+    --danger: color-mix(in srgb,var(--critical) 8%,var(--surface));
+    --hover: color-mix(in srgb,var(--primary) 6%,var(--surface));
+    --strong: color-mix(in srgb,var(--primary) 75%,var(--ink));
+    --thread: color-mix(in srgb,var(--floor) 75%,var(--surface));
+    accent-color: var(--accent);
+    font: 100% system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --width: 480px;
+    color: var(--ink);
+    background: var(--bg);
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+@media (prefers-color-scheme:dark) { :root {
+    color-scheme: dark;
+    --floor: var(--terminal);
+    --surface: #142732;
+    --ink: var(--on-terminal);
+    --primary: #7dceff;
+    --success: #57debf;
+    --attention: #ffbe72;
+    --critical: #ff93ad;
+}
+}
+
+*{box-sizing:border-box}body{margin:auto;max-width:var(--width)}
+main{padding:16px 18px;min-height:75dvh;background:var(--card);display:flex;flex-direction:column;border-top:4px solid var(--primary)}
+header,nav,.row,h1{display:flex;align-items:center;gap:12px}
+header{color:var(--muted);justify-content:space-between}b{color:var(--primary)}
+h1{font-size:1.26rem;margin:26px 0 8px}h2{font-size:1rem;margin:24px 0 4px}
+.row{border-bottom:1px solid var(--line);min-height:54px;padding:10px 0}
+small,aside,footer{color:var(--muted)}
+i{display:inline-block;border:2px solid var(--line);border-top-color:var(--primary);width:18px;height:18px;border-radius:50%;animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){i{animation:none}}
+nav{margin-top:auto;justify-content:space-around;border-top:1px solid var(--line);font-size:.875rem}
+a{display:inline-flex;align-items:center;padding:6px;min-height:44px;color:var(--primary)}nav a{text-decoration:none}
+aside{padding:12px}aside a{margin-right:8px}aside strong{display:block;font-size:.875rem}
+section,footer,i{display:none}
+body:has(#loading:target) #loading,body:has(#conversations:target) #conversations,body:has(#offline:target) footer{display:block}
+body:not(:has(#loading:target,#conversations:target)) #devices{display:block}
+body:not(:has(#offline:target,#conversations:target)) i{display:inline-block}
+body:has(#loading:target) h1 i{display:none}
+body:has(#conversations:target) h1 span{display:none}
+body:has(#conversations:target) h1:before{content:"Conversations"}footer{font-size:.875rem}
+</style>
+<body><main><header><span><b>So</b>Hub</span>Northwind</header>
+<h1><span>Devices</span><i aria-label="Refreshing"></i></h1>
+<footer id="offline">Offline · Last known devices</footer>
+<section id="loading"><div class="row"><i></i>Loading…</div></section>
+<section id="devices"><h2>My devices</h2><details class="row"><summary>My phone</summary><small>Android · Notifications enabled</small></details>
+<h2>Northwind network</h2><div class="row">Workshop computer</div><div class="row">Studio tablet</div>
+<h2>Session links</h2><small>Find sessions in Conversations.</small><div class="row">Atlas Codex</div></section>
+<section id="conversations"><div class="row"><div><strong>Atlas Codex</strong><br><small>Ready for review</small></div></div></section>
+<nav><a href="#conversations">Conversations</a><a href="#devices">Devices</a><span>Settings</span></nav></main>
+<aside><strong>Workshop · Compare network states</strong><a href="#loading">First visit</a><a href="#devices">Refreshing</a><a href="#offline">Offline</a></aside></body></html>

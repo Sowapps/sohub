@@ -1,5 +1,19 @@
 # Interface guide
 
+## [Respond before the network](directory-r6.html#loading)
+
+Open the destination or show the pending state in the input handler. Target under 100 ms of local response on the measured journeys. Record the first available frame separately. A slow server must never delay this transition. Keep acknowledgement separate from success. Show a failure where it occurred.
+
+| View | Read policy | While updating |
+| --- | --- | --- |
+| Conversations | Restore the scoped first page. Preload recent unread content with the configured window and bounded concurrency. | Update changed rows only. Preserve focus, scroll and drafts. Never mark a preview read. |
+| Devices | Keep the last authorized list for this view. Distinguish my devices, network devices and session links. | Keep rows offline. Update in place. Drop withdrawn rows, including earlier snapshots. |
+| Agent shortcuts | Prime presentation on conversation entry, with a binding and freshness limit. | Keep known controls during refresh. Check current rights and revision at execution. |
+| Earlier media | Page on demand, cache temporarily within the conversation. | Retain the reading position. Discard obsolete responses. |
+| Diagnostics and permissions | Read on demand. | An old result cannot authorize a command. |
+
+Use **Conversations** for the list and **conversation** for a thread. A message is one entry. A session is an agent instance. A network belongs to the selected organization. Derive the network heading from the current workspace. Never substitute a technical ID for its name.
+
 ## [Composer focus](composer-r5.html#expanded)
 
 Keep every visible tool in the keyboard order when moving back from the draft. During the browser's focus transfer, the next control must not disappear between blur and focus. When leaving the composer, return to its compact layout without retaining a hidden tab stop.
@@ -343,7 +357,7 @@ Render message links inline. The user's external link preference applies to the 
 
 ## Progress in the conversation
 
-[Fixed-height lot states](etapes-r35-bleu.html) is a proposal awaiting visual approval. Keep the current renderer until approval. A plan start alone is insufficient.
+[Fixed-height lot states](etapes-r35-bleu.html) was confirmed by the operator on 31 December. A plan start alone is insufficient.
 
 Reserve one entry at the chronological position of each lot. Update its short description and icon in place, keeping a two-line height even for a short label. Use informational blue for active work and pair color with a distinct status icon. Keep an ordinary response separate. With lot-level reporting selected, a refresh or a repeated event must not add another entry. Expose a current blocker directly on the affected entry and through the session menu. Never reactivate an obsolete decision from history. Verify both themes, all states, larger text, multiple lots interleaved with replies and a reconnect before accepting implementation.
 

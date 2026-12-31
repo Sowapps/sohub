@@ -1,5 +1,9 @@
 # Release scope and deferred work
 
+## v1.3.0-r6 · Responsiveness and reliability
+
+31 December 2026 · Five added journeys cover immediate navigation, network devices, preloaded conversations, transient relay recovery and gateway continuity. With the [approved lot display](../design/etapes-r35-bleu.html) the baseline is 15 of 21 (71%, previously 15 of 16 or 94%). Target 21 of 21. Supersedes earlier pending visual decisions. Access checks, performance studies and verification costs do not change this denominator.
+
 ## v1.3.0-r5 · Mobile access and shared guides
 
 31 December 2026 · The approved scope expands from seven journeys to sixteen. The baseline moves from six of seven (86%) to six of sixteen (38%). Nine additions cover direct notification entry, compact and expanded composing, cached agent shortcuts, a separate night decision, grant management, exchange history, authorized document reading, guide adoption and maintenance recovery. Fifteen of sixteen are implemented (94%). The pending visual decision on lot progress remains separate. Studies, packaging and tests do not increase that percentage.

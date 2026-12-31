@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Lists and local feedback](directory-r6.html#devices)
+
+Use the existing section heading and row spacing. For an empty destination reserve at least one row with a progress ring and status text. With known rows, use a small ring beside the heading, outside the list flow. Keep the heading height and avoid layout shifts. Respect reduced motion and provide a non-visual busy state. A failed refresh preserves authorized rows and reports the failure. A confirmed withdrawal clears them.
+
 ## [Gateway fallback](maintenance-r5.html#update)
 
 Center the existing SH mark over a short live heading and one line about automatic return. Reuse the Boréal floor, ink and accent, with the dark palette and wrapping text. Keep the same positions for [connection loss](maintenance-r5.html#fault). Avoid countdowns, fabricated progress and repeated announcements.
