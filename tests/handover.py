@@ -101,7 +101,15 @@ with tempfile.TemporaryDirectory() as work:
                   review=dict(revision=head,alternative='a',observation='b',
                               independent='c',counterexample='d'))
     save('AF.pending.json',record)
-    command('bash','scripts/dev/adp.sh','--open','AF',expected=False)
+    stub = Path(work)/'forge'
+    stub.write_text('#!/bin/sh\necho "$@"\n')
+    stub.chmod(0o700)
+    isolated = {**base, 'PATH':str(work)+os.pathsep+os.environ['PATH']}
+    for args in [('--open','AF'), ('codex','--status'), ('claude','--open','AF'), ('',)]:
+        command('bash','scripts/dev/adp.sh',*args,expected=False,env=isolated)
+    for args in [(), ('codex',), ('claude',)]:
+        started = command('bash','scripts/dev/adp.sh',*args,env=isolated)
+        assert started.split() == ['agent','start','ADP','--','python3','-IB','scripts/dev/adp.py',*args]
     command('python3','-IB','scripts/dev/adp.py','--open','AF',expected=False)
     assert (state/'AF.pending.json').exists() and not (state/'active.json').exists()
     track('open','AF')
