@@ -34,8 +34,8 @@ function forgetDeviceDirectory() {
     try { sessionStorage.removeItem('sohub.devices.v1'); } catch { /* No accessible snapshot. */ }
 }
 
-function disconnect() {
-    forgetDeviceDirectory();
+function disconnect(preserve = false) {
+    if (!preserve) forgetDeviceDirectory();
     stopped = true;
     document.dispatchEvent(new Event('sohub-ended'));
     form.replaceChildren();

@@ -67,6 +67,10 @@ module.exports = async function deviceProfile(context,base) {
         await page.reload();
         await page.getByText('Test phone',{exact:true}).waitFor();
         assert.equal(await page.getByText(copy.deviceNoReport).count(),0);
+        await page.goto(base+'/app/access');
+        await page.goto(base+'/app/#devices');
+        await page.waitForFunction(()=>document.querySelector('#feedback').textContent===t.listFailed);
+        await page.getByText('Shared station',{exact:true}).waitFor();
         await page.unroute(base+'/app/v1/devices.list.v1**');
         await page.route(base+'/app/v1/devices.remove.v1',route=>route.fulfill({
             json:{request_id:route.request().postDataJSON().request_id,result:{removed:true}}
