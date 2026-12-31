@@ -1,5 +1,11 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r7
+
+Back up the current installation. Use the [Forge upgrade and recovery procedure](forge-migration.md) to switch the gateway, apply [079](../database/079_launch_session.sql) after 078 and update the application. Check the release identity, private signal and active contacts. The first replacement of the gateway may briefly interrupt navigation. Resume an interrupted migration with the same revision and runtime after checking the journal and installed services. Do not downgrade during a pending migration. Keep the additive table when restoring compatible code after a verified switch.
+
+Existing wrappers keep working without publishing an address. To offer a conversation, review the [registration and evidence requirements](protocol/launches.md#session-evidence-from-r7) on each participating host. Test a new session and loss of its permission. An unavailable address is never grounds to retry a start. The Android package follows the common revision with no native behavior change.
+
 ## Upgrading to v1.3.0-r6
 
 Follow earlier upgrade steps as needed. Back up, apply [078](../database/078_capture_period.sql) and deploy the gateway configuration together with its public files. Validate the selected directory with the runtime user before replacing a gateway. Check anonymous association GET and HEAD and protected application paths before and after the switch. Observe recovery through the gateway and check fresh observations for active agents.

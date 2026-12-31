@@ -1,5 +1,9 @@
 # Release scope and deferred work
 
+## v1.3.0-r7 · From launch to conversation
+
+31 December 2026 · Three additional journeys cover verified presence after a start, return to the correct conversation and terminal zoom. The starting scope is 21 of 24 (88%, previously 21 of 21). Implemented 24 of 24 (100%). [Acceptance](acceptance.md#from-launch-to-conversation) distinguishes simulated hosts and browsers from physical installations. Supervisor continuity and migration recovery add no functional journeys. No stable publication or native Android change. Keep [physical host verification](../spec/target/hosts.md#ho-001-reach-a-launched-agent-on-other-hosts) open.
+
 ## v1.3.0-r6 · Responsiveness and reliability
 
 31 December 2026 · Five added journeys cover immediate navigation, network devices, preloaded conversations, transient relay recovery and gateway continuity. With the [approved lot display](../design/etapes-r35-bleu.html) the baseline is 15 of 21 (71%, previously 15 of 16 or 94%). Implemented 21 of 21 (100%). Check [acceptance](acceptance.md#responsiveness-and-reliability) separately from field evidence. No stable publication. Supersedes earlier pending visual decisions. Access checks, performance studies and verification costs do not change this denominator.

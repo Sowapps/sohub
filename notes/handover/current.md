@@ -1,5 +1,7 @@
 # Resume here · 31 December 2026
 
+For **v1.3.0-r7** read the [upgrade guide](../../docs/install.md#upgrading-to-v130-r7), [recovery checkpoints](../../docs/forge-migration.md) and [acceptance cases](../../docs/governance/acceptance.md#from-launch-to-conversation). A successful launch does not prove presence. Check the original [detail receipt](../../docs/protocol/launches.md#session-evidence-from-r7) and the currently authorized session. The local wrapper and device registration require host approval. Avoid replay after uncertainty.
+
 For **v1.3.0-r6** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r6), the [acceptance cases](../../docs/governance/acceptance.md#responsiveness-and-reliability) and [launcher separation](../../scripts/dev/README.md#supervisor-handover). Check the running MCP schema before expecting per-lot reporting. A live process may still advertise the older contract.
 
 For **v1.3.0-r5** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r5) and [the acceptance cases](../../docs/governance/acceptance.md#mobile-access-and-shared-guides). The operator reconfirmed the r35 blue progress mockup on 31 December. Use the r6 release entry for current scope. Check the original decision and the [night workflow](../../AGENTS.md#night-plan-shortcuts) before reserving a future start. Never infer one from a plan title.

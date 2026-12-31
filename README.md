@@ -8,7 +8,7 @@ SoHub lets you send a message from a phone to a running agent on a connected com
 
 **[v1.2.0](docs/governance/releases.md#v120)** includes the v1.1 work, ordered retries, [Android](docs/android.md), [forms](docs/protocol/forms.md) and [terminal permission decisions](docs/protocol/permission.md) for supported sessions. Check the [client differences](docs/clients.md) and upgrade instructions before updating.
 
-The **[v1.3.0-r6 candidate](docs/governance/releases.md#v130-r6--responsiveness-and-reliability)** keeps conversations and device lists visible during refresh, groups progress reports by lot and adapts terminal capture to the requested interval. Read the [upgrade notes](docs/install.md#upgrading-to-v130-r6) before switching the server.
+The **[v1.3.0-r7 candidate](docs/governance/releases.md#v130-r7--from-launch-to-conversation)** lets a phone open a verified conversation after an authorized agent start. It preserves the terminal reading position and supports resuming an interrupted Forge upgrade. Read the [upgrade notes](docs/install.md#upgrading-to-v130-r7) before switching the server.
 
 ## Using SoHub
 

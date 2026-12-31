@@ -1,5 +1,17 @@
 # Acceptance cases
 
+## From launch to conversation
+
+| Scenario | Expected result | Counterexample |
+| --- | --- | --- |
+| [Relay observer](../../tests/links.py) | Recover the original idle managed binding without closing the agent | A changed client, busy submission or missing recovery evidence blocks replacement |
+| [Authorized start](../../tests/access/launch-session.php) | Associate one fresh registration on the selected device and confirm the first correlated reply | A launcher exit alone, another instance, a different folder or a withdrawn grant gives no live address |
+| [Mobile selection](../../tests/access/agent-start.cjs) | Reopen the scoped receipt, check the exact address on tap and enter once | A late response, stale wake or substituted address cannot trigger navigation |
+| [Terminal zoom](../../tests/access/terminal-live.cjs) | Show recent output at the left margin, preserving manual movement across updates | A separate photo viewer keeps its own behavior. [Independent renders](../../tests/renderer.py) retain their own tickets |
+| [Interrupted switch](../../tests/release.py) | Resume the same migration with a [persistent SH page](../../tests/maintenance.py) while the gateway serves | Unexpected mounted revisions or a replaced database halt recovery before mutation |
+
+The browser and server fixtures exercise different parts of the journey. They do not prove a physical phone, third-party wrapper or a real service interruption.
+
 ## Responsiveness and reliability
 
 | Scenario | Expected result | Counterexample |
