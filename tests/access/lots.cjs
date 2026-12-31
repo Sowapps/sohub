@@ -10,7 +10,7 @@ module.exports = async function lots(context,base) {
     const uuid = ()=>crypto.randomUUID();
     const point = {name:'Orion',id:uuid(),capabilities:['text.receive.v1']};
     const job = {id:uuid(),plan_id:uuid(),title:'Vérification'};
-    const first = {id:uuid(),name:'Lecture'}, second = {id:uuid(),name:first.name};
+    const first = {id:uuid(),name:'2/4 · Lecture'}, second = {id:uuid(),name:first.name};
     const message = text=>({id:uuid(),contact_point_id:point.id,direction:'incoming',
         created_at:new Date().toISOString(),content:{text},deliveries:[{state:'received'}]});
     const report = (lot,label,state='running')=>{
@@ -63,7 +63,14 @@ module.exports = async function lots(context,base) {
     try {
         await enter();
         assert.equal(await steps.count(),1);
-        assert.match(await steps.first().innerText(),/Deuxième · 0 %/);
+        const icon=steps.first().locator('svg').first();
+        const paint=await icon.evaluate(node=>{
+            const style=getComputedStyle(node);
+            return [style.fill,style.stroke===getComputedStyle(node.closest('button')).color,style.strokeLinecap];
+        });
+        assert.deepEqual(paint,['none',true,'round']);
+        assert.equal(await steps.first().locator('span span').innerText(),'Deuxième');
+        assert.match(await steps.first().innerText(),/Total 0 %/);
         assert.equal(await steps.first().evaluate(button=>{
             window.firstStep=button;
             return button.closest('article').nextElementSibling.textContent.includes('Réponse à part');
@@ -84,7 +91,16 @@ module.exports = async function lots(context,base) {
         assert.equal(await steps.count(),1);
         assert(await steps.first().evaluate(node=>node===window.firstStep));
         assert.match(await steps.first().innerText(),/Vérification de la reprise/);
+        assert.doesNotMatch(await steps.first().innerText(),/%/);
+        const repeated=report(first,'  2/4 · LECTURE  ');
+        items.unshift(repeated);
+        ongoing=snapshot(repeated);
+        await sync();
+        assert.equal(await steps.first().locator('span span').innerText(),t.workRunning);
+        assert.equal((await steps.first().getAttribute('aria-label')).match(/lecture/gi).length,1);
+        assert.equal(await steps.first().locator('strong').innerText(),first.name);
         const other=report(second,'Très long '.repeat(11));
+        other.content.operation.percent=25;
         items.unshift(other);
         ongoing=snapshot(other);
         await sync();
@@ -92,6 +108,8 @@ module.exports = async function lots(context,base) {
         await steps.first().tap();
         assert(await action.isHidden());
         await close(dialog);
+        const viewport=page.viewportSize();
+        await page.setViewportSize({width:320,height:650});
         for (const scheme of ['light','dark']) {
             await page.emulateMedia({colorScheme:scheme,reducedMotion:'reduce'});
             await page.evaluate(()=>{ document.documentElement.style.fontSize='20px'; });
@@ -103,11 +121,25 @@ module.exports = async function lots(context,base) {
                 document.body.append(reference);
                 const blue=getComputedStyle(reference).color===getComputedStyle(button).color;
                 reference.remove();
+                const total=button.querySelector('small');
                 return blue && Math.abs(rect.height-65)<1 && rect.right<=innerWidth &&
+                    total.innerText.includes('Total 25 %') && total.scrollWidth<=total.clientWidth &&
+                    button.querySelector('strong').innerText.startsWith('2/4') &&
+                    button.querySelector('strong').clientWidth>=40 &&
                     getComputedStyle(icon).animationName==='none' && button.querySelector('span span').clientHeight<=23;
             }),scheme+' compact, blue and motion-safe');
         }
         await page.evaluate(()=>{ document.documentElement.style.fontSize=''; });
+        await page.setViewportSize(viewport);
+        const stale=await steps.last().evaluate(button=>{
+            const reported_at=new Date(Date.now()+clockOffset-310000).toISOString();
+            workLots.refresh(active,workSummary({...active,ongoing:{...active.ongoing,reported_at}}));
+            const text=button.innerText;
+            workLots.refresh(active,workSummary(active));
+            return text;
+        });
+        assert.doesNotMatch(stale,/%/);
+        assert(stale.includes(t.lastReportAge.replace('{minutes}','5')));
         await level('plan');
         assert.equal(await steps.count(),1);
         assert.match(await steps.first().innerText(),/Vérification/);
@@ -163,19 +195,26 @@ module.exports = async function lots(context,base) {
         assert.deepEqual(writes[0].content.answers,[{id:prompt.content.form[0].id,values:['deny']}]);
         await close(drawer);
         prompts=[];
-        const final=report(second,'Fin','completed');
+        const final=report(second,second.name,'completed');
+        final.content.operation.percent=100;
         items.unshift(final);
         ongoing=null;
         await sync();
         assert.equal(await steps.count(),2);
+        assert.equal(await steps.last().locator('span span').innerText(),t.workCompleted);
+        assert.match(await steps.last().innerText(),/Total 100 %/);
         await steps.last().tap();
         assert(await action.isHidden());
         await close(dialog);
-        const failed={...report(second,'Incident','failed'),in_reply_to:uuid()};
+        const failed={...report({id:uuid(),name:'Lecture'},'Lecture','failed'),in_reply_to:uuid()};
         const archived={...report(second,'Autre session','cancelled'),contact_point_id:uuid()};
         items.unshift(failed,archived,report(undefined,'Ancien'),report(undefined,'Ancien'));
         await sync();
         assert.equal(await steps.count(),4);
+        const failure=page.locator('#history [data-work-state=failed] .lotStep');
+        assert.equal(await failure.locator('strong').innerText(),'Lecture');
+        assert.equal(await failure.locator('span span').innerText(),t.workFailed);
+        assert.doesNotMatch(await failure.innerText(),/%/);
         for (const state of ['cancelled','failed','completed'])
             assert.equal(await page.locator('#history .lotProgress[data-work-state='+state+']').count(),1);
         assert.equal(await page.locator('#history article.workReport').count(),2);

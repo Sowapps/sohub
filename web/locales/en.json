@@ -132,6 +132,7 @@
     "workFailed": "Failed",
     "workApproved": "Approved",
     "workRunning": "Running",
+    "workTotal": "Total {percent}%",
     "lastReportAge": "Last report {minutes} min ago",
     "permissionCleared": "The permission prompt is no longer visible.",
     "terminalRestored": "Live view resumed.",

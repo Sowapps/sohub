@@ -132,6 +132,7 @@
     "workFailed": "Échec",
     "workApproved": "GO reçu",
     "workRunning": "En cours",
+    "workTotal": "Total {percent} %",
     "lastReportAge": "Dernier point il y a {minutes} min",
     "permissionCleared": "La demande d’autorisation n’est plus affichée.",
     "terminalRestored": "Le direct a repris.",

@@ -142,11 +142,11 @@ function workSummary(chat) {
         : overdue ? (detected ? 'running' : 'stale') : job.state;
     const observed = detected || (state==='idle' ? t.activityIdle : null);
     const reason = waiting ? job.label || stage : hold || (overdue ? wait || observed : job.label || stage);
-    const value = [reason,
-        !overdue && Number.isInteger(job.percent) ? job.percent+' %' : null,
-        overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
+    const percent = overdue ? null : job.percent;
+    const notice = [overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
-    return {mode, value, job, overdue};
+    const value = [reason,Number.isInteger(percent) ? percent+' %' : null,notice].filter(Boolean).join(' · ');
+    return {mode,value,job,overdue,reason,percent,notice};
 }
 
 // Only real messages own timeline positions. A GO can host the pending
