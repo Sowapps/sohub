@@ -10,7 +10,8 @@ with tempfile.TemporaryDirectory() as root:
     work = Path(root)
     (work/'src/Link').mkdir(parents=True)
     (work/'scripts').mkdir()
-    for name in ('CaptureAvailability', 'PaneRender'):
+    shutil.copy('src/Protocol/CaptureClaim.php',work)
+    for name in ('CaptureAvailability', 'PaneRender', 'RenderBudget'):
         shutil.copy(f'src/Link/{name}.php', work/'src/Link')
     (work/'scripts/snapshot.py').write_text('''# @author Florent HAZARD <f.hazard@sowapps.com>
 import time, pathlib, sys
@@ -20,7 +21,36 @@ if pathlib.Path('fail').exists(): sys.exit(1)
     subprocess.run(['php','-d','zend.assertions=1','-d','assert.exception=1'], cwd=work,check=True,input=r'''<?php
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 require 'src/Link/PaneRender.php';
+require 'src/Link/RenderBudget.php';
+require 'CaptureClaim.php';
+use Sowapps\SoHub\Protocol\CaptureClaim;
 require 'src/Link/CaptureAvailability.php';
+$id='00000000-0000-4000-8000-000000000001';
+$wire = fn(string $value) => 'SoHub-Capture-Window: '.$value;
+$window = $wire($id.'/10/24500');
+$ten = CaptureClaim::fromHeaders($id,[$window]);
+assert($ten->window()===$id.'/10/24500');
+assert(!CaptureClaim::fromHeaders($id,[$window,$window]));
+foreach ([$id.'/3/20000',$id.'/60/30001',$id.'/1/-1',$id.'/1/5x',str_repeat('b',36).'/1/1'] as $bad) {
+    assert(!CaptureClaim::fromHeaders($id,[$wire($bad)]));
+}
+$budget=new Sowapps\SoHub\Link\RenderBudget();
+foreach (['auto/'.$id,$id] as $legacy) {
+    $old=CaptureClaim::fromHeaders($legacy,[]);
+    assert($budget->allowance($old,0)===2000 && $old->window()===null);
+}
+assert($budget->allowance($ten,0)===5000);
+assert($budget->allowance($ten,16000)===1500);
+$budget->timedOut(1500);
+assert($budget->allowance($ten,17500)===0 && $budget->allowance($ten,0)===5000);
+$budget->timedOut(5000);
+assert($budget->allowance($ten,0)===8000);
+for ($i=0;$i<30;++$i) $budget->completed(100);
+assert($budget->allowance($ten,0)===2500);
+foreach ([1=>750,2=>1000,5=>2500,10=>5000,20=>8000,30=>8000,60=>8000] as $period=>$ms) {
+    assert($budget->allowance(new CaptureClaim($id,$period,30000),0)===$ms);
+}
+echo "Timing extension, compatibility, bounded feedback and expiry passed.\n";
 $events=[];
 $cap=new Sowapps\SoHub\Link\CaptureAvailability(function($why,$wait)use(&$events){$events[]=[$why,$wait];});
 $run=function($time)use($cap){
@@ -56,12 +86,14 @@ assert(!$cap->available() && count($events)===1);
 $run(7);
 assert($cap->available() && $events[1]===['ready',0]);
 touch('fail');
-$cap->request('lost',"8\nBroken",8);
+$cap->request(new CaptureClaim('lost'),"8\nBroken",8,hrtime(true));
 assert($run(8)===null && !$cap->available());
 unlink('fail');
 assert($run(10)===null && $cap->available());
-$cap->request('fresh',"80\n".str_repeat("New frame!\n",70),11);
-$cap->request('overlap',"8\nOld",11);
+$cap->request(new CaptureClaim('late',10,7500),"8\nLate",11,hrtime(true)-1_000_000_000);
+assert(!$cap->rendering() && $cap->available());
+$cap->request(new CaptureClaim('fresh',10,29999),"80\n".str_repeat("New frame!\n",70),11,hrtime(true));
+$cap->request(new CaptureClaim('overlap'),"8\nOld",11,hrtime(true));
 [$id,$png]=$run(11);
 assert($id==='fresh' && str_starts_with($png,"\x89PNG") && strlen($png)>8192);
 assert($run(12)===null && count($events)===4);

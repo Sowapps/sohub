@@ -98,10 +98,10 @@ $f->check($worker('wake', ['request_id'=>$wakeId])->getStatusCode() === 200
 $images = new class implements CaptureRequests {
     public array $calls = [];
 
-    public function poll(string $context, string $contact, string $instance): ?string
+    public function poll(string $context, string $contact, string $instance): ?Sowapps\SoHub\Protocol\CaptureClaim
     {
         $this->calls[] = [$context, $contact, $instance];
-        return count($this->calls) === 1 ? 'ticket' : throw Fault::hidden();
+        return count($this->calls) === 1 ? new Sowapps\SoHub\Protocol\CaptureClaim('ticket',10,25000) : throw Fault::hidden();
     }
 };
 $api = new Api($f->registry, $f, images: $images);
@@ -112,6 +112,7 @@ $f->check($poll($binding, 'phone')->getStatusCode() === 403 && $poll('bad')->get
     && !$images->calls, 'Only an admitted host with a well-formed binding can claim a capture');
 $granted = $poll($binding);
 $f->check($granted->getStatusCode() === 200 && $granted->headers->get('SoHub-Capture') === 'ticket'
+    && $granted->headers->get('SoHub-Capture-Window') === 'ticket/10/25000'
     && $images->calls === [[$f->id('host'), $f->id('agent.point'), $f->id('agent.run')]],
     'The host receives a capture ticket for the supplied binding');
 $refused = $poll($binding);

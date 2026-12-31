@@ -28,7 +28,8 @@ use Symfony\Component\Uid\Uuid;
     $channel->decision = ['ticket'=>(string) Uuid::v4(),'prompt'=>$old,'choice'=>1];
     $target->delayed = true;
     $start = hrtime(true);
-    $cap->request('frame',"80\n".str_repeat("Sample grid!\n",70),$seconds());
+    $cap->request(new Sowapps\SoHub\Protocol\CaptureClaim('frame',1,29000),
+        "80\n".str_repeat("Sample grid!\n",70),$seconds(),hrtime(true));
     $steps = [];
     do {
         $at = hrtime(true);

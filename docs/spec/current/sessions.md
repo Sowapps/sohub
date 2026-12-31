@@ -12,6 +12,8 @@ From v1.3.0-r6 the relay can repeat an inconclusive local ownership check twice 
 
 ## Choosing the client path
 
+From v1.3.0-r6 a [live capture](../../protocol/continuity.md#temporary-terminal-image) can pass the requested period and remaining ticket lifetime to the relay. The [renderer](../../../tests/renderer.py) adapts its time allowance within that window and keeps at most one frame in progress. Older peers keep the two-second allowance. A period change takes effect on a new ticket. Admission, single-use access and expiry remain independent of cadence.
+
 A [remote terminal](../../remote.md) still checks its local pane and native transcript. The [standalone workstation](../../workstation.md) can connect a Claude channel over outbound HTTPS without a terminal relay. Enrollment, lease, gateway credentials and application authorization have separate lifetimes. Available tools, steering, terminal controls and [quota evidence](../../connections.md) vary by connection. Unknown or stale readings cannot establish current capacity.
 
 Check the [workstation client](../../../scripts/remote/workstation.py), [enrollment](../../../tests/workstation.py), [lost responses](../../../tests/workstation-exchange.py) and [capability display](../../../tests/access/connection-features.cjs). A client already running may still expose an older tool contract.

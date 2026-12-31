@@ -7,6 +7,7 @@ namespace Sowapps\SoHub\Link;
 /** One child, no shell, files or frame in argv. Advance from the normal relay loop. */
 final class PaneRender
 {
+    public const int DEFAULT_MS = 2000;
     private mixed $process = null;
     private array $pipes = [];
     private string $output = '';
@@ -14,13 +15,14 @@ final class PaneRender
     private string $remaining;
     private bool $probe;
 
-    public function __construct(?string $grid)
+    public function __construct(?string $grid, int $timeoutMs = self::DEFAULT_MS)
     {
         $command = ['python3','-IB',dirname(__DIR__,2).'/scripts/snapshot.py'];
         $this->probe = $grid === null;
         if ($this->probe) $command[] = '--check';
         $this->remaining = $grid ?? '';
-        $this->deadline = hrtime(true) + 2_000_000_000;
+        if ($timeoutMs < 1 || $timeoutMs > 8000) throw new \InvalidArgumentException('Invalid renderer timeout.');
+        $this->deadline = hrtime(true) + $timeoutMs*1_000_000;
         $this->process = proc_open($command, [['pipe','r'],['pipe','w'],['file','/dev/null','w']],
             $this->pipes, null, ['PATH'=>'/usr/local/bin:/usr/bin:/bin','LANG'=>'C.UTF-8']);
         if (!is_resource($this->process)) throw new \RuntimeException('start');
