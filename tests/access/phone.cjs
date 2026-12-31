@@ -166,6 +166,14 @@ module.exports = async function phone(context, base) {
         },kind);
         await page.evaluate(async()=>{
             const profile=await caches.open('sohub-share-view');
+            const keys=await profile.keys();
+            if (keys.length!==1 || new URL(keys[0].url).pathname!=='/app/share/owner')
+                throw new Error('Unexpected shared view cache entry');
+            const hint=await profile.match(keys[0]);
+            if (await hint.text()!==document.body.dataset.owner ||
+                hint.headers.get('X-SoHub-View')!==document.body.dataset.scope ||
+                Array.from(hint.headers.keys()).some(name=>!['x-sohub-view','content-type'].includes(name)))
+                throw new Error('The receiver must persist only the opaque identity hint');
             await profile.put('/app/share/owner',new Response(document.body.dataset.owner,
                 {headers:{'X-SoHub-View':crypto.randomUUID()}}));
         });
