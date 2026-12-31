@@ -6,8 +6,8 @@ Documentation only. The [source register](../spec/decisions-2026-12-31.md) and [
 
 | Horizon | Outstanding scope |
 | --- | --- |
-| Unassigned | [HO-008 and HO-009](../spec/target/hosts.md#ho-008-conversation-at-creation) · Conversation at creation, initial context and launch settings |
-| Unassigned | [AC-006 and AC-007](../spec/target/access.md#ac-006-personal-assistant-without-a-running-workstation) · Personal assistant access and a proposed provider experiment |
+| Unassigned | [HO-008](../spec/target/hosts.md#ho-008-conversation-at-creation) and [HO-009](../spec/target/hosts.md#ho-009-simple-launch-and-initial-context) · Conversation at creation, initial context and launch settings |
+| Unassigned | [AC-006](../spec/target/access.md#ac-006-personal-assistant-without-a-running-workstation) and [AC-007](../spec/target/access.md#ac-007-provider-connection-and-wake-experiment) · Personal assistant access and a proposed provider experiment |
 | Unassigned | [SV-011](../spec/target/services.md#sv-011-general-document-intake), [SV-010](../spec/target/services.md#sv-010-inert-storage-and-explicit-use) and [MB-006](../spec/target/mobile.md#mb-006-share-a-document-into-a-conversation) · General documents, inert handling and incoming Android shares |
 | Unassigned | [SV-012](../spec/target/services.md#sv-012-extensible-service-offers) and [SV-014](../spec/target/services.md#sv-014-media-production) · Additional network services and a media proposal to evaluate |
 | Later | [SV-013](../spec/target/services.md#sv-013-apply-client-integration-settings) · Apply and verify client settings |
