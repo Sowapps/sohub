@@ -86,10 +86,10 @@ with tempfile.TemporaryDirectory() as work:
         assert len(copies)==2
 
 
-def choice(mode, files=(), proof=proof, current=same, ancestor=0):
+def choice(mode, files=('src/Application/Message.php',), proof=proof, current=same, ancestor=0):
     done = type('Done', (), dict(returncode=ancestor))
     with patch.dict(glob, changed=lambda _: list(files),git=lambda *args: 'f'*40), patch('subprocess.run', return_value=done):
-        return set(matrix['choose'](mode, 'b'*40, proof, current)[0])
+        return set(matrix['choose'](mode, 'b'*40, proof, current, dict.fromkeys(files, True))[0])
 
 
 application = SHARES | {'endurance'}
@@ -104,6 +104,20 @@ for reason in (dict(files=['src/Link/TmuxPrompt.php']), dict(files=['src/Infrast
                dict(current=dict(claude='3', codex='2')), dict(current=dict(claude=None, codex='2')), dict(ancestor=1)):
     assert choice('release', **reason) == application | CLIENTS, reason
 assert choice('stable') == everything and choice('stable', ['src/Link/ClientTurn.php']) == everything | CLIENTS
+documents = ['README.md', 'docs/spec/current/README.md', 'scripts/dev/README.md', 'notes/handover/current.md']
+for mode in ('work', 'release'):
+    assert not choice(mode, documents, proof=None)
+    assert choice(mode, documents+['scripts/dev/work.py'], proof=None) == {'archive-core'}
+    assert choice(mode, documents+['web/layout.css'], proof=None) == {'archive-web1','archive-web2','archive-web3','archive-phone'}
+assert choice('stable', documents, proof=None) == everything | CLIENTS
+for path in ('AGENTS.md', 'CLAUDE.md', 'docs/agent.md', 'docs/governance/v1.md', '.rules.md',
+             'docs/.nested/README.md', 'docs/.private.md', 'docs/read\nme.md', '.github/workflows/test.yml',
+             'web/.config', 'unknown.md', 'docs/README.html'):
+    assert choice('release', documents+[path]) == everything | CLIENTS, path
+assert choice('release', []) == everything | CLIENTS
+assert choice('release', documents+['scripts/dev/work.py', 'src/Link/TmuxPrompt.php']) == application | CLIENTS
+assert choice('release', ['web/layout.css', 'tests/test_work.py']) == {
+    'archive-core', 'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert choice('work', ['web/app.js']) == {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 assert 'terminal' in choice('work', ['src/Link/ClientTurn.php']) and not choice('work', ['README.md'])
 
@@ -289,7 +303,7 @@ with tempfile.TemporaryDirectory() as work:
         log.write_text(json.dumps(receipt))
         digest = hashlib.sha256(log.read_bytes()).hexdigest()
         record = dict(review=dict(matrix='checks/sample.json', matrix_digest=digest, checks=result['checks']))
-        glob['EVIDENCE']['release_checks'](active.parent, record, head)
+        glob['EVIDENCE']['matrix_receipt'](active.parent, record, head)
         for bad in (trace.replace('Reused ', 'Reused unknown '),
                     trace.replace('archive-core=', 'foreign='), trace.replace('archive-core=', 'endurance=')):
             assert work_tool['summary'](bad, 0) is None
@@ -313,7 +327,8 @@ with tempfile.TemporaryDirectory() as work:
             (directory/f'{head[:10]}-terminal-failed.log').write_text(f'Start {head} terminal\nEnd terminal 1s exit 1\n')
             executed.clear()
             with patch.dict(glob, changed=lambda _: []), patch('subprocess.run',return_value=Mock(returncode=0)):
-                selected,_ = matrix['choose']('release',None,json.loads((folder/'clients.json').read_text()),same)
+                selected,_ = matrix['choose']('release',None,json.loads((folder/'clients.json').read_text()),
+                                              same, {'src/Http/Web.php':True})
             assert CLIENTS <= set(selected)
             outcome,_ = exercise(selected=selected)
             assert 'terminal' in executed and 'terminal' not in outcome.get('reused',{})

@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 31 December 2026 · Checks by impact
+
+The operator removed tests for documentation alone after an application run for an editorial change. For other changes both supervisors justify tests by the effects on callers and behavior. This replaces the automatic integrated run for every editing plan. Follow [checks by impact](../../scripts/dev/README.md#checks-by-impact) from branch review through closure. Keep approval, decision evidence, independent review and stable qualification.
+
+When changing this policy, use `python3 -IB tests/test_work.py` for real Git moves, mode changes, mixed commits and stale receipts. Use `python3 -IB tests/matrix.py` for selection and fallback, `python3 -IB tests/evidence.py` for interrupted runs and `python3 -IB tests/authority.py` for approval refusal. The [preflight fixture](../../tests/preflight.py) uses temporary client profiles so a bridge installed for a different checkout cannot determine its result. Check the real launch separately before unattended work.
+
 ## 31 December 2026 · Establish the need before design
 
 The [operator decision](../spec/decisions-2026-12-31.md#design-practice) clarifies the existing specification maintenance rule for both supervisors and contributors, including changes to existing behavior. No earlier rule is retired. A proposed extra step to find a launched conversation exposed a gap between a working recovery path and the intended everyday path. Apply the [framing questions](../guides/functional.md#frame-the-need-before-choosing-a-solution) before design and the [two-way review](../guides/review.md) before acceptance. Enforcement is by review. Check ordinary listing without another prompt, an ambiguous recipient requiring a decision and a forwarded suggestion that grants no rights. The specification audit covers structure only.

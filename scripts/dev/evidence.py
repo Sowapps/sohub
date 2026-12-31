@@ -80,7 +80,29 @@ def reusable(folder, folders, revision, suite, context):
     return seconds, stamp
 
 
-def release_checks(directory, record, revision):
+def release_checks(root, directory, record, revision, action):
+    """Recompute the minimum on the publishing checkout, independently of the receipt."""
+    matrix = runpy.run_path(str(Path(__file__).with_name('matrix.py')))
+    require(not sp.check_output(['git', 'status', '--porcelain', '--untracked-files=all',
+                                 '--ignore-submodules=none'], cwd=root))
+    require(sp.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip() == revision)
+    review = record['review']
+    require(text(review['impact']))
+    minimum = matrix['required'](matrix['diff'](root, record['base'], revision))
+    if not minimum:
+        require(action in ('publish', 'suspend', 'close') and review['checks'] == {}
+                and 'matrix' not in review and 'matrix_digest' not in review)
+        return
+    if action == 'deploy':
+        minimum = minimum.union(matrix['INTEGRATED'])
+    receipt = matrix_receipt(directory, record, revision)
+    require(receipt['base'] == record['base'] and receipt['baseline'] == record['baseline'])
+    require(minimum <= receipt['checks'].keys())
+    if receipt['mode'] == 'stable':
+        require(matrix['STABLE'] <= receipt['checks'].keys())
+
+
+def matrix_receipt(directory, record, revision):
     """Refuse a stale matrix or a later failed or interrupted required run."""
     review = record['review']
     relative = Path(review['matrix'])
@@ -112,6 +134,7 @@ def release_checks(directory, record, revision):
             handle.seek(max(0,newest.stat().st_size-160))
             tail = handle.read().splitlines()
             require(tail and re.fullmatch(rb'End '+suite.encode()+rb' [0-9]+s exit 0',tail[-1]))
+    return receipt
 
 
 def baseline(directory, record):

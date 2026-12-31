@@ -69,7 +69,7 @@ def audit(root, base):
     git(root, 'merge-base', '--is-ancestor', base, 'HEAD')
     git(root, 'diff', '--check', base)
     names = set()
-    for args in [('diff','--name-only','-z',base), ('diff','--cached','--name-only','-z',base),
+    for args in [('diff','--no-renames','--name-only','-z',base), ('diff','--cached','--no-renames','--name-only','-z',base),
                  ('ls-files','--others','--exclude-standard','-z')]:
         names.update(os.fsdecode(path) for path in git(root, *args).split(b'\0') if path)
     deleted = 0
@@ -158,6 +158,13 @@ def run(root, record, mode):
     revision = git(root,'rev-parse','HEAD').decode().strip()
     if not pinned(root,revision):
         raise ValueError('Commit before acceptance')
+    if mode != 'stable':
+        matrix = runpy.run_path(str(DEV/'matrix.py'))
+        if not matrix['required'](matrix['diff'](root, record['base'], revision)):
+            if not pinned(root,revision) or METER['record_for'](root) != record:
+                raise ValueError('Changed checkout or scope')
+            print(revision[:10], 'documentation only. Review the diff and evidence. No suites or receipt.')
+            return 0
     if mode in ('release','stable'):
         # Fail before any long client checks if a cached plugin would identify
         # this candidate as an earlier release. The archive checks it again.
@@ -180,7 +187,7 @@ def run(root, record, mode):
         log = Path(out.name)
     if not data or not pinned(root,revision) or METER['record_for'](root)!=record:
         raise SystemExit('Incomplete, stale or empty run. Inspect local/checks/'+log.name)
-    data.update(revision=revision,mode=mode)
+    data.update(revision=revision, mode=mode, base=record['base'], baseline=record.get('baseline'))
     with log.with_suffix('.json').open('x') as receipt:
         json.dump(data,receipt)
     print(revision[:10], mode, len(data['checks']), 'suites', data['seconds'], 's',

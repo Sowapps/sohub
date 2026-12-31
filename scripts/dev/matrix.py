@@ -3,9 +3,8 @@
 """Run the acceptance suites of the committed revision, as many at once as this host bears.
 
   matrix.py work [SINCE]   only what the changes since SINCE touch. For the work in progress, never enough to deliver
-  matrix.py release        the whole application. The launcher and the backup drill when they changed. The real clients run only
-                           when the relay, the way a session connects or a client version changed
-  matrix.py stable         the same with the long endurance, before a stable version
+  matrix.py release        select checks for the approved changes, including none for documentation alone
+  matrix.py stable         integrated checks with long endurance, before a stable version
   matrix.py plan MODE      print the choice and its reasons without running anything
 
 The model behind the real clients is simulated on this host. No provider quota is used.
@@ -34,6 +33,13 @@ EVIDENCE = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
 CACHE_FILES = runpy.run_path(str(ROOT/'scripts/dev/renewal.py'))['cache_files']
 OTHERS = ('restore', 'console')
 CLIENTS = ('codex', 'claude', 'terminal', 'outage')
+INTEGRATED = {*SHARES, 'endurance'}
+STABLE = INTEGRATED.union(OTHERS)
+FULL = STABLE.union(CLIENTS)
+DOCUMENT = re.compile(r'(?:docs/|notes/)(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.md')
+TOOL = re.compile(r'(?:scripts/dev|tests)/(?:authority|evidence|matrix|preflight|review|specs)\.py'
+                  r'|scripts/dev/work\.py|tests/test_work\.py')
+PRESENTATION = re.compile(r'web/[a-z][a-z0-9-]*\.css')
 # Seconds measured on 25 December 2026. Only the order depends on them.
 COST = {'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
@@ -63,8 +69,63 @@ def versions():
     return found
 
 
+def diff(root, base, revision):
+    """Keep both ends of moves, raw path bytes, old modes and new modes."""
+    for commit in (base, revision):
+        if not re.fullmatch('[a-f0-9]{40}', commit):
+            raise ValueError('Expected a full revision')
+    sp.run(['git', 'merge-base', '--is-ancestor', base, revision], cwd=root, check=True)
+    args = ['--no-renames', '--ignore-submodules=none', '-z', base, revision, '--']
+    raw = sp.check_output(['git', 'diff', '--raw', *args], cwd=root)
+    fields = raw.split(b'\0')
+    if fields.pop() or len(fields) % 2:
+        raise ValueError('Incomplete change list')
+    result = {}
+    for meta, path in zip(fields[::2], fields[1::2]):
+        old, new, _, _, status = meta.split()
+        regular = old in (b':000000', b':100644') and new in (b'000000', b'100644')
+        result[os.fsdecode(path)] = regular and status in (b'A', b'M', b'D')
+    if any(documentation(name) for name in result):
+        stats = sp.check_output(['git', 'diff', '--numstat', *args], cwd=root)
+        for row in stats.split(b'\0'):
+            if row.startswith(b'-\t-\t') and documentation(os.fsdecode(row[4:])):
+                result[os.fsdecode(row[4:])] = False
+    return result
+
+
+def documentation(name):
+    # Agent instructions and the planning input are read by running tools.
+    if name in ('docs/agent.md', 'docs/governance/v1.md') or Path(name).name in ('AGENTS.md', 'CLAUDE.md', 'SKILL.md'):
+        return False
+    return name in ('README.md', 'scripts/dev/README.md', 'scripts/dev/codex.md') or DOCUMENT.fullmatch(name)
+
+
+def required(changes):
+    """Minimum delivery suites. Unclassified changes cannot narrow acceptance."""
+    if not changes or not all(changes.values()):
+        return FULL
+    files = [name for name in changes if not documentation(name)]
+    if not files:
+        return set()
+    if all(TOOL.fullmatch(name) or PRESENTATION.fullmatch(name) for name in files):
+        suites = {'archive-core'} if any(TOOL.fullmatch(name) for name in files) else set()
+        if any(PRESENTATION.fullmatch(name) for name in files):
+            suites.update(('archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'))
+        return suites
+    if any(not name.startswith(('src/', 'tests/', 'web/', 'scripts/', 'public/', 'database/'))
+           or any(part.startswith('.') for part in name.split('/')) for name in files):
+        return FULL
+    suites = INTEGRATED.copy()
+    for pattern, group in TOUCHES:
+        if any(pattern.match(name) for name in files):
+            suites.update(group)
+    if any(RELAY.match(name) for name in files):
+        suites.update(CLIENTS)
+    return suites
+
+
 def changed(since):
-    return git('diff', '--name-only', since, 'HEAD').splitlines()
+    return diff(ROOT, since, git('rev-parse', 'HEAD'))
 
 
 def runtime(env):
@@ -168,25 +229,26 @@ def clients_due(proof, current):
     return 'changed '+touched[0] if touched else None
 
 
-def choose(mode, since, proof, current):
-    due = clients_due(proof, current)
+def choose(mode, since, proof, current, files):
+    minimum = required(files)
+    if mode != 'stable' and 'endurance' not in minimum:
+        reason = 'focused checks' if minimum else 'documentation only'
+        return sorted(minimum, key=lambda name: (-COST[name], name)), reason+' since '+since[:10]
     if mode == 'work':
-        files = changed(since)
         picked = {suite for pattern, suites in TOUCHES if any(pattern.match(name) for name in files) for suite in suites}
         if any(re.match(r'src/Link/|scripts/link\.php|tests/(terminal|editor|tmux)', name) for name in files):
             picked.add('terminal')
-        return sorted(picked, key=lambda name: -COST[name]), 'changes since '+since[:10]
-    # The launcher and the backup drill concern few changes. A stable version checks them once more.
-    files = changed('origin/main')
-    needed = {suite for pattern, group in TOUCHES if any(pattern.match(name) for name in files) for suite in group}
-    suites = [*SHARES, 'endurance', *(name for name in OTHERS if mode == 'stable' or name in needed)]
+        return sorted(picked, key=lambda name: (-COST[name], name)), 'changes since '+since[:10]
+    suites = minimum.union(STABLE if mode == 'stable' else ())
+    due = clients_due(proof, current)
     # A previous success on this candidate must not hide a later failed
     # attempt. Keep the four suites visible to the per-suite evidence check.
     if not due and proof['revision'] == git('rev-parse', 'HEAD'):
         due = 'verify latest client evidence for this revision'
     if due:
-        suites += CLIENTS
-    return sorted(suites, key=lambda name: -COST[name]), due or 'real clients still covered by '+proof['revision'][:10]
+        suites.update(CLIENTS)
+    reason = 'changed client inputs or uncertain scope' if minimum.issuperset(CLIENTS) else due
+    return sorted(suites, key=lambda name: (-COST[name], name)), reason or 'real clients still covered by '+proof['revision'][:10]
 
 
 def run(suite, env, head, observed=None):
@@ -275,7 +337,13 @@ def main(args):
         raise SystemExit(__doc__)
     if git('status', '--porcelain'):
         raise SystemExit('Commit first. Only a committed revision can be tested.')
-    since = git('rev-parse', args[1] if len(args) == 2 else 'origin/main') if args[0] == 'work' else ''
+    active = ROOT/'local/supervisor/active.json'
+    if len(args) == 2:
+        since = git('rev-parse', args[1])
+    elif os.path.lexists(active):
+        since = json.loads(EVIDENCE['read'](active))['base']
+    else:
+        since = git('rev-parse', 'origin/main')
     lock = nullcontext()
     supervisor = ROOT
     if not dry and args[0] != 'work':
@@ -286,9 +354,11 @@ def main(args):
         lock = exclusive_release(supervisor)
     with lock:
         head = git('rev-parse', 'HEAD')
-        proof = json.loads(PROOF.read_text()) if PROOF.is_file() else None
-        current = versions()
-        suites, reason = choose(args[0], since, proof, current)
+        files = diff(ROOT, since, head)
+        integrated = args[0] == 'stable' or (args[0] == 'release' and 'endurance' in required(files))
+        proof = json.loads(PROOF.read_text()) if integrated and PROOF.is_file() else None
+        current = versions() if integrated else {}
+        suites, reason = choose(args[0], since, proof, current, files)
         print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
         if dry or not suites:
             return 0

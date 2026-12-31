@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as work:
     for outcome in ('0','1',None):
         log.write_text(f'Start {head} example\n'+(f'End example 2s exit {outcome}\n' if outcome else ''))
         try:
-            gate['release_checks'](folder/'supervisor',record,head)
+            gate['matrix_receipt'](folder/'supervisor',record,head)
             assert outcome == '0'
         except ValueError:
             assert outcome != '0'
@@ -242,7 +242,7 @@ with tempfile.TemporaryDirectory() as work:
         name = 'plan/work/local/checks/receipt.json'
         record = dict(review=dict(matrix=name, matrix_digest=save(name,data), checks=data['checks']))
         try:
-            gate['release_checks'](folder/'supervisor',record,head)
+            gate['matrix_receipt'](folder/'supervisor',record,head)
             return True
         except (ValueError, KeyError, OSError):
             return False

@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Prove the checkout boundary and condensed acceptance record offline."""
 from pathlib import Path
+import hashlib
 import json
 import runpy
 import subprocess as sp
@@ -12,6 +13,8 @@ tool = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/work.
 summary = tool['summary']
 audit = tool['audit']
 prepare = tool['prepare']
+matrix = runpy.run_path(str(tool['DEV']/'matrix.py'))
+release = matrix['EVIDENCE']['release_checks']
 
 
 class Work(unittest.TestCase):
@@ -79,6 +82,94 @@ class Work(unittest.TestCase):
         (self.root/'file').symlink_to(self.private/'holder')
         with self.assertRaises(ValueError):
             audit(self.root,self.base)
+
+    def commit(self):
+        self.git('add','-A')
+        self.git('commit','-qm','Fixture')
+        return self.git('rev-parse','HEAD')
+
+    def test_documentation_delivery(self):
+        path = self.root/'README.md'
+        path.write_text('Instructions\n')
+        head = self.commit()
+        with patch.object(sp,'run',wraps=sp.run) as called:
+            for mode in ('work','release'):
+                self.assertEqual(tool['run'](self.root,self.record,mode),0)
+            self.assertTrue(all(call.args[0][0]=='git' for call in called.call_args_list))
+        self.assertFalse((self.root/'local/checks').exists())
+        review = dict(impact='Instructions only', checks={})
+        record = dict(self.record,review=review)
+        def verify(action='publish'):
+            release(self.root,self.private,record,head,action)
+        for action in ('publish','close','suspend'):
+            verify(action)
+        self.assertRaises(ValueError,verify,'deploy')
+        for changed in (dict(checks={'test':1}),dict(impact=' '),dict(matrix='old')):
+            with patch.dict(review,changed):
+                self.assertRaises(ValueError,verify)
+        (self.root/'hidden').write_text('untracked')
+        self.assertRaises(ValueError,verify)
+        self.assertRaises(ValueError,tool['run'],self.root,self.record,'release')
+        self.commit()
+        self.assertRaises(ValueError,verify)
+
+    def test_modes_and_moves(self):
+        path = self.root/'README.md'
+        path.write_text('Instructions\n')
+        plain = self.commit()
+        path.chmod(0o755)
+        executable = self.commit()
+        path.chmod(0o644)
+        regular = self.commit()
+        path.rename(self.root/'code.py')
+        code = self.commit()
+        (self.root/'code.py').rename(path)
+        renamed = self.commit()
+        (self.root/'docs').mkdir()
+        (self.root/'docs/link.md').symlink_to('../README.md')
+        linked = self.commit()
+        path.write_bytes(b'Not plain text\0')
+        binary = self.commit()
+        for old, new in ((plain,executable), (executable,regular), (code,renamed), (renamed,linked), (linked,binary)):
+            self.assertEqual(matrix['required'](matrix['diff'](self.root,old,new)),matrix['FULL'])
+        self.assertRaises(sp.CalledProcessError,matrix['diff'],self.root,code,plain)
+
+    def test_mixed_delivery_and_stale_receipt(self):
+        path = self.root/'tests'
+        path.mkdir()
+        (path/'test_work.py').write_bytes(b'# '+tool['HEADER']+b'\n')
+        self.commit()
+        (self.root/'README.md').write_text('Instructions\n')
+        head = self.commit()
+        self.git('update-ref','refs/remotes/origin/main',head)
+        checks = self.root/'local/checks'
+        checks.mkdir()
+        review = dict(impact='Changed release runner',checks={})
+        record = dict(self.record,review=review,baseline='b'*64)
+        def verify(action='publish'):
+            release(self.root,self.private,record,head,action)
+        self.assertRaises(KeyError,verify)
+        suite = 'archive-core'
+        review.update(matrix='checks/release.json',checks={suite:2})
+        (checks/f'{head[:10]}-{suite}-case.log').write_text(f'Start {head} {suite}\nEnd {suite} 2s exit 0\n')
+        def receipt(**changes):
+            data = dict(revision=head, base=self.base, baseline=record['baseline'], mode='release',
+                        checks=review['checks'],failed=[])
+            raw = json.dumps(dict(data,**changes)).encode()
+            (checks/'release.json').write_bytes(raw)
+            review.update(matrix_digest=hashlib.sha256(raw).hexdigest())
+        receipt()
+        verify()
+        self.assertRaises(ValueError,verify,'deploy')
+        for case in (dict(revision=self.base),dict(base=head),dict(baseline='a'*64),
+                     dict(mode='work'),dict(mode='stable'),dict(failed=[suite])):
+            receipt(**case)
+            self.assertRaises(ValueError,verify)
+        (self.root/'.config').write_text('setting')
+        head = self.commit()
+        (checks/f'{head[:10]}-{suite}-case.log').write_text(f'Start {head} {suite}\nEnd {suite} 2s exit 0\n')
+        receipt()
+        self.assertRaises(ValueError,verify)
 
 
 class Matrix(unittest.TestCase):

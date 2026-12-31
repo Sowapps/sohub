@@ -140,7 +140,7 @@ For an editing plan prepare a private mode-0600 `PLAN.scope.json` beside the pen
 
 Run `python3 -IB scripts/dev/evidence.py` in the primary checkout. Use `start N` and `finish N` with one-based lot numbers. Record observations during work. For a reviewed proof file in the same private directory use `passed KEY FILE` on its exact committed revision. The proof contains `revision` and a `cases` map keyed by requirement, each with `passed: true`, a precise test or observation reference in `source` and distinct concrete `success` and `refusal` observations. Preserve referenced files. For `blocked KEY` or `failed KEY` provide one JSON object on standard input containing impact, remedy, owner and check. Recheck after changes and append the new outcomes before finishing lots. With no arguments the script summarizes coverage and elapsed time.
 
-If a revision changes after a lot ends, use `reopen N`, revalidate and finish again. This preserves the first interval. Set review.matrix to the release matrix JSON path relative to the primary local directory, review.matrix_digest to its SHA-256 hex digest and review.checks to its exact suite map. Later failures or interruptions of those suites in either checkout invalidate the result.
+If a revision changes after a lot ends, use `reopen N`, revalidate and finish again. This preserves the first interval. Record the [effect of the changes](#checks-by-impact) in `review.impact`. For a tested delivery set `review.matrix` to the release matrix JSON path relative to the primary local directory, `review.matrix_digest` to its SHA-256 hex digest and `review.checks` to its exact suite map. Later failures or interruptions of those suites in either checkout invalidate the result.
 
 Use [the approved outcomes rule](../../docs/governance/planning.md#approved-outcomes). Delivery still needs every existing authority check. The release hook checks proof references and revision, not the truth of a manual observation. Run `python3 -IB tests/evidence.py` for success and refusal examples.
 
@@ -249,7 +249,21 @@ For continuous directory, inbox or history changes run `bash scripts/dev/pressur
 
 Use `bash scripts/dev/pressure.sh explain` separately to inspect planning memory, execution time and temporary blocks on one opening per reader. Instrumentation affects the workload. The application limits join reordering within each transaction, computes authorized session membership once and bounds recent candidates per direction before loading content. Recheck both the common page and filtered reads if these constraints change.
 
-Before a delivery, run `python3 -IB scripts/dev/matrix.py release` on the committed revision. Run one full matrix at a time. Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing full run stops before any suite starts. Wait for the first result.
+### Checks by impact
+
+Both supervisors review the complete diff from the approved base through the clean candidate, including deletions, moves and consumers. Use `python3 -IB scripts/dev/matrix.py plan release` to preview the selection. Run `python3 -IB scripts/dev/work.py release` for delivery. Explain the effects, relevant checks and exclusions in the private `review.impact`. Confirm them in the [independent review](../../docs/governance/lot-review.md#review-a-branch). The gate checks for a nonempty explanation. The reviewer verifies its meaning.
+
+| Changes | Required evidence |
+| --- | --- |
+| Documentation alone | No tests. Inspect the sources, links, wording, affected requirements and counterexample. Keep the path audit, specification audit, independent review, approval, version and [ledger](#acceptance-ledger). Record `review.checks` as `{}` and omit `matrix` and `matrix_digest`. No deployment. |
+| Recognized supervision scripts or their tests | Core archive covering those tools |
+| Web stylesheets | Web and phone archives, plus the core archive for a mixed tooling change |
+| Other application changes | Integrated checks including endurance and relevant client, console or restore checks |
+| Empty or uncertain scope, including hidden configuration, links and executable modes | Full selection. An invalid base or dirty candidate stops delivery. |
+
+The [selector](matrix.py) accepts ordinary non-executable Markdown under `docs/` and `notes/`, the root README and the two development guides. It excludes hidden paths, instruction files and operational inputs such as `docs/agent.md`. Trace new consumers before classifying a file. Update the selector when a new runtime dependency appears. Documentation never narrows the other changes. The [delivery gate](evidence.py) recalculates the minimum and checks the receipt against the approved base, scope digest and revision. A focused receipt cannot authorize deployment. For an authorized deployment requiring broader checks or a stable candidate use `python3 -IB scripts/dev/work.py stable`. Stable checks retain long endurance and both optional drills. Publication rights remain separate.
+
+Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing run stops before any suite starts. Wait for the first result.
 
 ### Release check cost
 

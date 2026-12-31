@@ -2,9 +2,11 @@
 """Fake policy and host endpoints only."""
 from contextlib import redirect_stderr, redirect_stdout
 import io
+import os
 from pathlib import Path
 import runpy
 import subprocess as sp
+import tempfile
 from unittest.mock import patch
 
 tool = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/preflight.py'))
@@ -53,17 +55,20 @@ def report(parent):
     return out.getvalue()
 
 
-assert 'unavailable' in report((None,[]))
-with redirect_stderr(io.StringIO()):
-    codex = adp['codex_command']('private')
-    claude = ['claude',*adp['claude_mcp'](),'--resume','private',*adp['mcp_permissions']('claude')]
-for name, argv in (('codex',codex),('claude',claude)):
-    assert 'missing' in report((name,[name,'--resume','private']))
-    value = report((name,argv))
-    assert f'bridge lists {len(inventory)} tools' in value and 'missing' not in value and 'verify access' in value
-    redirected = [arg.replace('sohub-mcp.py','other.py') for arg in argv]
-    assert 'missing' in report((name,redirected))
-assert 'missing' in report(('codex',[*codex,'-c','mcp_servers.sohub_session.enabled=false']))
-assert 'missing' in report(('claude',[*claude,'--disallowedTools','mcp__sohub-session']))
-assert 'missing' in report(('claude',claude[:-1]))
+with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, CODEX_HOME=home, CLAUDE_CONFIG_DIR=home):
+    assert 'unavailable' in report((None,[]))
+    with redirect_stderr(io.StringIO()):
+        codex = adp['codex_command']('private')
+        claude = ['claude',*adp['claude_mcp'](),'--resume','private',*adp['mcp_permissions']('claude')]
+    for name, argv in (('codex',codex),('claude',claude)):
+        assert 'missing' in report((name,[name,'--resume','private']))
+        value = report((name,argv))
+        assert f'bridge lists {len(inventory)} tools' in value and 'missing' not in value and 'verify access' in value
+        redirected = [arg.replace('sohub-mcp.py','other.py') for arg in argv]
+        assert 'missing' in report((name,redirected))
+    assert 'missing' in report(('codex',[*codex,'-c','mcp_servers.sohub_session.enabled=false']))
+    assert 'missing' in report(('claude',[*claude,'--disallowedTools','mcp__sohub-session']))
+    assert 'missing' in report(('claude',claude[:-1]))
+    (Path(home)/'config.toml').write_text('[mcp_servers.sohub_session]\nargs=["another checkout"]\n')
+    assert 'missing' in report(('codex',codex))
 print('Supervisor launch, absent permission, redirected bridge and conflicting live arguments distinguished.')
