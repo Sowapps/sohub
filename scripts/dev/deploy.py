@@ -2,6 +2,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Fixed-project Forge deployment, code-only switching and compatible rollback."""
 import fcntl
+import hashlib
 from contextlib import contextmanager
 import http.client
 import json
@@ -35,8 +36,8 @@ def read(*args):
     return sp.check_output(args,cwd=ROOT,timeout=20,text=True).strip()
 
 
-def compose(*args,timeout=150):
-    sp.run([*COMPOSE,*args],cwd=ROOT,timeout=timeout,check=True)
+def compose(*args,timeout=150,env=None):
+    sp.run([*COMPOSE,*args],cwd=ROOT,timeout=timeout,check=True,env=env)
 
 
 def image_id(name):
@@ -103,8 +104,15 @@ def gateway():
     try:
         conn.request('GET','/app/manifest.webmanifest',headers={'Host':'sohub.forge.sowapps.com','X-Forwarded-Proto':'https'})
         response=conn.getresponse()
-        return response.status==200 and response.getheader('Content-Type','').startswith('application/manifest+json')
-    except (OSError,http.client.HTTPException):
+        if response.status!=200 or response.getheader('Content-Type','').split(';')[0]!='application/manifest+json':
+            return False
+        # Match the SH page's recovery condition, including the application identity.
+        data=response.read(16385)
+        if len(data)>16384:
+            return False
+        manifest=json.loads(data.decode('utf-8'))
+        return isinstance(manifest,dict) and manifest.get('id')=='/app/' and manifest.get('start_url')=='/app/'
+    except (OSError,http.client.HTTPException,ValueError,RecursionError):
         return False
     finally:
         conn.close()
@@ -167,40 +175,76 @@ def transition(old,new):
     return 'code'
 
 
-def gateway_directory():
-    # Only this child directory crosses the read-only gateway mount.
-    directory = PRIVATE/'gateway-public'
-    directory.mkdir(exist_ok=True)
-    require(not directory.is_symlink() and directory.is_dir() and directory.stat().st_uid == os.getuid(),
-            'Invalid gateway directory.')
-    for path in directory.iterdir():
-        require(not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1, 'Unexpected gateway file.')
-        if path.name not in ('assetlinks.json','maintenance.html'):
-            require(re.fullmatch(r'update-[0-9]+',path.name) and not path.stat().st_size, 'Unexpected gateway file.')
-    directory.chmod(0o755)
-    return directory
-
-
-def publish_gateway():
+def gateway_files():
     android = runpy.run_path(str(ROOT/'scripts/dev/android-check.py'))
     compose_file = (ROOT/'docker/compose.forge.yaml').read_text()
     matches = re.findall(r'^ +SOHUB_ANDROID_CERT: "([0-9A-F:]+)"$',compose_file,re.M)
     require(len(matches) == 1, 'Expected one pinned public Android certificate.')
     association = android['association'](matches[0])
-    directory = gateway_directory()
-    for name, data in [('assetlinks.json',json.dumps(association).encode()),
-                       ('maintenance.html',(ROOT/'docker/maintenance.html').read_bytes())]:
-        target = directory/name
-        with tempfile.NamedTemporaryFile(dir=directory,delete=False) as pending:
-            pending.write(data)
-        os.chmod(pending.name,0o444)
-        os.replace(pending.name,target)
+    # Never follow a checkout link or copy a local setting into a public mount.
+    return {'nginx.conf':release['git']('show','HEAD:docker/nginx.conf'),
+            'public/maintenance.html':release['git']('show','HEAD:docker/maintenance.html'),
+            'public/assetlinks.json':json.dumps(association).encode()}
+
+
+def check_gateway_files(directory,files):
+    public = directory/'public'
+    for folder,mode in ((directory,0o700),(public,0o755)):
+        require(not folder.is_symlink() and folder.is_dir() and folder.stat().st_uid==os.getuid()
+                and folder.stat().st_mode & 0o777==mode,'Invalid gateway directory.')
+    require(set(directory.iterdir())=={directory/'nginx.conf',public},'Unexpected gateway entry.')
+    for name,data in files.items():
+        path=directory/name
+        require(not path.is_symlink() and path.is_file() and path.stat().st_uid==os.getuid() and path.stat().st_nlink==1
+                and path.stat().st_mode & 0o777==0o444 and path.read_bytes()==data,
+                'Gateway candidate changed or unreadable: '+name)
+    for path in public.iterdir():
+        if 'public/'+path.name not in files:
+            require(re.fullmatch(r'update-[0-9]+',path.name) and not path.is_symlink() and path.is_file()
+                    and path.stat().st_nlink==1 and not path.stat().st_size,'Unexpected gateway file.')
+
+
+def gateway_directory():
+    # One immutable set per config and public asset combination. Code-only deployments
+    # still mark the same live public directory. A rejected candidate cannot mutate it.
+    files=gateway_files()
+    digest=hashlib.sha256()
+    for name,data in sorted(files.items()):
+        digest.update(name.encode()+hashlib.sha256(data).digest())
+    store=PRIVATE/'gateways'
+    store.mkdir(mode=0o700,exist_ok=True)
+    require(not store.is_symlink() and store.is_dir() and store.stat().st_uid==os.getuid()
+            and not store.stat().st_mode & 0o077,'Expected a private gateway store.')
+    directory=store/digest.hexdigest()
+    if not directory.exists() and not directory.is_symlink():
+        with tempfile.TemporaryDirectory(dir=store) as temporary:
+            candidate=Path(temporary)
+            (candidate/'public').mkdir()
+            for name,data in files.items():
+                path=candidate/name
+                path.write_bytes(data)
+                path.chmod(0o444)
+            (candidate/'public').chmod(0o755)
+            check_gateway_files(candidate,files)
+            candidate.rename(directory)
+    check_gateway_files(directory,files)
+    return directory
+
+
+def preflight_gateway():
+    # Same image, UID, tmpfs and bind sources as gateway. No network, ports,
+    # image store, application services or database credentials in the check.
+    directory=gateway_directory()
+    compose('run','--rm','--no-deps','--pull','never','-T','gateway-check',
+            env=os.environ | {'SOHUB_GATEWAY':str(directory)})
+    require(gateway_directory()==directory,'Gateway inputs changed during preflight.')
+    os.environ['SOHUB_GATEWAY']=str(directory)
 
 
 @contextmanager
 def updating():
     # Expiry also works if a killed deployer never enters the finally block.
-    directory = gateway_directory()
+    directory = gateway_directory()/'public'
     window = int(time.time()) // 100
     active = []
     try:
@@ -263,14 +307,14 @@ def deliver(old,item,mode,built,rollback=False):
     before=signature(infrastructure,INFRA)
     if mode!='code':
         configure(item)
-        publish_gateway()
+        preflight_gateway()
         # Install the fallback before stopping the application, including on the first upgrade.
         options = ('--force-recreate',) if old and not release['compatible'](
             old['stack'],item['stack'],['docker/nginx.conf']) else ()
         compose('up','-d','--no-deps','--wait',*options,'gateway')
         # Check the real read-only mount as the gateway user before taking down the application.
-        for name in ('maintenance.html','assetlinks.json'):
-            compose('exec','-T','gateway','test','-r','/var/lib/sohub-public/'+name)
+        for path in ('/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json'):
+            compose('exec','-T','gateway','test','-r',path)
     if mode=='code':
         require(len(before)==len(INFRA) and all(row['live'] for row in infrastructure.values()),
                 'Infrastructure unavailable. Check status first.')
@@ -400,7 +444,7 @@ def run(action):
             mode='setup'
     if action=='start' and mode=='code' and old==item:
         configure(old)
-        publish_gateway()
+        preflight_gateway()
         compose('up','-d','--no-build','--wait','database',*APP,'gateway','hub')
         verify(old)
         return

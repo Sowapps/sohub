@@ -1,5 +1,24 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 name: sohub
+x-gateway: &gateway
+  image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+  user: "33:33"
+  security_opt: [no-new-privileges:true]
+  mem_limit: 96m
+  pids_limit: 16
+  tmpfs: ["/tmp:size=64m,uid=33,gid=33,mode=0700"]
+x-gateway-config: &gateway-config
+  type: bind
+  source: ${SOHUB_GATEWAY:-../local/forge/gateways/unselected}/nginx.conf
+  target: /etc/nginx/nginx.conf
+  read_only: true
+  bind: {create_host_path: false}
+x-gateway-public: &gateway-public
+  type: bind
+  source: ${SOHUB_GATEWAY:-../local/forge/gateways/unselected}/public
+  target: /var/lib/sohub-public
+  read_only: true
+  bind: {create_host_path: false}
 x-release-src: &release-src
   type: bind
   source: ${SOHUB_RELEASE:-../local/forge/current}/src
@@ -158,19 +177,27 @@ services:
       interval: 30s
       timeout: 8s
       retries: 4
+  gateway-check:
+    <<: *gateway
+    profiles: [maintenance]
+    network_mode: none
+    volumes: [*gateway-config, *gateway-public]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        test -r /etc/nginx/nginx.conf
+        test -r /var/lib/sohub-public/maintenance.html
+        test -r /var/lib/sohub-public/assetlinks.json
+        exec nginx -t -g 'daemon off;'
   gateway:
-    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
-    user: "33:33"
+    <<: *gateway
     entrypoint: ["nginx", "-g", "daemon off;"]
-    security_opt: [no-new-privileges:true]
-    mem_limit: 96m
-    pids_limit: 16
-    tmpfs: ["/tmp:size=64m,uid=33,gid=33,mode=0700"]
     networks: [outbound, live]
     ports: ["8101:8080"]
     volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ../local/forge/gateway-public:/var/lib/sohub-public:ro
+      - *gateway-config
+      - *gateway-public
       - images:/var/lib/sohub-images:ro
     depends_on: [sohub]
     restart: unless-stopped
