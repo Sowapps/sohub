@@ -92,6 +92,9 @@ with tempfile.TemporaryDirectory() as work:
         assert choose(None,new)=='setup'
         print('Committed files, private exclusions, drift, symlinks, runtime reuse and migration boundary passed.')
 
+    # The source archive has no .git. Use the same disposable repository
+    # for the gateway's committed inputs as for the service snapshots above.
+    release['git'].__globals__['ROOT'] = root
     up=('up','-d','--no-build','--pull','never','--no-deps','--wait')
     background=call(*up,'worker','relay')
     web=call(*up,'sohub')

@@ -124,14 +124,22 @@ def session(fullscreen, corrected):
         operator = Operator(['tmux', '-L', 'console', '-f', name+'/outer.conf', 'new-session',
                              shlex.join(['exec', 'env', '-u', 'TMUX', '-u', 'TMUX_PANE', 'tmux', '-S', inner, 'attach-session', '-t', 'lead'])], env)
         try:
-            operator.read(3)
-            if 'Yes, I trust this folder' in '\n'.join(lines()):
-                mux('send-keys', '-t', 'lead', 'Down', 'Enter')
-                operator.read(2)
-            if 'Do you want to use this API key?' in '\n'.join(lines()):
-                mux('send-keys', '-t', 'lead', 'Up', 'Enter')
-                operator.read(2)
-            until(lambda s: '❯' in s and 'API key?' not in s and 'trust this folder' not in s, 'startup')
+            # Only the disposable project and the synthetic local model key.
+            # Slow startup can present either prompt after the first paint.
+            answered=set()
+            def ready(screen):
+                if 'Yes, I trust this folder' in screen and str(work) in screen:
+                    if 'trust' not in answered and '❯ No, exit' in screen:
+                        answered.add('trust')
+                        mux('send-keys','-t','lead','Down','Enter')
+                    return False
+                if 'Do you want to use this API key?' in screen:
+                    if 'key' not in answered:
+                        answered.add('key')
+                        mux('send-keys','-t','lead','Up','Enter')
+                    return False
+                return '❯' in screen and 'API key?' not in screen and 'trust this folder' not in screen.lower()
+            until(ready,'startup')
             mux('send-keys', '-t', 'lead', '-l', 'Show the guide')
             operator.read(.4)
             mux('send-keys', '-t', 'lead', 'Enter')
