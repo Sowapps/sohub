@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Terminal zoom](terminal-r7.html)
+
+Keep the existing dark, scrollable viewport with an 8 px radius and a maximum height of 56dvh. Anchor the enlarged grid inside it, flush with the left and bottom edges. If the grid fits on either axis, keep that axis at its origin. Keep the title, close button and playback control outside the scrolling image.
+
 ## [Lists and local feedback](directory-r6.html#devices)
 
 Use the existing section heading and row spacing. For an empty destination reserve at least one row with a progress ring and status text. With known rows, use a small ring at the trailing edge of the heading row, outside the list flow. Keep the heading height and avoid layout shifts. Respect reduced motion and provide a non-visual busy state. A failed refresh preserves authorized rows and reports the failure. A confirmed withdrawal clears them.

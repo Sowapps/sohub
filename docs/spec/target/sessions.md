@@ -2,15 +2,6 @@
 
 [Outstanding differences](README.md) · [Current behavior](../current/sessions.md)
 
-## SE-006 Terminal zoom
-
-- Status: retained
-- Horizon: unassigned
-- Source: [Release register](../../governance/releases.md) · 31 December, r6
-- Evidence: [Live terminal cases](../../../tests/access/terminal-live.cjs)
-
-When a terminal capture first opens zoomed, show the lower left corner. Verify the newest lines and first columns at handset widths. Keep later manual panning and ordinary photo viewing separate.
-
 ## SE-001 Shared daemon and other client adapters
 
 - Status: retained

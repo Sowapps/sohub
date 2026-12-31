@@ -182,7 +182,12 @@
             dialog.addEventListener('close',()=>panel.removeEventListener('close',dismiss),{once:true});
         }
     });
-    zoom.addEventListener('click',()=>zoom.setAttribute('aria-pressed',String(viewport.classList.toggle('zoomed'))));
+    zoom.addEventListener('click',()=>{
+        const enlarged = viewport.classList.toggle('zoomed');
+        zoom.setAttribute('aria-pressed',String(enlarged));
+        // Anchor only on entry. A live frame can arrive while reading older lines.
+        if (enlarged) viewport.scrollTo(0,viewport.scrollHeight);
+    });
     download.addEventListener('click',()=>{ if (shown && !pictures.expired(shown)) attachments.save(pictures.file(shown)); });
     erase.addEventListener('click',()=>{
         const item = shown;

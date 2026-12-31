@@ -2,6 +2,14 @@
 
 [Current scope](README.md) · [Outstanding differences](../target/sessions.md)
 
+## SE-006 Terminal zoom
+
+- Delivered: SE-006
+
+On 31 December the operator requested a [lower-left starting position](../../governance/releases.md#v130-r6--responsiveness-and-reliability) to read recent output. From v1.3.0-r7, [zooming a terminal capture](../../design/capture.md) reveals the first column and last line. Returning to fit and zooming again restores that origin. Live refreshes preserve the reader’s manual position within the available area. Ordinary photos keep their own viewer.
+
+The [browser exercise](../../../tests/access/terminal-live.cjs) covers a 320 px live view and a 390 px saved capture, panning through a refresh and a separate attachment. This is browser evidence only.
+
 ## Choosing a running agent
 
 An outbound [host link](../../link.md) exposes eligible contacts. Pairing binds the authorized contact, session instance and verified client conversation. A terminal label or pane name cannot identify the recipient. The [session binding](../../../src/Link/SessionBinding.php) and [local pairing](../../../src/Application/LocalPairing.php) keep neighboring conversations separate.
@@ -13,6 +21,8 @@ From v1.3.0-r6 the relay can repeat an inconclusive local ownership check twice 
 ## Choosing the client path
 
 From v1.3.0-r6 a [live capture](../../protocol/continuity.md#temporary-terminal-image) can pass the requested period and remaining ticket lifetime to the relay. The [renderer](../../../tests/renderer.py) adapts its time allowance within that window and keeps at most one frame in progress. Older peers keep the two-second allowance. A period change takes effect on a new ticket. Admission, single-use access and expiry remain independent of cadence.
+
+From v1.3.0-r7 the [local synchronous diagnostic](../../../src/Link/PaneImage.php) allows five seconds for one render to tolerate concurrent cold starts. The [delayed renderer exercise](../../../tests/renderer.py) checks access again before returning the image. Relay probes and untimed tickets retain the two-second limit.
 
 A [remote terminal](../../remote.md) still checks its local pane and native transcript. The [standalone workstation](../../workstation.md) can connect a Claude channel over outbound HTTPS without a terminal relay. Enrollment, lease, gateway credentials and application authorization have separate lifetimes. Available tools, steering, terminal controls and [quota evidence](../../connections.md) vary by connection. Unknown or stale readings cannot establish current capacity.
 
