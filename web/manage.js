@@ -30,7 +30,12 @@ function button(label, click) {
     return control;
 }
 
+function forgetDeviceDirectory() {
+    try { sessionStorage.removeItem('sohub.devices.v1'); } catch { /* No accessible snapshot. */ }
+}
+
 function disconnect() {
+    forgetDeviceDirectory();
     stopped = true;
     document.dispatchEvent(new Event('sohub-ended'));
     form.replaceChildren();
@@ -59,6 +64,7 @@ async function request(name, write, cursor) {
         {status:response.status});
     const data = await response.json();
     if (!data.result || (write && data.request_id !== write.request_id)) throw new Error('lost');
+    if (name==='devices.remove' && write) forgetDeviceDirectory();
     return data.result;
 }
 

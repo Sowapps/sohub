@@ -59,5 +59,25 @@ module.exports = async function deviceProfile(context,base) {
         assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('sohub.devices.v1')).items.length),3);
         await page.locator('nav [data-view=contacts]').click();
         await page.locator('#searchBox').waitFor();
+
+        // Simulate an earlier tab snapshot, then a confirmed withdrawal followed by a failed read.
+        await page.evaluate(snapshot=>sessionStorage.setItem('sohub.devices.v1', JSON.stringify(snapshot)),snapshot);
+        await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({status:503,json:{}}));
+        await page.goto(base+'/app/#devices');
+        await page.reload();
+        await page.getByText('Test phone',{exact:true}).waitFor();
+        assert.equal(await page.getByText(copy.deviceNoReport).count(),0);
+        await page.unroute(base+'/app/v1/devices.list.v1**');
+        await page.route(base+'/app/v1/devices.remove.v1',route=>route.fulfill({
+            json:{request_id:route.request().postDataJSON().request_id,result:{removed:true}}
+        }));
+        await page.goto(base+'/app/access');
+        await page.evaluate(id=>request('devices.remove',{request_id:crypto.randomUUID(),input:{device_id:id}}),
+            snapshot.items[3].id);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('sohub.devices.v1')),null);
+        await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({status:503,json:{}}));
+        await page.goto(base+'/app/#devices');
+        await page.waitForFunction(()=>document.querySelector('#feedback').textContent===t.listFailed);
+        assert.equal(await page.getByText('Shared station').count(),0);
     } finally { await page.close(); }
 };

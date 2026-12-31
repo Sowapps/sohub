@@ -1063,7 +1063,7 @@ document.addEventListener('sohub-device-synced', () => {
 
 function row(item) {
     const device = view === 'devices';
-    if (device && item.owner_kind === 'person') return personalDevice(item);
+    if (device && item.owner_kind === 'person' && !item.nameOnly) return personalDevice(item);
     const enabled = !device && (canWrite(item) || rights.includes('messages.list'));
     const line = element(enabled ? 'button' : 'div', '', 'row');
     if (!device) {
@@ -1199,7 +1199,9 @@ const deviceList = (() => {
         const entry = JSON.parse(sessionStorage.getItem(key));
         if (entry?.scope===scope && rights.includes('devices.list') && Array.isArray(entry.items)
             && entry.items.every(item=>typeof item?.id==='string' && typeof item.name==='string'
-                && ['organization','person'].includes(item.owner_kind))) latest = entry;
+                && ['organization','person'].includes(item.owner_kind))) {
+            latest = {updated:entry.updated,items:entry.items.map(item=>({...item,nameOnly:true}))};
+        }
         else clear();
     } catch { clear(); }
     return {
@@ -1312,7 +1314,9 @@ async function readList(append, background, name, pages) {
         await touch.still();
         if (revision !== generation || name !== listed()) return;
         const late = lateRead(epoch);
-        if (!late && view==='devices') {
+        // A pre-suspension page must not change the visible device set independently of its cache.
+        if (late && view==='devices') return;
+        if (view==='devices') {
             const previous = append ? [...document.querySelectorAll('#rows .row')].map(node=>node.point) : [];
             deviceList.update(name,previous.concat(page.items));
         } else if (!append && !late) {
