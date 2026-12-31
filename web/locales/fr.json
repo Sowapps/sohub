@@ -648,6 +648,7 @@
     "terminalOnly": "Aucun choix transmis. Consulte le terminal pour répondre ou annule la demande si le client le permet.",
     "localDraft": "Un brouillon dans le terminal retient les envois.",
     "localQuestion": "Une question attend ta réponse dans le terminal.",
+    "listFailed": "Actualisation impossible. Réessaie.",
     "staleInbox": "Actualisation interrompue. Nouvelle tentative automatique…",
     "guide": "Guider le travail en cours",
     "guideNext": "Guider ce seul envoi",

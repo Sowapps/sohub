@@ -1,5 +1,7 @@
 # Interface guide
 
+Publish workshop screens in French by default, including examples, accessible labels and control states. Keep design notes in English. Place the list loading indicator at the trailing edge, with the label at the start.
+
 ## [Respond before the network](directory-r6.html#loading)
 
 Open the destination or show the pending state in the input handler. Target under 100 ms of local response on the measured journeys. Record the first available frame separately. A slow server must never delay this transition. Keep acknowledgement separate from success. Show a failure where it occurred.

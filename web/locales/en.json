@@ -648,6 +648,7 @@
     "terminalOnly": "No choices received. Check the terminal to respond or cancel the request if supported.",
     "localDraft": "A draft in the terminal is holding up delivery.",
     "localQuestion": "A question needs your answer in the terminal.",
+    "listFailed": "Refresh failed. Try again.",
     "staleInbox": "Updates interrupted. Retrying automatically…",
     "guide": "Guide current work",
     "guideNext": "Guide next message",

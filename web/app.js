@@ -19,7 +19,6 @@ let retryAt = 0;
 let loadingDirectory = false;
 let directoryPages = 1;
 let directorySnapshot;
-let directoryMissed = 0;
 // Reads are stamped with the suspension epoch they start in. A response that finishes after
 // a suspension (or while hidden/offline) keeps its content but never counts as a live sample.
 let readEpoch = 0;
@@ -1212,7 +1211,6 @@ function present() {
     shownList = name;
     directorySnapshot = null;
     directoryPages = 1;
-    directoryMissed = 0;
     next = null;
     $('#more').hidden = true;
     $('#rows').replaceChildren();
@@ -1276,7 +1274,6 @@ async function readList(append, background, name, pages) {
             knownLists.set(name,{items:page.items});
             if (knownLists.size > 8) knownLists.delete(knownLists.keys().next().value);
         }
-        directoryMissed = 0;
         const late = lateRead(epoch);
         if (late) for (const item of page.items) holdActivity(item.activity);
         else if (view==='contacts' && typeof primeDirectory==='function') primeDirectory(page.items,epoch);
@@ -1316,8 +1313,7 @@ async function readList(append, background, name, pages) {
         $('#feedback').textContent = directoryNotice(append? $('#rows').childElementCount : visible);
     } catch {
         if (revision !== generation) return;
-        directoryMissed++;
-        $('#feedback').textContent = connectionNotice() || t.staleInbox;
+        $('#feedback').textContent = t.listFailed;
     } finally {
         if (revision === generation) {
             directoryBusy(false);

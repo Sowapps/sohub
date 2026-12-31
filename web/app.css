@@ -76,15 +76,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
     display:flex; align-items:center; gap:10px; min-height:54px;
 }
 #directory[aria-busy=true]:not([data-first-read]) #title::after,
-#directory[data-first-read] #feedback::before, .pendingMedia::before {
+#directory[data-first-read] #feedback::after, .pendingMedia::after {
     content:""; display:inline-block; flex:none; width:14px; height:14px;
     border:2px solid var(--line); border-top-color:var(--primary); border-radius:50%;
     vertical-align:middle;
 }
-#directory #title::after { margin-inline-start:10px }
+#directory #title { display:flex; flex:1; gap:8px; align-items:center }
+#directory #title::after, #directory[data-first-read] #feedback::after, .pendingMedia::after { margin-inline-start:auto }
 @media (prefers-reduced-motion:no-preference) {
-    #directory[aria-busy=true] #title::after, #directory[data-first-read] #feedback::before,
-    .pendingMedia::before { animation:syncTurn 1s linear infinite }
+    #directory[aria-busy=true] #title::after, #directory[data-first-read] #feedback::after,
+    .pendingMedia::after { animation:syncTurn 1s linear infinite }
 }
 #feedback:not(:empty), #notice:not(:empty), #network { color: var(--muted); font-size: .875rem; padding: 12px 0 }
 #network { background: var(--hover); color: var(--ink); margin-bottom: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 14px }
