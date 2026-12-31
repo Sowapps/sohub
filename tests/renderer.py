@@ -101,6 +101,29 @@ $cap->request(new CaptureClaim('overlap'),"8\nOld",11,hrtime(true));
 [$id,$png]=$run(11);
 assert($id==='fresh' && str_starts_with($png,"\x89PNG") && strlen($png)>8192);
 assert($run(12)===null && count($events)===4);
+// Overlap two independent relays without extending their legacy ticket budget.
+$peer=new Sowapps\SoHub\Link\CaptureAvailability(static function(){});
+do {
+    $peer->refreshCaptureAvailability(12);
+    usleep(5000);
+} while ($peer->rendering());
+assert($peer->available());
+$frames=[];
+$relays=['first'=>$cap,'second'=>$peer];
+foreach ($relays as $key=>$relay) {
+    $relay->request(new CaptureClaim($key),"80\n".str_repeat("$key\n",24),13,hrtime(true));
+    assert($relay->rendering());
+}
+do {
+    foreach ($relays as $key=>$relay) {
+        if ($relay->rendering()) $frames[$key]=$relay->refreshCaptureAvailability(13);
+    }
+    usleep(5000);
+} while ($cap->rendering() || $peer->rendering());
+foreach ($relays as $key=>$relay) {
+    assert($frames[$key][0]===$key && str_starts_with($frames[$key][1],"\x89PNG"));
+}
+assert($frames['first'][1]!==$frames['second'][1]);
 echo "Renderer timeout, backoff, single incident and fresh PNG passed.\n";
 ''', text=True, timeout=12)
 
