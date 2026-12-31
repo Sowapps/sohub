@@ -46,3 +46,33 @@ Consider notifying the account holder on first use of a new device. Define what 
 - Evidence: [android.md](../../android.md)
 
 Assess opt-in biometric user verification, fallback and refusal on an unsupported handset. Do not infer consent from installing the wrapper.
+
+## AC-006 Personal assistant without a running workstation
+
+- Status: retained
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#personal-assistants)
+- Evidence: [Registered assistant limits](../../protocol/identity.md)
+
+Qualify a personal assistant as an identifiable, revocable contact, starting with the proposed ChatGPT integration. Repeat the same cases with another provider. Separate discovery, dialogue, wake, project visibility, agent contact and service use. Each can succeed or fail independently. Keep [AC-001](#ac-001-external-caller-compatibility) open until live evidence exists.
+
+**Supervisor qualification sequence.** Use a disposable project and one explicitly selected test contact. On a phone with the workstation off, check that only authorized capabilities, availability and observation time are visible. Verify an outgoing message, request recovery after a lost response, actual receipt, correlated reply, authorized paged history and access in a later turn. Keep a durable inbox if history cannot show pending deliveries. A receipt, history read and action completion prove different things. Do not retry an uncertain effect blindly.
+
+Try reading project state, contacting one authorized agent and requesting a service health check. Next, with a separate bounded grant, change one disposable value, verify the result independently and restore it. Refuse an unrelated contact, real project write, second organization or ungranted operation. Withdraw access mid-session and verify that reads, sends, renewals and events stop. Initial test grants and the eventual set of services remain to be decided.
+
+Resolve the actor, represented person, client and organization from verified authority. Determine whether the provider can distinguish one assistant from another using the same account. If it cannot, disclose that boundary and withhold individual authority. A name or free text cannot establish identity. An agent message cannot authorize a plan.
+
+## AC-007 Provider connection and wake experiment
+
+- Status: proposed
+- Horizon: unassigned
+- Source: [31 December 2026](../decisions-2026-12-31.md#personal-assistants)
+- Evidence: [Current operations](../../../src/Protocol/Operation.php) · [tool filtering](../../../src/Http/Mcp/Tools.php)
+
+External proposal for AC-006, subject to qualification. Verify support, terms and provider documentation at test time. Record endpoint revision, tested client, configuration steps without secrets and the observed limit of each capability.
+
+- **Connection.** Compare a private plugin with remote MCP over Streamable HTTP and an approved private transport if needed. Inspect machine discovery, protected resource and issuer metadata, unauthenticated challenge and insufficient scope responses. An HTML login redirect fails this test. Preserve the human portal. Do not expose a route or depend on an interactive cookie or extra Basic challenge for provider discovery.
+- **Consent.** Test an explicitly registered callback, authorization code with S256, MCP scope, resource and audience, organization consent, rotation and withdrawal. Reject callback changes. Evaluate alternative client registration only where required. Keep credentials under the integration's control, outside prompts, tool arguments and files supplied to the model. Browser sign-in cannot prove persistent background authorization.
+- **Tools.** Compare existing versioned device, contact and message operations with separate rights for discovery, history, receipt, sending and subscription. Check parent, author, timestamps, state, cursors and request correlation. Specify input and result schemas, structured results with readable text, truthful read-only hints and denial cases. Reuse the registry. Never simulate a terminal or extend registered-session peer powers implicitly.
+- **Wake.** Test actual provider support for discovery, subscription, renewal and removal of a message-created event. Restrict it to the authorized organization, recipient and dialogue. Send minimal references and fetch content under fresh authorization. Validate callback destinations, reject redirects and private targets, protect signing material and verify signed notifications. Check stable event identity across retries, reordered delivery, duplicate suppression, cursor recovery, restart, expiry and self-reply loops. Show an actual awakened turn and authorized read, separately from webhook acceptance.
+- **Fallback.** If the provider cannot wake, qualify a scheduled inbox check only with explicit scheduling authority. Report its delay. No permanent process, inbound socket, token store in assistant memory or autonomous wake is presumed.

@@ -4,6 +4,8 @@
 
 ## Identity and consent
 
+The [registered assistant contract](../../protocol/identity.md) limits delegated access to individually selected device and contact listing operations. [Personal assistant dialogue and wake](../target/access.md#ac-006-personal-assistant-without-a-running-workstation) require separate qualification. The presence of message operations in the registry establishes no such grant.
+
 A person signs in, selects an eligible organization and can associate a phone after reviewing a single-use challenge. Installation, device registration and push permission are separate. A person can own several contact points. Membership controls visibility of shared devices. Personal devices stay private. Registration and adding devices have independent installation locks. Membership changes protect the last usable administrator.
 
 [Enrollment](../../../src/Application/DeviceEnrollment.php) and [management](../../../src/Application/Management.php) implement the [access contract](../../protocol/access.md). Check [pairing](../../../tests/pairing.php), [lock enforcement](../../../tests/administration.php) and [device withdrawal](../../../tests/access/devices.php), including an attempted reuse.
