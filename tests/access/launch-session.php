@@ -22,7 +22,7 @@ $witness=new class($call,$hostKey,$until,$f->id('observed.instance')) implements
     {
         $session=($this->call)(Operation::Register,['instance'=>$this->instance,'name'=>'Reviewer',
             'valid_until'=>$this->until],bearer:$this->key);
-        return $this->point=new LaunchedSession($session['contact_point_id'],$this->instance);
+        return $this->point=LaunchedSession::fromAddress($session['contact_point_id'],$this->instance);
     }
 };
 $observer=new AgentLaunchWorker(new RunJournal($store),new CurrentAccess($store),$store,$target,$device,$definitions[$north],$witness);
@@ -46,6 +46,10 @@ $f->sql('UPDATE launch_target SET online_until=now() WHERE profile_id=?',[$targe
 $f->check(!$see(),'Host offline');
 $f->sql("UPDATE launch_target SET online_until=now()+interval '1 hour' WHERE profile_id=?",[$target]);
 $f->check($see()===$contact,'Same authorized destination returns');
+$f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='launches.request'",[$phone]);
+$f->check(!$see(),'Read-only launch history grants no shortcut');
+$grant('phone',Operation::Launch);
+$f->check($see()===$contact,'Restoring the right returns only the initial contact');
 $f->sql('DELETE FROM allowed_contact WHERE context_id=? AND contact_id=?',[$phone,$contact]);
 $f->check(!$see(),'Contact access withdrawn');
 $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$f->id('home'),$phone,$contact]);

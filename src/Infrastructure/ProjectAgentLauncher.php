@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use Sowapps\SoHub\Application\{AgentLauncher, LaunchedSession};
-use Symfony\Component\Uid\Uuid;
 
 /** Only the local installation supplies a project and a reviewed, no-argument wrapper. */
 final readonly class ProjectAgentLauncher implements AgentLauncher
@@ -27,8 +26,7 @@ final readonly class ProjectAgentLauncher implements AgentLauncher
         if (!is_string($line) || strlen($line)!==74 || $line[36]!==' ' || $line[73]!=="\n") return true;
         $contact=substr($line,0,36);
         $instance=substr($line,37,36);
-        return Uuid::isValid($contact) && Uuid::isValid($instance)
-            ? new LaunchedSession($contact,$instance) : true;
+        return LaunchedSession::fromAddress($contact,$instance) ?? true;
     }
 
     public function start(): bool|LaunchedSession|null

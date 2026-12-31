@@ -114,7 +114,8 @@ final readonly class FolderRuns
             // A write receipt or a cached history row can never be used as a live invitation.
             $item=self::present($run);
             if ($run['kind']==='agent' && $run['state']==='completed' && $run['context_id']===$viewer->id
-                && $viewer->canChooseTiming() && in_array(Operation::History,$viewer->operations,true)) {
+                && $viewer->canChooseTiming() && in_array(Operation::History,$viewer->operations,true)
+                && in_array(Operation::Launch,$viewer->operations,true)) {
                 $offer=$this->store->offers($viewer)[$run['profile_id']] ?? null;
                 if ($offer && $offer['current'] && $offer['revision']===$run['offer_revision']) {
                     $contact=$this->store->readyContact($viewer,$run);
