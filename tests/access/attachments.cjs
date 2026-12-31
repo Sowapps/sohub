@@ -159,6 +159,19 @@ module.exports = async function images(context,base) {
         assert.equal(await page.locator('#history .imageRail button').count(),3);
         assert.equal(await page.locator('#history .imageRail img').count(),2);
         assert.equal(downloads,2);
+        let release;
+        const stalled = new Promise(resolve=>{release=resolve;});
+        await page.route(base+'/app/images/'+refused,async route=>{
+            await stalled;
+            await route.fulfill({status:404});
+        });
+        const failed = page.waitForResponse(response=>response.url().endsWith(refused));
+        await page.locator('#history .imageRail button').last().click();
+        await page.locator('#mediaDialog .pendingMedia').waitFor();
+        await page.locator('#mediaDialog button').last().click();
+        release();
+        await (await failed).finished();
+        assert.equal(await page.locator('#mediaDialog[open]').count(),0);
         console.log('Cold image previews restored, private denial retained a text action');
         assert.deepEqual(errors,[]);
         console.log('Gallery, camera hint, paste, horizontal draft, preview, removal and upload retry passed.');

@@ -28,15 +28,25 @@ module.exports = async function responsiveness(context, base) {
                 busy:directory.getAttribute('aria-busy'),loading:document.querySelector('#feedback').offsetHeight};
         },name);
         const first = await sample('devices');
-        assert(first.selected);
+        assert(first.selected && first.busy==='true' && first.loading>=54);
+        assert.equal(first.rows,0);
         resume();
         await page.locator('#devices-organization .row').waitFor();
         const back = await sample('contacts');
         await page.waitForFunction(()=>!loadingDirectory);
+        assert(back.selected);
+        await page.route(base+'/app/v1/devices.list.v1**',route=>route.fulfill({status:503,json:{}}),{times:1});
+        const cached = await sample('devices');
+        assert.equal(cached.rows,1);
+        await page.waitForFunction(()=>!loadingDirectory && document.querySelector('#feedback').textContent===t.staleInbox);
+        assert.equal(await page.locator('#rows .row').count(),1);
+        await sample('contacts');
+        await page.waitForFunction(()=>!loadingDirectory);
         await context.setOffline(true);
         await page.waitForFunction(()=>!navigator.onLine);
         const offline = await sample('devices');
-        console.log('Directory latency',JSON.stringify({first,back,offline}));
+        console.log('Directory latency',JSON.stringify({first,back,cached,offline}));
+        assert(offline.selected && offline.busy==='false');
     } finally {
         resume();
         await page.close();

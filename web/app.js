@@ -1196,9 +1196,19 @@ try {
 } catch { /* Unreadable: the list is read again. */ }
 let shownList = null, reading = null;
 // Another list is on screen at once: its last known rows, or an empty place that says it is loading. Never the former one.
+function directoryBusy(busy) {
+    loadingDirectory = busy;
+    const directory = $('#directory');
+    directory.setAttribute('aria-busy',String(busy));
+    directory.toggleAttribute('data-first-read',busy && !$('#rows').childElementCount);
+}
 function present() {
     const name = listed();
     if (shownList === name) return;
+    // Even an offline destination supersedes an unfinished read.
+    ++generation;
+    reading = null;
+    directoryBusy(false);
     shownList = name;
     directorySnapshot = null;
     directoryPages = 1;
@@ -1219,7 +1229,7 @@ function load(append = false, background = false, pages = 1) {
     clearTimeout(typing);
     present();
     if (!navigator.onLine) {
-        if ($('#feedback').textContent === t.loading) $('#feedback').textContent = '';
+        if (!$('#rows').childElementCount) $('#feedback').textContent = t.never;
         return Promise.resolve();
     }
     const name = listed();
@@ -1242,9 +1252,9 @@ async function readList(append, background, name, pages) {
         sessions.filter(params);
     }
     if (append && next) params.set('cursor', next);
-    loadingDirectory = true;
+    directoryBusy(true);
     const epoch = startRead();
-    if (!background && !$('#rows').childElementCount) $('#feedback').textContent = connectionNotice() || t.loading;
+    if (!$('#rows').childElementCount) $('#feedback').textContent = connectionNotice() || t.loading;
     try {
         const page = await request(view + '.list.v1?' + params);
         // A receipt in a second window can affect any loaded page. Refresh
@@ -1307,10 +1317,10 @@ async function readList(append, background, name, pages) {
     } catch {
         if (revision !== generation) return;
         directoryMissed++;
-        $('#feedback').textContent = $('#rows').childElementCount ? '' : directoryMissed < 4 ? t.loading : t.stillLoading;
+        $('#feedback').textContent = connectionNotice() || t.staleInbox;
     } finally {
         if (revision === generation) {
-            loadingDirectory = false;
+            directoryBusy(false);
             if (epoch !== readEpoch) setTimeout(refreshVisible, 0);
         }
     }
@@ -1321,7 +1331,6 @@ function directory(name) {
     if (!name || blocked) return;
     pendingDestination = null;
     const change = view !== name;
-    if (change && !navigator.onLine) return;
     if (active) reactions.leave();
     $('#messageOptions')?.close();
     $('#treeSheet')?.close();
@@ -1354,7 +1363,7 @@ function directory(name) {
 }
 
 function navigate(name) {
-    if (blocked || (!navigator.onLine && name !== view)) return;
+    if (blocked) return;
     if (document.body.dataset.notice) {
         delete document.body.dataset.notice;
         history.replaceState({scope,view:name},'');
@@ -1491,7 +1500,7 @@ $('#search').addEventListener('input', () => {
     pendingDestination = null;
     clearTimeout(typing);
     directorySnapshot = null;
-    loadingDirectory = false;
+    directoryBusy(false);
     ++generation;
     reading = null;
     present();

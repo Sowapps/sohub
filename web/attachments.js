@@ -357,11 +357,19 @@ const attachments = (() => {
     }
 
     async function inspect(chat,id) {
+        if (cache.has(id)) return preview(cache.get(id));
+        const pending = element('p',t.loading,'pendingMedia');
+        pending.setAttribute('role','status');
+        open(pending);
+        const visit = chat.visit;
+        // A dismissed or replaced sheet must stay closed when a transfer settles.
+        const current = () => dialog.open && dialog.contains(pending) && active===chat
+            && chat.visit===visit && !blocked;
         try {
             const file = await load(chat,id);
-            if (chat===active && !blocked) preview(file);
+            if (current()) preview(file);
         } catch {
-            if (chat===active && !blocked) open(element('p',t.imageUnavailable));
+            if (current()) open(element('p',t.imageUnavailable));
         }
     }
 

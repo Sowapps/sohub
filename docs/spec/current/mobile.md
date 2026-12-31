@@ -1,5 +1,9 @@
 # Web, Android and speech
 
+## Mobile navigation and feedback
+
+A directory tap changes the selected view synchronously, including offline. The first read reserves a row, while an update keeps existing rows and shows progress by the heading. A failed read reports a retry and retains authorized rows. Opening an uncached attachment gives a dismissible loading sheet immediately. A completed transfer cannot reopen a dismissed sheet. See the [held-response test](../../../tests/access/responsiveness.cjs).
+
 [Current scope](README.md) · [Outstanding differences](../target/mobile.md)
 
 ## Entry and return
