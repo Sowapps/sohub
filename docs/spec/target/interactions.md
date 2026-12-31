@@ -9,7 +9,7 @@
 - Source: [Release register](../../governance/releases.md) · r29–r34, activity and quota review
 - Evidence: [operations.md](../../protocol/operations.md)
 
-Verify sender adoption, client support for a native progress request and the distinction between ordinary activity and executing an approved plan. Review waiting, blocked, failed and complete states, a possible timeline, labels, plan style and the quiet quota gauge versus a transient reminder. The exact visual treatment remains undecided.
+Verify sender adoption, client support for a native progress request and the distinction between ordinary activity and executing an approved plan. Review waiting, blocked, failed and complete states, a possible timeline, labels, plan style and the quiet quota gauge versus a transient reminder. The operator approved the two-line [progress sample](../../design/etapes-r35-bleu.html). Verify reporting on upgraded clients separately.
 
 ## IN-003 Decision taps and live permissions
 

@@ -1,5 +1,23 @@
 # Acceptance cases
 
+## Responsiveness and reliability
+
+| Scenario | Expected result | Counterexample |
+| --- | --- | --- |
+| [Public association](../../tests/web.php) | Exact path and GET or HEAD only, query-independent bytes | Neighbouring routes and other methods cannot use this exception |
+| [Delayed navigation](../../tests/access/responsiveness.cjs) | Change view locally under 100 ms and reserve a row on first read | A failure keeps known content and cannot reopen a dismissed preview |
+| [Devices](../../tests/access/device-profile.cjs) | Group known names by authorized workspace and retain unchanged rows | Reject foreign snapshots and remove withdrawn devices |
+| [Conversations](../../tests/access/preload-navigation.cjs) | Prime recent content before entry and reconcile the latest sequence | No read receipt for background preparation |
+| [Actions](../../tests/access/actions.cjs) | Keep focus while rechecking and handle expiry in one tap | A refusal clears the shortcut and cannot create work |
+| [Work history](../../tests/access/lots.cjs) | Anchor a two-line item per lot and resolve the current blocking request | Separate same-name lots and refuse an outdated decision |
+| [Binding probe](../../tests/binding.php) | Keep the same holder through a temporary probe failure | Fail closed on a replacement and never repeat an uncertain write |
+| [Terminal cost](../../tests/capture-cost.py) | Compare pixels, elapsed time and processor use across sizes | Bound slow work and refuse invalid periods |
+| [Gateway](../../tests/maintenance.py) | Validate readable files, show SH and recover | Invalid replacement cannot stop a healthy instance |
+| [Release costs](../../tests/matrix.py) | Reuse unchanged evidence on the same revision | Reject changed inputs and missing proof |
+| [Launcher](../../tests/handover.py) | Only the operator launches the selected client | Administrative arguments must fail before invoking the host |
+
+Record the selected revision, runtime and test evidence privately. A browser frame callback is a scheduling observation. Measure physical display latency, handset lifecycle and actual notification behavior separately.
+
 ## Mobile access and shared guides
 
 | Scenario | Expected result | Counterexample |

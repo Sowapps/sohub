@@ -1,5 +1,7 @@
 # Resume here · 31 December 2026
 
+For **v1.3.0-r6** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r6), the [acceptance cases](../../docs/governance/acceptance.md#responsiveness-and-reliability) and [launcher separation](../../scripts/dev/README.md#supervisor-scope). Check the running MCP schema before expecting per-lot reporting. A live process may still advertise the older contract.
+
 For **v1.3.0-r5** start with [deployment and rollback](../../docs/install.md#upgrading-to-v130-r5) and [the acceptance cases](../../docs/governance/acceptance.md#mobile-access-and-shared-guides). The operator reconfirmed the r35 blue progress mockup on 31 December. Use the r6 release entry for current scope. Check the original decision and the [night workflow](../../AGENTS.md#night-plan-shortcuts) before reserving a future start. Never infer one from a plan title.
 
 For **v1.3.0-r4** see [upgrade order](../../docs/install.md#upgrading-to-v130-r4), [mobile permission evidence](../../docs/protocol/permission-evidence.md) and the [remaining field check](../../docs/spec/target/interactions.md#in-003-decision-taps-and-live-permissions). Preserve restrictions across relaunch. Check the actual tool inventory before attempting diagnostics. Verify action ownership after interruption and never replay an uncertain claim.
@@ -8,11 +10,11 @@ Start with the [documentation map](../../docs/README.md) and [source reconciliat
 
 On a fresh machine compare the current contract with its remaining target before designing a change. Check the positive and refusal cases against the relevant revision. Recover private authority and live bindings separately using [recovery](../operations/recovery.md). Never recreate a grant from a name, an old receipt or a documentation example.
 
-For [night controls](../../docs/governance/releases.md), verify migrations 068 and 069 before enabling any new host capability. Follow the [night approval rule](../../AGENTS.md#night-plan-shortcuts). A wake-up in a live session does not demonstrate unattended recovery after exit. Keep the two handset observations, spoken endings with echo and explicit approval of the [progress sample](../../docs/design/etapes-r35-bleu.html) open.
+For [night controls](../../docs/governance/releases.md), verify migrations 068 and 069 before enabling any new host capability. Follow the [night approval rule](../../AGENTS.md#night-plan-shortcuts). A wake-up in a live session does not demonstrate unattended recovery after exit. Keep the two handset observations and spoken endings with echo open. The operator approved the [progress sample](../../docs/design/etapes-r35-bleu.html).
 
 For [daytime controls](../../docs/governance/releases.md), check the [read-only preview](../../docs/protocol/plans.md), the [task projection](../../docs/protocol/actions.md) and [action handover](../../docs/agent.md#supervisor-action-handover). Verify a local wake-up before offering scheduling. The preview is never approval. Keep the two physical Android checks open until observed.
 
-For [daytime reading and alerts](../../docs/governance/releases.md), check the [alert contract](../../docs/protocol/alerts.md), migration 067 and pending device evidence. A browser simulation cannot confirm the sound heard on a locked handset. Keep the compact per-lot presentation pending explicit visual approval. Apply the updated [candidate and nightly rules](../../AGENTS.md#release-decisions).
+For [daytime reading and alerts](../../docs/governance/releases.md), check the [alert contract](../../docs/protocol/alerts.md), migration 067 and pending device evidence. A browser simulation cannot confirm the sound heard on a locked handset. Apply the updated [candidate and nightly rules](../../AGENTS.md#release-decisions).
 
 The [progress and decisions candidate](../../docs/governance/releases.md) keeps work reports in message order and revalidates the current decision before showing it. Consult the [form contract](../../docs/protocol/forms.md) for answers and the [local channel upgrade notes](../../docs/channel.md) before changing an active deployment. Keep the [Android field checks](../../docs/governance/acceptance.md) open until observed. The editor, plan-specific status and distributed launch candidates still require a separate decision.
 

@@ -1,5 +1,11 @@
 # Isolated development installation
 
+## Upgrading to v1.3.0-r6
+
+Follow earlier upgrade steps as needed. Back up, apply [078](../database/078_capture_period.sql) and deploy the gateway configuration together with its public files. Validate the selected directory with the runtime user before replacing a gateway. Check anonymous association GET and HEAD and protected application paths before and after the switch. Observe recovery through the gateway and check fresh observations for active agents.
+
+Upgrade the server before relays. Keep bindings and queues in place. Check the [capture contract](protocol/continuity.md) and [operation reports](protocol/operations.md). Older senders without a lot identifier keep individual reports. To roll back, retain the previous release and gateway files, restore the compatible relays and previous stack together, and leave the additive column in place. Check active bindings again before enabling sends. Never replay a decision with an uncertain receipt.
+
 ## Upgrading to v1.3.0-r5
 
 Back up first. Follow earlier upgrade steps as needed. Apply [076](../database/076_device_guides.sql) and [077](../database/077_shared_text.sql) in order. Update the gateway mount and configuration together. Verify the public association and fallback page before stopping application processes. Confirm normal navigation, API responses and a fresh observation for each active binding after the switch. Gateway replacement can briefly interrupt the fallback itself.

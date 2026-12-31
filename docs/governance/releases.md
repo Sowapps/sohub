@@ -2,7 +2,9 @@
 
 ## v1.3.0-r6 · Responsiveness and reliability
 
-31 December 2026 · Five added journeys cover immediate navigation, network devices, preloaded conversations, transient relay recovery and gateway continuity. With the [approved lot display](../design/etapes-r35-bleu.html) the baseline is 15 of 21 (71%, previously 15 of 16 or 94%). Target 21 of 21. Supersedes earlier pending visual decisions. Access checks, performance studies and verification costs do not change this denominator.
+31 December 2026 · Five added journeys cover immediate navigation, network devices, preloaded conversations, transient relay recovery and gateway continuity. With the [approved lot display](../design/etapes-r35-bleu.html) the baseline is 15 of 21 (71%, previously 15 of 16 or 94%). Implemented 21 of 21 (100%). Check [acceptance](acceptance.md#responsiveness-and-reliability) separately from field evidence. No stable publication. Supersedes earlier pending visual decisions. Access checks, performance studies and verification costs do not change this denominator.
+
+The operator requested a [bottom-left origin for zoomed terminal captures](../spec/target/sessions.md#se-006-terminal-zoom) on 31 December. Keep it separate from capture speed. No Android code change requires user intervention in r6.
 
 ## v1.3.0-r5 · Mobile access and shared guides
 
