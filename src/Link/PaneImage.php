@@ -7,6 +7,10 @@ namespace Sowapps\SoHub\Link;
 /** Fixed, local renderer. Frames and credentials never enter a command line. */
 final class PaneImage
 {
+    // Concurrent cold starts can exceed two seconds. Only the local diagnostic
+    // has no viewer or ticket deadline. It still gets one bounded render.
+    private const int DIAGNOSTIC_MS = 5000;
+
     /** Read only after a ticket. The uploader must verify the live pane again after rendering. */
     public static function grid(NativeTranscript $log, bool $automatic): ?string
     {
@@ -28,7 +32,7 @@ final class PaneImage
     {
         $input = self::grid($log,$automatic);
         if ($input === null) return null;
-        $job = new PaneRender($input);
+        $job = new PaneRender($input,self::DIAGNOSTIC_MS);
         while (($png=$job->poll()) === null) usleep(2000);
         $log->verify();
         return $log->editor->readable() ? $png : null;

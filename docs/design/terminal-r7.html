@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal agrandi · SoHub</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#122f40; font:1rem/1.45 system-ui,sans-serif; background:#edf5f8 }
+main { width:min(94vw,390px); margin:4vh auto }
+h1 { margin:0; font-size:1.28rem }
+p { margin:8px 0 16px }
+section { padding:16px; border-radius:16px; background:white; box-shadow:0 6px 26px #122f4017 }
+header { min-height:48px; margin-bottom:10px; font-size:.88rem; color:#4d6471 }
+h2 { color:#122f40; font-size:1.05rem; margin:0 }
+button { padding:0; border:none; font:inherit; cursor:pointer; color:#075e93; background:#e1ecf2; border-radius:50%; width:48px; height:48px }
+button:focus-visible { outline:3px solid #ffab4a; outline-offset:-3px }
+#close { float:right }
+#view { max-height:56dvh; overflow:auto; background:#0b1821; border-radius:8px }
+#zoom { display:block; width:100%; height:auto; background:transparent; border-radius:0; cursor:zoom-in }
+#zoom[aria-pressed=true] { width:660px; cursor:zoom-out }
+canvas { width:100%; display:block }
+#play { display:block; margin:14px auto 0; border:3px solid; font-weight:bold }
+#open { width:auto; padding-inline:16px; border-radius:10px }
+small { display:block; color:#4d6471; text-align:center; margin-top:8px }
+</style>
+<main>
+  <h1>Zoom sur le terminal</h1>
+  <p>La dernière ligne commence en bas à gauche. Remonte dans l’image et laisse passer deux secondes. La capture change, ta position reste la même.</p>
+  <button id="open" hidden>Rouvrir le terminal</button>
+  <section aria-label="Aperçu du direct">
+    <button id="close" aria-label="Fermer">✕</button>
+    <header><h2>Atelier · Codex</h2><span id="status">En direct</span> · 2 s</header>
+    <div id="view">
+      <button id="zoom" aria-label="Agrandir" aria-pressed="true">
+        <canvas width="660" height="670">Résultats du contrôle et dernière ligne de commande.</canvas>
+      </button>
+    </div>
+    <button id="play" aria-label="Mettre en pause">Ⅱ</button>
+    <small>Touche l’image pour changer de zoom.</small>
+  </section>
+</main>
+<script>
+const view = document.querySelector('#view'), zoom = document.querySelector('#zoom');
+const play = document.querySelector('#play'), panel = document.querySelector('section');
+const reopen = document.querySelector('#open'), ctx = document.querySelector('canvas').getContext('2d');
+let count = 1, paused = false;
+function frame() {
+    ctx.fillStyle = '#0b1821';
+    ctx.fillRect(0,0,660,670);
+    ctx.font = '15px monospace';
+    ctx.fillStyle = '#82d9ff';
+    ctx.fillText('› Vérification des captures · passage ' + count, 10, 23);
+    ctx.fillStyle = '#eaf6ff';
+    for (let n=1; n<=26; n++) {
+        ctx.fillText('  Capture ' + String(n).padStart(2,'0') + '   Image reçue      PNG       Lecture terminée',10,23+22*n);
+    }
+    ctx.fillStyle = '#82efca';
+    ctx.fillText('✓ 26 captures vérifiées · passage ' + count,10,630);
+    ctx.fillText('› Prêt pour la suite',10,654);
+}
+function setZoom(enlarged) {
+    zoom.setAttribute('aria-pressed',String(enlarged));
+    view.scrollTo(0,enlarged ? view.scrollHeight : 0);
+}
+zoom.onclick = () => setZoom(zoom.getAttribute('aria-pressed') !== 'true');
+play.onclick = () => {
+    paused = !paused;
+    play.textContent = paused ? '▶' : 'Ⅱ';
+    play.setAttribute('aria-label', paused ? 'Reprendre le direct' : 'Mettre en pause');
+    document.querySelector('#status').textContent = paused ? 'En pause' : 'En direct';
+};
+document.querySelector('#close').onclick = () => {
+    panel.hidden = true;
+    reopen.hidden = false;
+    reopen.focus();
+};
+reopen.onclick = () => {
+    panel.hidden = false;
+    reopen.hidden = true;
+    setZoom(false);
+    zoom.focus();
+};
+frame();
+setZoom(true);
+setInterval(() => {
+    if (!paused && !panel.hidden) {
+        count++;
+        frame();
+    }
+},2000);
+</script>
+</html>

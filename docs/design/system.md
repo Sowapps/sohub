@@ -1,5 +1,9 @@
 # Visual system · proposal
 
+## [Terminal zoom](terminal-r7.html)
+
+Keep the existing dark, scrollable viewport with an 8 px radius and a maximum height of 56dvh. Anchor the enlarged grid inside it, flush with the left and bottom edges. If the grid fits on either axis, keep that axis at its origin. Keep the title, close button and playback control outside the scrolling image.
+
 ## [Agent launch receipt](launch-r7.html#receipt)
 
 Keep the existing folder receipt and progress bar. Progress measures the launch only. Show presence on a separate line and a single full-width primary action when the conversation is available. Replace its label with the checking state immediately on tap. Remove the action on loss of evidence. A failed check stays in place. Never offer a second start as recovery.

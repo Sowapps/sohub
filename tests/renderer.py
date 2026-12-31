@@ -5,18 +5,22 @@ import subprocess
 import tempfile
 from pathlib import Path
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 with tempfile.TemporaryDirectory() as root:
     work = Path(root)
     (work/'src/Link').mkdir(parents=True)
     (work/'scripts').mkdir()
     shutil.copy('src/Protocol/CaptureClaim.php',work)
-    for name in ('CaptureAvailability', 'PaneRender', 'RenderBudget'):
+    for name in ('CaptureAvailability', 'PaneImage', 'PaneRender', 'RenderBudget'):
         shutil.copy(f'src/Link/{name}.php', work/'src/Link')
     (work/'scripts/snapshot.py').write_text('''# @author Florent HAZARD <f.hazard@sowapps.com>
 import time, pathlib, sys
 if pathlib.Path('slow').exists(): time.sleep(8)
 if pathlib.Path('fail').exists(): sys.exit(1)
+if pathlib.Path('diagnostic').exists():
+    with open('starts', 'a') as log: log.write('1')
+    time.sleep(2.2)
 ''' + Path('scripts/snapshot.py').read_text())
     subprocess.run(['php','-d','zend.assertions=1','-d','assert.exception=1'], cwd=work,check=True,input=r'''<?php
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
@@ -97,5 +101,65 @@ $cap->request(new CaptureClaim('overlap'),"8\nOld",11,hrtime(true));
 [$id,$png]=$run(11);
 assert($id==='fresh' && str_starts_with($png,"\x89PNG") && strlen($png)>8192);
 assert($run(12)===null && count($events)===4);
+// Overlap two independent relays without extending their legacy ticket budget.
+$peer=new Sowapps\SoHub\Link\CaptureAvailability(static function(){});
+do {
+    $peer->refreshCaptureAvailability(12);
+    usleep(5000);
+} while ($peer->rendering());
+assert($peer->available());
+$frames=[];
+$relays=['first'=>$cap,'second'=>$peer];
+foreach ($relays as $key=>$relay) {
+    $relay->request(new CaptureClaim($key),"80\n".str_repeat("$key\n",24),13,hrtime(true));
+    assert($relay->rendering());
+}
+do {
+    foreach ($relays as $key=>$relay) {
+        if ($relay->rendering()) $frames[$key]=$relay->refreshCaptureAvailability(13);
+    }
+    usleep(5000);
+} while ($cap->rendering() || $peer->rendering());
+foreach ($relays as $key=>$relay) {
+    assert($frames[$key][0]===$key && str_starts_with($frames[$key][1],"\x89PNG"));
+}
+assert($frames['first'][1]!==$frames['second'][1]);
 echo "Renderer timeout, backoff, single incident and fresh PNG passed.\n";
 ''', text=True, timeout=12)
+
+    # Concurrent diagnostics on separate panes. Stall startup past the ticket
+    # budget and withdraw access to one pane during its single render.
+    (work/'diagnostic').touch()
+    (work/'diagnostic.php').write_text(r'''<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+namespace Sowapps\SoHub\Link;
+require 'src/Link/PaneImage.php';
+require 'src/Link/PaneRender.php';
+final class NativeTranscript
+{
+    public int $checks = 0;
+    public readonly self $editor;
+    public function __construct(private bool $withdraw) { $this->editor = $this; }
+    public function verify(): void { ++$this->checks; }
+    public function readable(): bool { return !$this->withdraw || $this->checks < 2; }
+    public function liveFrame(&$columns): array
+    {
+        $columns = 180;
+        return [str_repeat(str_repeat("Screen ",25)."\n",55)];
+    }
+}
+$withdraw = $argv[1] === 'withdraw';
+$log = new NativeTranscript($withdraw);
+$png = PaneImage::snapshot($log);
+assert($log->checks === 2);
+assert($withdraw ? $png === null : str_starts_with($png,"\x89PNG"));
+''')
+
+    def diagnostic(action):
+        subprocess.run(['php','-d','zend.assertions=1','-d','assert.exception=1','diagnostic.php',action],
+                       cwd=work,check=True,timeout=10)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        list(workers.map(diagnostic, ['keep','withdraw']))
+    assert (work/'starts').read_text() == '11'
+    print('Concurrent local diagnostics, delayed startup, access withdrawal and single render passed.')

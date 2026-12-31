@@ -46,6 +46,16 @@ module.exports = async function terminalLive(context,base) {
     });
     const live = page.locator('#terminalCapture'), play = page.locator('#terminalPlayback');
     const interval = page.locator('#terminalPeriod'), image = page.locator('#terminalImage');
+    const viewport = page.locator('#terminalViewport');
+    const zoomIn = async () => {
+        await image.tap();
+        const {left, top, maxLeft, maxTop} = await viewport.evaluate(el=>({
+            left:el.scrollLeft, top:el.scrollTop,
+            maxLeft:el.scrollWidth-el.clientWidth, maxTop:el.scrollHeight-el.clientHeight
+        }));
+        assert(maxTop>40 && maxLeft>40,'The test grid must overflow on both axes');
+        assert.deepEqual([left,top],[0,maxTop],'Zoom reveals the first column and last line');
+    };
     const menu = page.locator('#itemMenu[open]');
     const press = async node => {
         await node.dispatchEvent('pointerdown',{isPrimary:true,pointerType:'touch'});
@@ -94,9 +104,13 @@ module.exports = async function terminalLive(context,base) {
         assert(await page.locator('#terminalViewer').evaluate(el=>el.scrollWidth<=el.clientWidth));
         if (process.env.SOHUB_TEST_SHOTS)
             await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'terminal-live.png')});
-        await image.tap();
-        assert(await page.locator('#terminalViewport').evaluate(el=>el.scrollWidth>el.clientWidth));
         await play.tap();
+        await page.setViewportSize({width:320,height:600});
+        await zoomIn();
+        await viewport.evaluate(el=>el.scrollTo(24,18));
+        await image.tap();
+        await zoomIn();
+        await viewport.evaluate(el=>el.scrollTo(32,27));
         await press(play);
         assert.deepEqual(await menu.locator('button').allTextContents(),['1 s','2 s','5 s','10 s ✓','20 s','30 s','60 s',t.close]);
         await menu.getByRole('button',{name:'1 s',exact:true}).tap();
@@ -116,6 +130,9 @@ module.exports = async function terminalLive(context,base) {
         assert.notEqual(await image.getAttribute('src'),prior);
         assert(await page.evaluate(async url=>fetch(url).then(()=>false,()=>true),prior),'Old image released');
         assert.equal(await page.locator('#terminalZoom').getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await viewport.evaluate(el=>[el.scrollLeft,el.scrollTop]),[32,27],
+            'A new live frame preserves the reading position');
+        await page.setViewportSize(initial);
         await page.waitForTimeout(1100);
         assert.equal(calls.length,5,'A 6 s server hint takes priority over a 1 s request');
         await page.locator('#terminalClose').tap();
@@ -233,12 +250,25 @@ module.exports = async function terminalLive(context,base) {
         assert.equal(calls.length,reads,'Manual capture stores the visible image without another request');
         assert.equal(await album(),1,'Closing preserves the explicit capture');
         await page.locator('#closeDetails').tap();
+        await page.setViewportSize({width:390,height:760});
         await page.locator('#history .screenShot button').first().tap();
         await image.waitFor();
         assert(await play.isHidden());
+        await zoomIn();
         await page.locator('#terminalDelete').tap();
         await page.locator('#history .screenShot').waitFor({state:'detached'});
         assert.equal(await album(),0);
+        await page.evaluate(()=>{
+            const bubble = document.createElement('div');
+            const url = document.createElement('canvas').toDataURL();
+            attachments.queued(bubble,{files:[{url}]});
+            bubble.querySelector('button').click();
+        });
+        const photo = page.locator('#mediaDialog[open] img');
+        await photo.waitFor();
+        await photo.tap();
+        assert(await page.locator('#terminalViewer').isHidden(),'An attachment never enters terminal zoom');
+        assert(await photo.isVisible());
         assert.deepEqual(errors,[]);
         console.log('Single PNG viewer, intervals, zoom, refusal, throttling and explicit image retention passed.');
     } finally { release?.(); await page.close(); }
