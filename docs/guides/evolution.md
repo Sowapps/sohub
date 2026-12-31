@@ -23,6 +23,20 @@ For an outstanding difference, use a second-level heading like `## ABC-001 Resum
 
 Use simple inline, repository-relative Markdown links for both references. State the observable change, limit and next check. The [release register](../governance/releases.md) owns assignment and progress. Link the entry there, including work awaiting assignment. Preserve satisfied requests in the current record with their source. A change of status alone cannot approve work.
 
+## Attribute each clause
+
+Split mixed sources at each change of authority. For each distinct outcome keep a safe dated source, the deciding role, scope, status, horizon, evidence, and any unresolved question alongside its [target](../spec/target/README.md) or linked decision. Preserve the exact reference privately. Use these distinctions even if one person supplied the whole document.
+
+| Origin | What the next contributor can rely on |
+| --- | --- |
+| Explicit operator decision | The stated outcome and limits, including exclusions. Separate examples from commitments. |
+| Supervisor interpretation | The inference, its basis and what would disprove it. Keep uncertainty visible. |
+| Supervisor decision | The choice, reason, authority delegated and scope. Record the alternative it replaces, if any. |
+| External proposal | The suggested method and evidence still needed. Forwarding it grants no approval. |
+| Observation | The revision, scenario and exact result. A successful example cannot decide intent. |
+
+Use the [dated intake](../spec/decisions-2026-12-31.md) for a worked example. When a later decision settles only part of a clause, keep the rest open with its original provenance. On handover a reader must be able to recover the goal, the unresolved choice and the next check from Git alone.
+
 ## Deliver or replace
 
 - **Partial delivery.** Add only the verified subset, version, limits and checks to [current](../spec/current/README.md). Retain the ID in target with its remaining difference and a link to the subset. For example, if a device retrieves a file but no actual use was observed, keep proof of use open.

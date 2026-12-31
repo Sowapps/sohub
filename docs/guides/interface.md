@@ -1,5 +1,7 @@
 # Interface design
 
+Use the [framed journey](functional.md#frame-the-need-before-choosing-a-solution) to label the use case and starting state of each mockup. Show the common path with defaults first. Demonstrate any advanced path separately and preserve the ordinary outcome without opening it.
+
 [Contributor guides](README.md) · [Design decisions](../design/README.md) · [Interface guide](../design/guide.md)
 
 Start with the [decision to involve the user](functional.md#when-to-involve-the-user). Include the state where the prompt disappears and the [evidence](functional.md#evidence-for-remote-actions) behind each remote status.

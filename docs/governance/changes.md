@@ -1,6 +1,10 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 31 December 2026 · Establish the need before design
+
+The [operator decision](../spec/decisions-2026-12-31.md#design-practice) clarifies the existing specification maintenance rule for both supervisors and contributors, including changes to existing behavior. No earlier rule is retired. A proposed extra step to find a launched conversation exposed a gap between a working recovery path and the intended everyday path. Apply the [framing questions](../guides/functional.md#frame-the-need-before-choosing-a-solution) before design and the [two-way review](../guides/review.md) before acceptance. Enforcement is by review. Check ordinary listing without another prompt, an ambiguous recipient requiring a decision and a forwarded suggestion that grants no rights. The specification audit covers structure only.
+
 ## 31 December 2026 · Separate tracking from launch
 
 The operator reserves the ADP launcher for interactive starts and joins. A routine plan opening previously requested permission for the launch script. Use [supervisor tracking](../../scripts/dev/README.md#supervisor-scope) for status, opening, snapshots and transfers. These commands reuse the same holder and receipt checks. The [handover exercise](../../tests/handover.py) verifies both launcher refusals before activating the unchanged pending record and tests concurrent transfers.

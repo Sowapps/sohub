@@ -1,5 +1,7 @@
 # Review and delivery
 
+Before accepting a design, trace the [scope questions](functional.md#frame-the-need-before-choosing-a-solution) in both directions. Start from every request, including clauses absent from the diff. Then trace each proposed or retained behavior back to its [authority](evolution.md#attribute-each-clause). For example, reject a mandatory recovery screen where normal creation should suffice, or a proposed shortcut silently widened to all recipients. Require a correction for a lost clause or unsupported decision. Ask only about a consequential ambiguity that remains after checking the evidence. Record uncovered work outside the approved scope.
+
 [Contributor guides](README.md) · [Branch review](../governance/lot-review.md#review-a-branch) · [Approved outcomes](../governance/planning.md#approved-outcomes)
 
 At each lot boundary compare the starting revision with the proposed tree. Run the [specification audit](../../scripts/dev/README.md#specification-audit). For every affected path explain its effect on a current behavior, target entry, contract, design rule, installation step or check. Record a reason privately when behavior is unchanged. Trace new requests independently of the diff. Follow each changed ID from the source through success, refusal and remaining uncertainty.

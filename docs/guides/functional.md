@@ -8,6 +8,17 @@ State what each participant can see and do before selection, after submission, a
 
 Write a success and a counterexample beside the [acceptance cases](../governance/acceptance.md). Name the initial state, action, expected observation and prohibited effect. Check the same outcome from a second client. Return any unresolved choice to the [target](../spec/target/README.md) with its source. Carry an affected screen into [interface design](interface.md) before implementation.
 
+## Frame the need before choosing a solution
+
+The supervisor and contributors on either client apply this check to changes as well as additions. Before selecting a mechanism or drawing a screen, record a short answer to each question with the affected requirement.
+
+1. Who initiates the journey, on which device, with what authority and existing data? What must the person see or be able to do first and at the end? What is explicitly outside this request?
+2. Which ordinary steps already follow from that outcome? Trace first use, repeat use, many old items, interruption, a changed identity or permission and recovery. Look for an equivalent working path elsewhere. Test the simplest route against these cases first.
+3. What can safely use an existing default? Keep the routine route complete on its own. Offer advanced controls for a distinct, evidenced use. State their effect and limits. A configurable value never confers access.
+4. Which answers are explicit, inferred, chosen or still unknown? Use the [source record](evolution.md#attribute-each-clause). Check available evidence before asking. If a gap changes the intended outcome, audience, authority, irreversible effect or acceptance test, ask the operator about that choice before designing the affected part. Continue independent approved work. Resolve routine choices within delegated scope and identify who made them.
+
+For example, listing an agent at creation follows from a requirement to see it there. No separate search or confirmation is needed. Showing it as ready requires independent evidence. If two accounts could receive its first message and the intended one cannot be established, stop that delivery decision and ask. Ranking designs by implementation effort comes after outcome, safety, clarity and maintainability.
+
 ## When to involve the user
 
 For each button, permission request, notification or manual operation in the affected journey, review existing steps alongside proposed ones. Record the decision with the journey before design or implementation. Apply the same reasoning before asking someone to act during delivery.
