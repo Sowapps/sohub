@@ -1,5 +1,11 @@
 # Model use during an approved plan
 
+## Development retrospective
+
+For each development both supervisors record the affected behavior, selected groups, actual development time, cumulative test time including failures, checks retained, missing proof, new and cached input, output, quota observations and one specific improvement for the next change. Use the [shared clock](../../scripts/dev/README.md#release-check-cost). Check its warnings at setup and on completion. Token limits follow the approved private budget. A provider window at 20% remaining or below triggers a warning. A missing or stale reading stays unknown. These observations are local, separate from mobile reporting and never grant a reset. Reduce repeated inputs or narrow the next assignment when warned. Never trade away an acceptance case.
+
+## Scope
+
 The operator wants lower consumption for equivalent work. Preserve acceptance, independent review, client choice and effort settings. A plan with a smaller scope cannot prove a saving. Compare one fixed task with identical inputs and outcomes. Report model interventions separately from tokens and account quotas.
 
 ## Start

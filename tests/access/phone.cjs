@@ -145,6 +145,18 @@ module.exports = async function phone(context, base) {
         await say();
         assert.equal(await page.locator('#draft').inputValue(),'écrit par le serveur');
         // A share waits for a conversation, then joins the draft without replacing it.
+        // waitForFunction can accept a truthy Promise before it resolves to
+        // false. Wait for the observable state and read the actual cache.
+        async function expectConsumed() {
+            await page.locator('#shared').waitFor({state:'detached'});
+            await page.evaluate(async()=>{
+                const deadline = performance.now()+10000;
+                while (await caches.has('sohub-share')) {
+                    if (performance.now()>=deadline) throw new Error('Pending share still stored');
+                    await new Promise(resolve=>setTimeout(resolve,50));
+                }
+            });
+        }
         await view.addCookies([{name:'fixture_worker',url:base+'/app/',httpOnly:true,sameSite:'Strict',
             value:createHmac('sha256',process.env.SOHUB_FIXTURE_KEY).update('phone-worker').digest('hex')}]);
         await page.evaluate(()=>navigator.serviceWorker.register('/app/worker.js').then(()=>true));
@@ -190,7 +202,7 @@ module.exports = async function phone(context, base) {
         if (shots) await page.screenshot({path:shots+'/shared.png'});
         await page.locator('#rows .row').tap();
         await page.waitForFunction(() => document.querySelector('#draft').value === 'écrit par le serveur\nhttps://exemple.test/article');
-        await page.waitForFunction(async () => !await caches.has('sohub-share'));
+        await expectConsumed();
         assert.equal(await share('empty'),undefined);
         const docs = await share('documents');
         assert(docs);
@@ -203,7 +215,7 @@ module.exports = async function phone(context, base) {
         assert.equal(await page.evaluate(()=>active.files?.some(item=>item.document) || false),false);
         await page.locator('#back').tap();
         await page.locator('#shared button').tap();
-        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        await expectConsumed();
         point.capabilities.push('send.device.v1');
         // Navigation while decoding a mixed offer must leave the pre-existing draft intact.
         assert(await share('mixed'));
@@ -225,7 +237,7 @@ module.exports = async function phone(context, base) {
         await page.locator('#back').tap();
         await page.evaluate(()=>window.finishDecode());
         await page.locator('#shared button').tap();
-        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        await expectConsumed();
         assert(await share('documents'));
         await page.reload();
         await page.locator('#shared').waitFor();
@@ -251,7 +263,8 @@ module.exports = async function phone(context, base) {
         await page.reload();
         await page.locator('#shared').waitFor();
         await page.locator('#rows .row').tap();
-        await page.waitForFunction(async()=>!await caches.has('sohub-share'));
+        await expectConsumed();
+        await page.waitForFunction(()=>active?.initialized && active.authorized && !active.recovering);
         const files = ()=>page.evaluate(()=>Promise.all(active.files.filter(item=>item.document)
             .map(async item=>[item.document.name,await item.file.text()])));
         const expected = [['réunion.md','# notes'],['script.js','code()']];
@@ -272,7 +285,7 @@ module.exports = async function phone(context, base) {
             localStorage.setItem('sohub.share.owner','another person');
         });
         await page.reload();
-        await page.waitForFunction(async () => !await caches.has('sohub-share'));
+        await expectConsumed();
         assert.equal(await page.locator('#shared').count(),0);
         assert.deepEqual(errors,[]);
         // First screen of the installed application, once.

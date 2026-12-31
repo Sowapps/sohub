@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 31 December 2026 · Bound acceptance by actual development time
+
+The operator set a hard cumulative ceiling after repeated integrated runs for a browser test adjustment. This supersedes unrestricted retries and the core archive requirement for isolated supervision changes. Codex and Claude use the [shared clock](../../scripts/dev/README.md#release-check-cost) before testing and [evaluate each development](effort.md#development-retrospective). The holder chose the 80% time warning and a low capacity warning at 20% remaining. The operator approved the time warning. These checks do not authorize omitting evidence.
+
+Verify clock admission, interruption and warnings with [the budget fixtures](../../tests/test_budget.py). Check phone isolation and mixed changes with [the matrix cases](../../tests/matrix.py) and evidence retention with [the checkout fixtures](../../tests/test_work.py). A phone-only adjustment must leave the native clients idle. A shared relay change must select them. A prose edit needs no test process.
+
 ## 31 December 2026 · Checks by impact
 
 The operator removed tests for documentation alone after an application run for an editorial change. For other changes both supervisors justify tests by the effects on callers and behavior. This replaces the automatic integrated run for every editing plan. Follow [checks by impact](../../scripts/dev/README.md#checks-by-impact) from branch review through closure. Keep approval, decision evidence, independent review and stable qualification.

@@ -256,8 +256,9 @@ Both supervisors review the complete diff from the approved base through the cle
 | Changes | Required evidence |
 | --- | --- |
 | Documentation alone | No tests. Inspect the sources, links, wording, affected requirements and counterexample. Keep the path audit, specification audit, independent review, approval, version and [ledger](#acceptance-ledger). Record `review.checks` as `{}` and omit `matrix` and `matrix_digest`. No deployment. |
-| Recognized supervision scripts or their tests | Core archive covering those tools |
-| Web stylesheets | Web and phone archives, plus the core archive for a mixed tooling change |
+| Recognized supervision scripts or their tests | `tooling` runs the offline Python groups and checks the runner syntax. This includes editing the executable checks launcher without changing its mode. |
+| Only the phone browser scenario | `browser-phone` uses the real browser fixture with exactly the phone case. Combine it with tooling for a mixed change. |
+| Web stylesheets | Web and phone archives, plus tooling for a mixed tooling change |
 | Other application changes | Integrated checks including endurance and relevant client, console or restore checks |
 | Empty or uncertain scope, including hidden configuration, links and executable modes | Full selection. An invalid base or dirty candidate stops delivery. |
 
@@ -266,6 +267,14 @@ The [selector](matrix.py) accepts ordinary non-executable Markdown under `docs/`
 Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing run stops before any suite starts. Wait for the first result.
 
 ### Release check cost
+
+1. Preview the selection first. For documentation alone stop there. For code, record actual active development seconds in the private lot notes, excluding acceptance, reviews, interruptions and idle time. From the supervised checkout run `python3 -IB scripts/dev/check_time.py set SECONDS` with that cumulative total. It cannot decrease or exceed elapsed time less checks. The time is declared, never inferred from plan age. Record any separately measured check once with `--spent EXTRA_SECONDS`, including a failed or interrupted direct test. Prefer the managed runner.
+2. Use [work.py](work.py) and [checks.sh](checks.sh). All supervised clones share one private clock per approval. A missing allowance refuses execution. The matrix forecasts the sum of remaining groups after valid reuse. The runner checks each attempt against the higher of its estimate and last duration. An unknown direct group has a one-second admission floor. The watchdog warns at 80% of development time and stops the running group at the deadline. Parallel runs share that deadline. Cleanup can take additional time and is charged. An interruption without a closing observation keeps the clock running. Inspect the private ledger and record the missing evidence before proceeding.
+3. After each development run `python3 -IB scripts/dev/check_time.py report` and follow the [cost review](../../docs/governance/effort.md#development-retrospective). A refusal or timeout leaves acceptance incomplete. Diagnose the smallest impacted group, preserve the failed attempt and report what remains unverified. Never extend the budget by waiting or split a run across checkouts to reset it.
+
+The clock covers the managed test processes, including manifest checks, failures and retries. Account separately for direct fixtures and any extra test preparation outside those processes. Inspection of sources, provider counters and private evidence does not exercise the application.
+
+Across revisions only an isolated change to `tests/access/phone.cjs` can retain the original proofs of independent client, terminal, outage, console, restore and tooling groups. The source must be an ancestor with unchanged other tracked inputs, context and log identity. A more recent failed or interrupted attempt invalidates reuse. Browser evidence cannot cross this change. A different scope, changed dependencies or unavailable observations require fresh evidence.
 
 For an approved repeat of the same candidate, use `python3 -IB scripts/dev/work.py release` in the same checkout. The private summary records new direct proofs, input status and inventory time in milliseconds. Stable inputs permit saving a proof for each direct success still backed by the latest unaltered private log. Missing observations or changed inputs prevent saving proofs. A change during reuse stops acceptance. Investigate an unexpected zero count before repeating an expensive run. Do not copy or manufacture proofs.
 
