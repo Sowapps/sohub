@@ -97,6 +97,10 @@ def paint(data):
     draw = ImageDraw.Draw(image)
     state = (7,0,False,False)
     present,spares,tiles = {},{},{}
+    # Each frame gets its own bounded set of coverage masks. Do not retain
+    # terminal text or reuse an earlier frame. Keep the actual glyph bounds
+    # (including overhang) and apply colours in the original drawing order.
+    masks = {}
     for row,line in enumerate(rows):
         x,y = 10,10+row*20
         parts = SGR.split(line)
@@ -131,7 +135,17 @@ def paint(data):
                             continue
                         if not present[key]:
                             font = spare(char,spares) or font
-                    draw.text((x,y),char,font=font,fill=color(fg))
+                    key = (char, bold)
+                    if key not in masks and len(masks) < 512:
+                        left, top, right, bottom = font.getbbox(char)
+                        mask = Image.new('L',(max(1,right-left),max(1,bottom-top)))
+                        ImageDraw.Draw(mask).text((-left,-top),char,font=font,fill=255)
+                        masks[key] = left, top, mask
+                    if key in masks:
+                        left, top, mask = masks[key]
+                        draw.bitmap((x+left,y+top),mask,fill=color(fg))
+                    else:
+                        draw.text((x,y),char,font=font,fill=color(fg))
                 x += width
     buffer=io.BytesIO()
     image.save(buffer,format='PNG',compress_level=3)

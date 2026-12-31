@@ -14,7 +14,8 @@ use Symfony\Component\HttpFoundation\Request;
     $viewer = $f->id('phone');
     $other = $f->id('other');
     $instance = $f->id('live.run');
-    $poll = fn () => $relay->poll($host['id'],$contact,$instance);
+    $claim = fn () => $relay->poll($host['id'],$contact,$instance);
+    $poll = fn () => $claim()?->ticket;
     $request = fn ($id) => $store->transaction(fn () => $relay->request($access->current($id),$contact));
     $take = fn ($id,$key) => $store->transaction(fn () => $relay->take($access->current($id),$key));
     $refuse = function (callable $call, int $code=404) use ($f) {
@@ -66,6 +67,20 @@ use Symfony\Component\HttpFoundation\Request;
 
     $poll();
     $http = new TerminalImages($store,$f,'web');
+    $timed = fn (string $period) => $http->handle(Request::create($origin.'/app/terminal-image/'.$contact,'POST',
+        server:['HTTP_ORIGIN'=>$origin,'HTTP_X_SOHUB_LIVE'=>'1','HTTP_AUTHORIZATION'=>'Bearer test-web-phone',
+            'HTTP_X_SOHUB_VIEW'=>$viewer,'HTTP_X_SOHUB_CAPTURE_PERIOD'=>$period]));
+    $f->check($timed('7')->getStatusCode()===400 && $timed('1.5')->getStatusCode()===400 && !$claim(),
+        'An invalid cadence cannot issue a ticket');
+    $key = json_decode($timed('10')->getContent(),true)['ticket'];
+    $f->check(json_decode($timed('1')->getContent(),true)['ticket']===$key,'Keep a pending frame on period change');
+    $f->sql("UPDATE terminal_image SET deadline=now()+interval '10 seconds' WHERE ticket=?",[$key]);
+    $timing = $claim();
+    $f->check($timing->ticket===$key && $timing->period===10 && $timing->remainingMs>0 && $timing->remainingMs<=10000
+        && !$claim(), 'One timing window for the original ticket only');
+    $store->transaction(fn()=>$relay->upload($access->current($host['id']),$key,$png));
+    $f->check($take($viewer,$key)===$png, 'A paced frame uses the same upload and consumption rules');
+    if (getenv('SOHUB_CAPTURE_COST')==='1') require __DIR__.'/capture-cost.php';
     $live = fn ($method,$id,$actor='phone') => $http->handle(Request::create($origin.'/app/terminal-image/'.$id,$method,
         server:['HTTP_ORIGIN'=>$origin,'HTTP_X_SOHUB_LIVE'=>'1','HTTP_AUTHORIZATION'=>'Bearer test-web-'.$actor,
             'HTTP_X_SOHUB_VIEW'=>$f->id($actor)]));

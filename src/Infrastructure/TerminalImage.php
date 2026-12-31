@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Infrastructure;
 use PDO;
 use Sowapps\SoHub\Application\CaptureRequests;
 use Sowapps\SoHub\Application\Context;
-use Sowapps\SoHub\Protocol\{Fault, Operation};
+use Sowapps\SoHub\Protocol\{CaptureClaim, Fault, Operation};
 use Symfony\Component\Uid\Uuid;
 
 /** A single short-lived request for a specific host instance and authenticated view. */
@@ -37,7 +37,7 @@ final readonly class TerminalImage implements CaptureRequests
     }
 
     // Piggyback on an already authenticated host delivery poll. No extra polling loop.
-    public function poll(string $context, string $contact, string $instance): ?string
+    public function poll(string $context, string $contact, string $instance): ?CaptureClaim
     {
         return $this->db->transaction(function () use ($context,$contact,$instance) {
             $host = $this->access->current($context);
@@ -55,6 +55,7 @@ final readonly class TerminalImage implements CaptureRequests
                     ticket=CASE WHEN i.host_id=excluded.host_id AND i.instance_id=excluded.instance_id THEN i.ticket END,
                     viewer_id=CASE WHEN i.host_id=excluded.host_id AND i.instance_id=excluded.instance_id THEN i.viewer_id END,
                     deadline=CASE WHEN i.host_id=excluded.host_id AND i.instance_id=excluded.instance_id THEN i.deadline END,
+                    period_seconds=CASE WHEN i.host_id=excluded.host_id AND i.instance_id=excluded.instance_id THEN i.period_seconds END,
                     image=CASE WHEN i.host_id=excluded.host_id AND i.instance_id=excluded.instance_id THEN i.image END
                 WHERE i.host_id<>excluded.host_id OR i.instance_id<>excluded.instance_id
                     OR i.announced_at<clock_timestamp()-interval '6 seconds'
@@ -67,23 +68,29 @@ final readonly class TerminalImage implements CaptureRequests
                             AND a.instance_id=terminal_image.instance_id AND a.capture_episode=automatic_episode
                             AND a.state='unknown' AND a.observed_at-a.episode_since>=interval '6 seconds'
                             AND a.observed_at>clock_timestamp()-interval '15 seconds'))
-                RETURNING ticket,viewer_id,automatic_episode
+                RETURNING ticket,viewer_id,automatic_episode,period_seconds,
+                    greatest(0,floor(extract(epoch FROM deadline-clock_timestamp())*1000))::int AS remaining_ms
                 SQL, [$contact,$instance,$context])->fetch(PDO::FETCH_ASSOC);
             if (!$row) return null;
             try {
                 $this->viewer($this->access->current($row['viewer_id']),$contact,$instance,$context);
-                return ($row['automatic_episode']===null ? '' : 'auto/').$row['ticket'];
+                if ($row['automatic_episode']!==null) return new CaptureClaim('auto/'.$row['ticket']);
+                return $row['period_seconds']===null ? new CaptureClaim($row['ticket'])
+                    : new CaptureClaim($row['ticket'],(int)$row['period_seconds'],(int)$row['remaining_ms']);
             } catch (Fault $error) {
                 if (!in_array($error->status,[403,404],true)) throw $error;
-                $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL
+                $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL,period_seconds=NULL
                     WHERE ticket=?',[$row['ticket']]);
                 return null;
             }
         });
     }
 
-    public function request(Context $caller, string $contact, ?string $episode=null, bool $live=false): string
+    public function request(Context $caller, string $contact, ?string $episode=null, bool $live=false, ?int $period=null): string
     {
+        if ($period !== null && (!$live || $episode !== null || !in_array($period,CaptureClaim::PERIODS,true))) {
+            throw Fault::invalid();
+        }
         $row = $this->db->run("SELECT host_id,instance_id,viewer_id,automatic_episode,
                 deadline>clock_timestamp() AND ticket IS NOT NULL AS waiting,
                 CASE WHEN deadline>clock_timestamp() AND image IS NULL THEN ticket END AS current
@@ -123,7 +130,7 @@ final readonly class TerminalImage implements CaptureRequests
         }
         $ticket = (string) Uuid::v4();
         $this->db->run("UPDATE terminal_image SET ticket=?, viewer_id=?, deadline=clock_timestamp()+interval '30 seconds',
-            claimed=false,image=NULL,automatic_episode=? WHERE contact_id=?",[$ticket,$caller->id,$episode,$contact]);
+            claimed=false,image=NULL,automatic_episode=?,period_seconds=? WHERE contact_id=?",[$ticket,$caller->id,$episode,$period,$contact]);
         return $ticket;
     }
 
@@ -150,7 +157,7 @@ final readonly class TerminalImage implements CaptureRequests
         if (!$row) throw Fault::hidden();
         $this->viewer($viewer,$row['contact_id'],$row['instance_id'],$row['host_id']);
         if (!$row['bytes']) return null;
-        $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL WHERE ticket=?',[$ticket]);
+        $this->db->run('UPDATE terminal_image SET ticket=NULL,viewer_id=NULL,deadline=NULL,claimed=false,image=NULL,period_seconds=NULL WHERE ticket=?',[$ticket]);
         return base64_decode($row['bytes'],true);
     }
 

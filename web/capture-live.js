@@ -105,7 +105,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
                 clearTimeout(limit);
                 limit = deadline(seconds+27);
             };
-            const blob = await frame(current.contact,{signal:read.signal,valid,pace,defer});
+            const blob = await frame(current.contact,{signal:read.signal,valid,pace,defer,period});
             if (job!==read) return;
             // Decode off-screen so zoom and the scroll position survive the exchange.
             const preload = new Image();

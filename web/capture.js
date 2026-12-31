@@ -7,7 +7,7 @@
 
     // Transport only. Saving a manual or automatic picture is a separate choice
     // made by the caller. A live frame never enters the picture store.
-    async function frame(contact,{signal,valid,episode,pace,defer}) {
+    async function frame(contact,{signal,valid,episode,pace,defer,period}) {
         const check = () => { if (signal.aborted || !valid()) throw Error(); };
         const wait = seconds => new Promise((resolve,reject) => {
             check();
@@ -22,6 +22,7 @@
             const headers = {'X-SoHub-View':scope};
             if (method==='POST' && episode) headers['X-SoHub-Capture-Episode'] = episode;
             if (pace) headers['X-SoHub-Live'] = '1';
+            if (pace && method==='POST') headers['X-SoHub-Capture-Period'] = String(period);
             const send = () => fetch('/app/terminal-image/'+id,{
                 method,headers,signal,cache:'no-store',redirect:'error'
             });

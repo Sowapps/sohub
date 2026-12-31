@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Link;
 
 use InvalidArgumentException;
+use Sowapps\SoHub\Protocol\CaptureClaim;
 use Sowapps\SoHub\Protocol\Contract;
 use Sowapps\SoHub\Protocol\Json;
 use Sowapps\SoHub\Protocol\Operation;
@@ -16,7 +17,8 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
 {
     private readonly HttpsEndpoint $endpoint;
     private int $idle = 1;
-    private ?string $capture = null;
+    private ?CaptureClaim $capture = null;
+    private int $pollStarted = 0;
     private ?string $binding = null;
     private ?CaptureAvailability $images = null;
     private ?string $control = null;
@@ -110,7 +112,7 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
     public function tickCapture(NativeTranscript $log, HostSession $session): bool
     {
         if (!$this->images || $this->binding !== $session->contact.'/'.$session->instance || !$session->active()) return false;
-        $ticket = $this->capture;
+        $claim = $this->capture;
         $this->capture = null;
         $now = intdiv(hrtime(true),1_000_000_000);
         try {
@@ -122,10 +124,10 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
                     $this->endpoint->request('/api/v1/terminal-image/'.$key, $png, ['Accept: application/json'], png: true);
                 }
             }
-            if ($ticket && $this->images->available() && !$this->images->rendering()) {
-                $automatic = str_starts_with($ticket,'auto/');
+            if ($claim && $this->images->available() && !$this->images->rendering()) {
+                $automatic = str_starts_with($claim->ticket,'auto/');
                 $grid = PaneImage::grid($log,$automatic);
-                if ($grid !== null) $this->images->request($automatic ? substr($ticket,5) : $ticket,$grid,$now);
+                if ($grid !== null) $this->images->request($claim,$grid,$now,$this->pollStarted);
             }
         } catch (\Throwable) {
             // Do not retry a claimed ticket or put the terminal output in a log.
@@ -202,8 +204,9 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
             $until = hrtime(true) + 2_000_000_000;
         }
         try {
+            $started = hrtime(true);
             $raw = $this->endpoint->request($path, $operation->writes() ? $input : null, $headers,
-                idle: $idle, capture: $ticket, cancel: $action, draft: $draft);
+                idle: $idle, capture: $ticket, cancel: $action, draft: $draft, responseHeaders: $response);
         } catch (\Throwable $error) {
             // A discovery retry after a broken connection must not inherit a queued press.
             if ($this->control) $this->link = (string) Uuid::v4();
@@ -215,7 +218,10 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
         if ($poll && $action && $action['link'] === $this->link && ($action['action'] !== 'resume' || $this->resume)) {
             $this->cancel = $action + ['until'=>$until];
         }
-        if ($announce && $ticket) $this->capture = $ticket;
+        if ($announce && $ticket) {
+            $this->capture = CaptureClaim::fromHeaders($ticket,$response);
+            $this->pollStarted = $started;
+        }
         if ($operation === Operation::Poll) $this->idle = $idle;
         return $raw;
     }

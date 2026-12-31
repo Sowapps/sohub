@@ -25,6 +25,10 @@ module.exports = async function terminalLive(context,base) {
         assert.equal(request.headers()['x-sohub-capture-episode'],undefined);
         assert(request.headers()['x-sohub-view']);
         calls.push(request.method());
+        const period = request.headers()['x-sohub-capture-period'];
+        if (request.method()==='GET') assert.equal(period,undefined);
+        if (calls.length===1) assert.equal(period,'10');
+        if (calls.length===3) assert.equal(period,'1');
         if (request.method()==='POST') {
             assert(request.url().endsWith(point.id));
             if (response!=='expired') ticket = crypto.randomUUID();

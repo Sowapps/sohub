@@ -39,6 +39,13 @@ use Sowapps\SoHub\Protocol\{Fault,Operation};
     $before = $used();
     $f->check($frames>0 && $refused===1 && $before<=162,'Two connectors and live images leave a message reserve');
     $requests = [];
+    $measure = getenv('SOHUB_CAPTURE_COST')==='1';
+    if ($measure) {
+        require_once __DIR__.'/CaptureMetrics.php';
+        CaptureMetrics::begin($db);
+        $load = new Sowapps\SoHub\Link\PaneRender(CaptureMetrics::grid());
+        $load->poll();
+    }
     $start = hrtime(true);
     for ($i=0; $i<6; ++$i) {
         $request = $f->id('live-send-'.$i);
@@ -67,6 +74,10 @@ use Sowapps\SoHub\Protocol\{Fault,Operation};
     }
     $elapsed = round((hrtime(true)-$start)/1e6,1);
     $resume = round((hrtime(true)-$lost)/1e6,1);
+    if ($measure) {
+        fwrite(STDERR,"Delivery with renderer six through ack ms=$elapsed resume=$resume ".CaptureMetrics::end($db)."\n");
+        while ($load->poll()===null) usleep(1000);
+    }
     $f->check(!$poll() && $used()===$before+15,'No remaining delivery or uncharged retries');
     echo "Live window: $frames frames, $before of 180 before six sends through simulated ack in $elapsed ms, including $resume ms after lost ack.\n";
 

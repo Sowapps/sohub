@@ -46,7 +46,11 @@ final readonly class TerminalImages
                 if ($method==='POST') {
                     $hint = $request->headers->get('X-SoHub-Capture-Episode');
                     if ($hint!==null && !Uuid::isValid($hint)) throw Fault::invalid();
-                    $ticket=$this->db->transaction(fn () => $images->request($access->current($id),$key,$hint,$live));
+                    $period = $request->headers->get('X-SoHub-Capture-Period');
+                    if ($period !== null && (!preg_match('/^[1-9]\d?$/D',$period)
+                        || count($request->headers->all('X-SoHub-Capture-Period')) !== 1)) throw Fault::invalid();
+                    $ticket=$this->db->transaction(fn () => $images->request($access->current($id),$key,$hint,$live,
+                        $period === null ? null : (int)$period));
                     return new JsonResponse(['ticket'=>$ticket],202,$headers);
                 }
                 if ($method!=='GET') throw Fault::denied();

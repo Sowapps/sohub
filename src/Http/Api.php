@@ -90,8 +90,11 @@ final readonly class Api
                 if ($this->images && $pane && preg_match('/^([a-f0-9-]{36})\/([a-f0-9-]{36})$/D',$pane,$ids)
                     && \Symfony\Component\Uid\Uuid::isValid($ids[1]) && \Symfony\Component\Uid\Uuid::isValid($ids[2])) {
                     try {
-                        $ticket=$this->images->poll($context,$ids[1],$ids[2]);
-                        if ($ticket) $headers['SoHub-Capture']=$ticket;
+                        $claim=$this->images->poll($context,$ids[1],$ids[2]);
+                        if ($claim) {
+                            $headers['SoHub-Capture']=$claim->ticket;
+                            if ($window=$claim->window()) $headers['SoHub-Capture-Window']=$window;
+                        }
                     } catch (\Throwable) {
                         // A late or revoked capture must never disrupt ordinary delivery.
                     }

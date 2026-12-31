@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Link;
 
+use Sowapps\SoHub\Protocol\CaptureClaim;
+
 /** Recover one authorized host binding. A successful check is not a delivered frame. */
 final class CaptureAvailability
 {
@@ -14,8 +16,14 @@ final class CaptureAvailability
     private ?PaneRender $render = null;
     private ?string $ticket = null;
     private bool $incident = false;
+    private readonly RenderBudget $budget;
+    private ?int $started = null;
+    private int $allowance;
 
-    public function __construct(private readonly \Closure $report) {}
+    public function __construct(private readonly \Closure $report)
+    {
+        $this->budget = new RenderBudget();
+    }
 
     public function available(): bool
     {
@@ -37,6 +45,10 @@ final class CaptureAvailability
             }
             $png = $this->render->poll();
             if ($png === null) return null;
+            if ($this->started !== null) {
+                $this->budget->completed(intdiv(hrtime(true)-$this->started,1_000_000));
+                $this->started = null;
+            }
             $ticket = $this->ticket;
             $this->ticket = $this->render = null;
             $this->ready = true;
@@ -55,12 +67,16 @@ final class CaptureAvailability
         $this->render = new PaneRender(null);
     }
 
-    public function request(string $ticket, string $grid, int $now): void
+    public function request(CaptureClaim $claim, string $grid, int $now, int $pollStarted): void
     {
         if (!$this->ready || $this->render) return;
+        $start = hrtime(true);
+        $this->allowance = $this->budget->allowance($claim,intdiv($start-$pollStarted,1_000_000));
+        if (!$this->allowance) return;
+        if ($claim->period !== null) $this->started = $start;
         try {
-            $this->ticket = $ticket;
-            $this->render = new PaneRender($grid);
+            $this->ticket = str_starts_with($claim->ticket,'auto/') ? substr($claim->ticket,5) : $claim->ticket;
+            $this->render = new PaneRender($grid,$this->allowance);
         } catch (\Throwable $error) {
             $this->unavailable($now,$error);
         }
@@ -68,6 +84,8 @@ final class CaptureAvailability
 
     private function unavailable(int $now, \Throwable $error): void
     {
+        if ($this->started !== null && $error->getMessage()==='timeout') $this->budget->timedOut($this->allowance);
+        $this->started = null;
         $this->ticket = $this->render = null;
         $this->ready = false;
         $seconds = self::DELAYS[min($this->failures++,count(self::DELAYS)-1)];
