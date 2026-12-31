@@ -212,6 +212,7 @@ async function exchange(phone, token) {
             assert(!log.includes(text));
             assert.equal(await phone.locator('#history').getByText(text).count(),0);
         }
+        await phone.locator('#leavePeers').click();
         await phone.locator('#closeDetails').click();
         console.log('Private MCP exchange, exact retry, linked reply, excluded third session, withdrawal and no echo passed');
     } catch (error) {

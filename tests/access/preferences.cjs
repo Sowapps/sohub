@@ -160,6 +160,8 @@ module.exports = async function preferences(context,base) {
         assert.equal(await contact.getAttribute('aria-label'),copy.interruptChat);
         await shot('timingQueue');
         await page.setViewportSize({width:320,height:760});
+        assert(await contact.isVisible(),'An active keyboard target must survive a resize');
+        await contact.blur();
         assert(await contact.isHidden());
         await page.locator('#back').tap();
         await open('Other');

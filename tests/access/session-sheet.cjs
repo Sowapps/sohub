@@ -547,25 +547,32 @@ module.exports = async function settings(context,base) {
         }
         // All six controls, even on a fixture which has no live microphone or timing grant.
         await page.setViewportSize({width:320,height:560});
-        const mic=page.locator('#dictate'), timing=page.locator('#interrupt');
-        const hidden=await Promise.all([mic.isHidden(),timing.evaluate(el=>el.hidden)]);
-        await page.evaluate(()=>{for (const el of document.querySelectorAll('#interrupt,#dictate')) el.hidden=false;});
+        // Measure the simulated grants in one browser task so a real capability
+        // refresh cannot withdraw either control between setup and measurement.
+        const widthsWithAllControls = () => field.evaluate(draft=>{
+            const controls=['#interrupt','#dictate'].map(id=>document.querySelector(id));
+            const hidden=controls.map(el=>el.hidden);
+            try {
+                for (const el of controls) el.hidden=false;
+                return [draft,...controls].map(el=>el.getBoundingClientRect().width);
+            } finally {
+                controls.forEach((el,i)=>{el.hidden=hidden[i];});
+            }
+        });
         const format=page.locator('#formatDraft');
-        assert((await field.boundingBox()).width>=64);
+        assert((await widthsWithAllControls())[0]>=64);
         await field.tap();
         await page.waitForTimeout(170);
         await format.tap();
         await field.blur();
         assert(await page.locator('#draftTools').isVisible());
-        assert.equal((await field.boundingBox()).width,296);
-        assert.equal((await timing.boundingBox()).width,44);
+        const [expandedWidth,timingWidth] = await widthsWithAllControls();
+        assert.equal(expandedWidth,296);
+        assert.equal(timingWidth,44);
         await format.tap();
         await field.blur();
         assert(await format.isHidden());
-        assert((await field.boundingBox()).width>=64);
-        // End the geometry-only simulation before keyboard navigation. A live
-        // capability refresh can otherwise withdraw the artificial timing switch mid-Tab.
-        await page.evaluate(([mic,timing])=>{document.querySelector('#dictate').hidden=mic;document.querySelector('#interrupt').hidden=timing;},hidden);
+        assert((await widthsWithAllControls())[0]>=64);
         await field.focus();
         for (let steps=0;steps<6;steps++) {
             await page.keyboard.press('Shift+Tab');

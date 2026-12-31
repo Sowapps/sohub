@@ -7,15 +7,16 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 (async () => {
     const browser = await chromium.launch();
     try {
-        const context = await browser.newContext({
+        const newContext = () => browser.newContext({
             locale: 'fr-FR', viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
+        const context = await newContext();
         if (process.env.SOHUB_BROWSER_ONLY==='launch-live') return await require('./launch-live.cjs')(context,base);
         if (process.env.SOHUB_REMOTE_CYCLES) {
             return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
         }
-        // Independent parts, each with its own page. SOHUB_BROWSER_PART=2/3 runs one share of them, the last one with the journey below.
+        // Independent parts, each with its own context. SOHUB_BROWSER_PART=2/3 runs one share of them, the last one with the journey below.
         const parts = ['acceptance', 'remote', 'warnings', 'network', 'force', 'continuity', 'parallel', 'thread', 'session-sheet', 'peers', 'offer', 'guided', 'lists', 'touch', 'steady', 'dictate', 'phone', 'resume', 'inbox', 'retry', 'preferences', 'conversation', 'messages', 'outbox', 'recovery', 'reconnect', 'attachments'];
         parts.push('recent','thread-drawer','recent-window','wake-queue');
         parts.push('archives','burst','session-control','review-plan','named-action');
@@ -38,7 +39,14 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         for (const [index, name] of parts.entries()) {
             if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
             const begun = Date.now();
-            await require('./'+name+'.cjs')(context, base);
+            // Playwright's simulated clock spans all pages in a context. A terminal
+            // retry test must not expire the next scenario's approval request.
+            const isolated = await newContext();
+            try {
+                await require('./'+name+'.cjs')(isolated, base);
+            } finally {
+                await isolated.close();
+            }
             console.log('Part '+name+' '+((Date.now()-begun)/1000).toFixed(1)+' s');
         }
         if (share !== of || process.env.SOHUB_BROWSER_ONLY) return;

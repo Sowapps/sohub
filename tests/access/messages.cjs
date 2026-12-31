@@ -8,6 +8,7 @@ module.exports = async function messages(context, base) {
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', e => {errors.push(e.message); console.error(e.message)});
+    const action = {id:crypto.randomUUID(),key:'report',title:'Report',description:'Status report',version:1,revision:1};
     const point = {name:'Studio',id:crypto.randomUUID(),capabilities:['text.receive.v1','sync.session.v1']};
     point.activity = {client:'Codex',project:'Journal',server:'Orion',state:'permission',observed_at:new Date().toISOString()};
     point.session_until = new Date(Date.now()+3600000).toISOString();
@@ -51,7 +52,7 @@ module.exports = async function messages(context, base) {
             missed.content = {text:envelope.text};
             missed.deliveries[0].state = 'received';
         }
-        if (url.includes('actions.list')) return r.fulfill({json:{result:{actions:[{title:'Report',version:1}],items:[]}}});
+        if (url.includes('actions.list')) return r.fulfill({json:{result:{actions:[action],items:[]}}});
         return r.fulfill({json:{request_id:r.request().postDataJSON()?.request_id, result:{activity:point.activity,session_until:point.session_until,items:url.includes('contacts.list') ? [point]
             :url.includes('messages.list') ? [missed,...items]
             :url.includes('messages.inbox') && unlocked && !missed.content ? [envelope] : []}}});
@@ -211,7 +212,8 @@ module.exports = async function messages(context, base) {
         // A live text-only agent can offer actions without granting media or steering.
         await page.locator('#attach').click();
         const tools = page.locator('#mediaDialog');
-        await tools.getByRole('button',{name:copy.agentActions,exact:true}).waitFor();
+        await tools.getByRole('button',{name:action.title,exact:true}).waitFor();
+        assert.equal(await tools.getByRole('button',{name:copy.agentActions,exact:true}).count(),0);
         for (const label of [copy.gallery,copy.camera,copy.pasteImage])
             assert.equal(await tools.getByRole('button',{name:label,exact:true}).count(),0);
         assert.equal(await tools.getByRole('switch').count(),0);
