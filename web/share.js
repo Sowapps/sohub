@@ -110,7 +110,10 @@
             // Until the sealed draft commits, an interrupted selection is
             // recoverable only in that conversation. Never switch recipients.
             const target = response.headers.get('X-Target');
-            if (target && target!==chat.point.id) return touch.say(t.shareRefused);
+            const writer = chat.writer || '';
+            if (!current() || !chat.release || chat.draftUnavailable || chat.recoveryFailed ||
+                (target && (target!==chat.point.id || response.headers.get('X-Writer')!==writer)))
+                return touch.say(t.shareRefused);
             if (chat.importedShare===share.id) {
                 if (!chat.draftSaving && !chat.draftFailed) {
                     await caches.delete('sohub-share');
@@ -129,43 +132,42 @@
                 return touch.say(t.shareRefused);
             if (share.files.some(file=>!isPicture(file) && !attachments.validDocumentName(file.name)))
                 return touch.say(t.documentName);
-            const before = chat.files?.length || 0;
-            const prior = chat.importedShare;
+            const staged = [];
+            const revision = chat.draftRevision;
             chat.selecting = 1;
             controls();
             try {
+                for (const file of share.files) {
+                    if (!current()) return;
+                    staged.push(isPicture(file) ? await attachments.picture(file) : attachments.documentItem(file));
+                }
+                const ready = ()=>current() && chat.authorized && chat.release && !chat.missed && !chat.participantHidden
+                    && canWrite(chat.point) && chat.selecting===1 && !chat.sending && !recovery.pending(chat)
+                    && chat.draftRevision===revision && (chat.writer || '')===writer && navigator.onLine
+                    && attachments.supported(chat.point,staged) && (chat.files?.length || 0)+staged.length<=4;
+                if (!ready()) return touch.say(t.shareRefused);
                 if (!target) {
                     const headers = new Headers(response.headers);
                     headers.set('X-Target',chat.point.id);
+                    headers.set('X-Writer',writer);
                     await store.put(path,new Response(response.body,{headers}));
+                    if (!ready()) return touch.say(t.shareRefused);
                 }
-                if (!current()) return;
-                chat.importing = true;
-                for (const file of share.files) {
-                    if (!current()) return;
-                    const add = isPicture(file) ? attachments.add : attachments.addDocuments;
-                    const joined = await add(chat,[file]);
-                    if (!joined?.includes(file)) return;
-                }
-                if (!current() || !canWrite(chat.point)) return;
+                // No async gap between validating and appending the complete selection.
+                for (const item of staged) if (item.url) item.ready = attachments.schedule(item.file);
+                chat.files ??= [];
+                chat.files.push(...staged.splice(0));
+                chat.importedShare = share.id;
                 if (share.text) {
-                    field.value += (field.value && !/\s$/.test(field.value) ? '\n' : '')+share.text;
+                    field.value = text;
                     field.dispatchEvent(new Event('input',{bubbles:true}));
                 }
-                chat.importedShare = share.id;
-                chat.importing = false;
-                await recovery.draft(chat);
-                if (!chat.draftSaving && !chat.draftFailed) {
+                if (await recovery.draft(chat)) {
                     await caches.delete('sohub-share');
                     if (pending===share) hide();
                 }
             } finally {
-                if (chat.importing) {
-                    chat.importing = false;
-                    chat.importedShare = prior;
-                    for (const item of chat.files?.splice(before) || []) if (item.url) URL.revokeObjectURL(item.url);
-                    recovery.draft(chat);
-                }
+                for (const item of staged) if (item.url) URL.revokeObjectURL(item.url);
                 --chat.selecting;
                 if (active===chat && !blocked) controls();
             }

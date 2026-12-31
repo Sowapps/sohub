@@ -110,8 +110,6 @@ const recovery = (() => {
         return crypto.subtle.decrypt({name:'AES-GCM',iv:part.iv,additionalData:purpose(name,id)},key,bytes);
     }
     function draft(chat) {
-        // A shared selection is committed as a whole after the last file.
-        if (chat.importing) return;
         if (blocked || !canWrite(chat.point)) return;
         if (!chat.initialized && !chat.authorized && !chat.release) {
             // No current history means an older encrypted draft may exist.
@@ -155,6 +153,7 @@ const recovery = (() => {
                 chat.draftUnavailable = false;
                 chat.savedDraft = text;
                 chat.draftFailed = false;
+                return true;
             } catch {
                 if (revision === chat.draftRevision) chat.draftFailed = true;
             } finally {
@@ -174,10 +173,10 @@ const recovery = (() => {
         }
         const name = draftName(chat);
         const saved = drafts && await draftStore('readonly',store=>store.get(name));
-        let text, reply, voice, files = [];
+        let text, reply, voice, share, files = [];
         if (saved) {
             const contents = JSON.parse(new TextDecoder().decode(await openPart(name,saved.body)));
-            chat.importedShare = contents.share;
+            share = contents.share;
             text = contents.text;
             if (typeof contents.voice==='string' && contents.voice.length===text.length && /^[012]+$/.test(contents.voice))
                 voice = {value:text,mask:contents.voice};
@@ -204,6 +203,7 @@ const recovery = (() => {
         if (files.length && !chat.point.capabilities.includes('image.receive.v1')) throw new Error('images unavailable');
         for (const image of files) image.url = URL.createObjectURL(image.file);
         chat.files = files;
+        chat.importedShare = share;
         chat.reply = reply || null;
         chat.text = chat.savedDraft = text;
         chat.voice = voice;
@@ -495,6 +495,7 @@ const recovery = (() => {
             chat.reply = null;
             chat.text = '';
             chat.savedDraft = undefined;
+            chat.importedShare = undefined;
             chat.draftRevision = 0;
         }
         chat.release?.();
