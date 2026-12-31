@@ -1,5 +1,7 @@
 # Evidence for the product specification
 
+For the next intake see the [31 December source register](spec/decisions-2026-12-31.md). It distinguishes later decisions from proposals and keeps their horizons separate.
+
 This is a reconciliation of the operator's 20–22 December 2026 design and the decisions through 30 December. It preserves the conclusions needed to change the product without access to the private intake, correspondence, local logs or installation. Read the [release register](governance/releases.md) for shipment history. An old milestone name does not identify a current product version.
 
 ## Original needs and subsequent decisions
