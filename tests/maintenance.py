@@ -18,7 +18,9 @@ from unittest.mock import Mock, patch
 root = Path(__file__).resolve().parents[1]
 deploy = runpy.run_path(str(root/'scripts/dev/deploy.py'))
 android = runpy.run_path(str(root/'scripts/dev/android-check.py'))
-main = deploy['publish_gateway'].__globals__
+main = deploy['run'].__globals__
+nginx = os.environ.get('SOHUB_TEST_NGINX','nginx')
+preflight = ('run','--rm','--no-deps','--pull','never','-T','gateway-check')
 destination = '/app/access?screen=synthetic'
 manifest = '/app/manifest.webmanifest'
 
@@ -72,12 +74,48 @@ def request(method,path,**headers):
         connection.close()
 
 
+def recovery_probe():
+    with patch('http.client.HTTPConnection') as connection:
+        response = connection.return_value.getresponse.return_value
+        kind = 'application/manifest+json'
+        actual = (root/'web/manifest.webmanifest').read_bytes()
+        for status,mime,body,ok in [
+                (503,kind,actual,False),(200,'text/html',actual,False),(200,kind,b'{',False),
+                (200,kind,b'{"id":"/app/","start_url":"/other"}',False),
+                (200,kind,b'{"id":"other","start_url":"/app/"}',False),
+                (200,kind,actual+b' '*16384,False),(200,kind+'; charset=UTF-8',actual,True)]:
+            response.status = status
+            response.getheader.return_value = mime
+            response.read.return_value = body
+            assert deploy['gateway']() is ok
+        response.read.assert_called_with(16385)
+        response.read.side_effect = TimeoutError()
+        assert not deploy['gateway']()
+
+
+def validate(candidate):
+    # Emulate a different uid/gid, then use the real local parser with a private pid and temp paths.
+    for name in ('nginx.conf','public/assetlinks.json','public/maintenance.html'):
+        if not (candidate/name).stat().st_mode & 0o004:
+            raise PermissionError(name)
+    with tempfile.TemporaryDirectory() as work:
+        config = Path(work)/'nginx.conf'
+        config.write_text((candidate/'nginx.conf').read_text().replace('/tmp/',work+'/'))
+        sp.run([nginx,'-t','-p',work,'-c',config,'-g','daemon off;'],
+               check=True,capture_output=True,timeout=10)
+
+
 def deployment(public):
     calls = []
 
-    def compose(*args):
+    def compose(*args,env=None):
         marked = bool(list(public.glob('update-*')))
         calls.append((args,marked))
+        if args == preflight:
+            assert env['SOHUB_GATEWAY'] == str(public.parent)
+            validate(public.parent)
+        else:
+            assert os.environ['SOHUB_GATEWAY'] == str(public.parent)
         if args[0] == 'stop':
             raise RuntimeError('interrupted replacement')
 
@@ -89,11 +127,62 @@ def deployment(public):
             raise AssertionError('Expected interrupted replacement')
         except RuntimeError as exc:
             assert str(exc) == 'interrupted replacement'
-    assert calls[0][0][-2:] == ('--force-recreate','gateway') and not calls[0][1]
+    assert calls[0] == (preflight,False)
+    assert calls[1][0][-2:] == ('--force-recreate','gateway') and not calls[1][1]
     assert [args[-1] for args,marked in calls if args[0] == 'exec' and not marked] == [
-        '/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json']
+        '/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json']
     assert calls[-1] == (('stop',*deploy['APP']),True)
     assert not list(public.glob('update-*'))
+
+
+def refusals(server,public,source):
+    server.mode = 'ready'
+    original = source.read_bytes()
+    state = source.parent/'state.json'
+    current = dict(revision='live',runtime='runtime',stack='live',image='image')
+    saved = json.dumps(dict(current=current))
+    state.write_text(saved)
+    for case in ('unreadable','broken','drift','restart'):
+        calls = []
+        source.write_bytes(original+b'\n# '+case.encode()+b'\n')
+        if case == 'broken':
+            source.write_bytes(original+b'\ninvalid_gateway_test;\n')
+
+        def compose(*args,env=None):
+            calls.append(args)
+            assert args == preflight
+            candidate = Path(env['SOHUB_GATEWAY'])
+            assert candidate != public.parent
+            if case in ('unreadable','restart'):
+                (candidate/'nginx.conf').chmod(0o600)
+            validate(candidate)
+            if case == 'drift':
+                (candidate/'public'/'unexpected').touch()
+
+        def inspect(*names):
+            return {name:dict(id=name,started='original',live=True) for name in names}
+
+        with patch.dict(main,compose=compose,inspect=inspect,configure=Mock(),STATE=state,
+                        transition=Mock(return_value='code'),image_id=Mock(return_value='image')), \
+                patch.dict(deploy['release'],tracked=Mock(),head=lambda:'live',runtime=lambda *args:'runtime'):
+            try:
+                if case == 'restart':
+                    deploy['run']('start')
+                else:
+                    deploy['deliver'](current,{'revision':'next','stack':'new'},'stack',False)
+                raise AssertionError('Expected refusal before replacing the gateway')
+            except PermissionError as exc:
+                assert case in ('unreadable','restart') and str(exc) == 'nginx.conf'
+            except sp.CalledProcessError as exc:
+                assert case == 'broken' and b'invalid_gateway_test' in exc.stderr
+            except ValueError as exc:
+                assert case == 'drift' and str(exc) == 'Unexpected gateway file.'
+        assert calls == [preflight] and state.read_text() == saved
+        assert os.environ['SOHUB_GATEWAY'] == str(public.parent)
+        assert (public.parent/'nginx.conf').read_bytes() == original and not list(public.glob('update-*'))
+        assert request('GET',destination)[2] == b'<h1>Restored</h1>'
+    source.write_bytes(original)
+    server.mode = 'offline'
 
 
 def exercise(server, public):
@@ -149,6 +238,8 @@ def exercise(server, public):
     assert list(public.glob('update-*')) == [stale]
 
 
+recovery_probe()
+os.umask(0o077)
 with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),Backend) as server:
     directory = Path(work)
     server.mode = 'offline'
@@ -157,8 +248,20 @@ with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port = sock.getsockname()[1]
-    public = directory/'gateway-public'
-    config = (root/'docker/nginx.conf').read_text().replace('/tmp/',work+'/')
+    source = directory/'checkout.conf'
+    source.write_bytes((root/'docker/nginx.conf').read_bytes())
+
+    def snapshot(command,path):
+        assert command == 'show' and path in ('HEAD:docker/nginx.conf','HEAD:docker/maintenance.html')
+        return (source if path.endswith('.conf') else root/'docker/maintenance.html').read_bytes()
+
+    deploy['release']['git'] = snapshot
+    with patch.dict(main,PRIVATE=directory):
+        public = deploy['gateway_directory']()/'public'
+    assert source.stat().st_mode & 0o777 == 0o600
+    assert (public.parent/'nginx.conf').stat().st_mode & 0o777 == 0o444
+    assert public.parent.parent.stat().st_mode & 0o777 == 0o700
+    config = (public.parent/'nginx.conf').read_text().replace('/tmp/',work+'/')
     config = config.replace('listen 8080;',f'listen 127.0.0.1:{port};').replace('sohub.forge.sowapps.com','127.0.0.1')
     config = config.replace('sohub:80',f'127.0.0.1:{server.server_port}').replace('/var/lib/sohub-public',str(public))
     path = directory/'nginx.conf'
@@ -168,7 +271,7 @@ with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),
         assert {file.name for file in public.iterdir()} == {'maintenance.html','assetlinks.json'}
         assert all(file.stat().st_mode & 0o777 == 0o444 for file in public.iterdir())
         assert public.stat().st_mode & 0o777 == 0o755
-        process = sp.Popen([os.environ.get('SOHUB_TEST_NGINX','nginx'),'-p',work,'-c',path,'-g','daemon off;'])
+        process = sp.Popen([nginx,'-p',work,'-c',path,'-g','daemon off;'])
         try:
             for _ in range(100):
                 if process.poll() is not None:
@@ -176,9 +279,11 @@ with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),
                 if (directory/'nginx.pid').exists():
                     break
                 time.sleep(.02)
+            refusals(server,public,source)
             exercise(server,public)
+            assert source.stat().st_mode & 0o777 == 0o600
         finally:
             process.terminate()
             process.wait(timeout=5)
             server.shutdown()
-print('Forge gateway availability, exact Android association and safe recovery passed.')
+print('Gateway staging, refused switches, live fallback, Android association and safe recovery passed.')

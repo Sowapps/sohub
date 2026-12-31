@@ -20,6 +20,8 @@ The [installation guide](../../install.md) describes the PHP application, Postgr
 
 After the [30 December outage report](../../specification-sources.md#gateway-availability), v1.3.0-r5 adds a [Forge fallback](../../design/maintenance-r5.html#update) for browser navigation when nginx cannot reach SoHub. A current deployment signal distinguishes an update from a connection failure. The browser checks the application manifest before restoring the original address. The gateway keeps the Android association available and never retries a submission. See the [limits and checks](../../../scripts/dev/README.md#gateway-availability) and [isolated exercise](../../../tests/maintenance.py).
 
+Before a Forge gateway replacement the deployer checks the candidate configuration and public files as the gateway user in a disposable, network-isolated [Compose service](../../../docker/compose.forge.yaml). A failed check preserves the serving gateway and its mounted files. The [recovery check](../../../scripts/dev/deploy.py) requires a successful application manifest with the expected identity and start URL.
+
 ## Boundaries for connected services
 
 The [application ports](../../architecture.md) separate business policies from callers and adapters. HTTP and MCP expose permitted operations. Work queued for delivery still needs a current host assignment and a fresh dispatch. The [worker](../../../scripts/worker.php) reconciles pending work. A queued identifier alone cannot authorize an external effect. Check [port substitution](../../../tests/ports.php), [queue tests](../../../tests/queue.php) and [dependency checks](../../../tests/architecture.py).
