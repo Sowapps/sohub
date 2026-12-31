@@ -60,14 +60,10 @@ esac
 python3 -IB scripts/dev/authority.py --hook verify
 # Keep cleanup and the completion record with the exercise, independently
 # of the terminal process group used by the interactive launcher.
-if [[ ${SOHUB_CHECK_CHILD:-} != 1 ]]; then
-    exec python3 -IB - "$action" <<'PYTHON'
-import os,subprocess,sys
-run = subprocess.run(['bash','scripts/dev/checks.sh',sys.argv[1]],start_new_session=True,
-                     stdin=subprocess.DEVNULL,env=dict(os.environ,SOHUB_CHECK_CHILD='1'))
-sys.exit(run.returncode)
-PYTHON
+if [[ ${SOHUB_CHECK_CHILD:-} != "$PPID" ]]; then
+    exec python3 -IB scripts/dev/check_time.py run "$action"
 fi
+unset SOHUB_CHECK_CHILD
 mkdir -p "$results"
 record=$(mktemp --suffix=.log "$results/$short-$action-XXXXXXXX")
 echo "Run $(basename "$record" .log)"
@@ -91,7 +87,7 @@ finish() {
 trap finish EXIT
 if [[ $action == tooling ]]; then
     bash -n scripts/dev/checks.sh
-    for group in matrix test_work evidence review authority preflight specs; do
+    for group in matrix test_work evidence review authority preflight specs test_budget; do
         python3 -IB "tests/$group.py"
     done
     exit

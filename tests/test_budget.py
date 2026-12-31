@@ -4,6 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import runpy
 import tempfile
+import sys
+import time
+import io
+from contextlib import redirect_stderr
 import unittest
 from unittest.mock import patch
 import uuid
@@ -122,6 +126,56 @@ class Budget(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.send()
         self.assertFalse(self.posts)
+
+
+clock = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/check_time.py'))
+
+
+class CheckTime(unittest.TestCase):
+    def test_overlap_failure_and_retry(self):
+        state = dict(spent=0, development=30, running={}, runs=[])
+        begin, finish = clock['begin'], clock['finish']
+        one, deadline, _ = begin(state, 10, 'first', 1)
+        two, other, _ = begin(state, 13, 'second', 1)
+        self.assertEqual(deadline, other)
+        finish(state, 18, one, 1)
+        finish(state, 22, two, 0)
+        self.assertEqual(state['spent'], 12)
+        self.assertRaises(ValueError, clock['forecast'], state, 23, ['a','b'], dict(a=10,b=10))
+        retry, end, _ = begin(state, 55, 'first', 2)
+        self.assertEqual(end, 73)
+        finish(state, 68, retry, 1)
+        self.assertRaises(ValueError, begin, state, 81, 'first', 1)
+        self.assertEqual(state['spent'], 25)
+
+    def test_real_stop(self):
+        messages = io.StringIO()
+        with redirect_stderr(messages):
+            result = clock['supervise']([sys.executable,'-IB','-c','import time; time.sleep(30)'],
+                                        time.monotonic()+.2, .2)
+        self.assertEqual(result, 124)
+        self.assertIn('80%', messages.getvalue())
+        self.assertIn('incomplete', messages.getvalue())
+
+    def test_ledger(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            record = dict(plan='P', baseline='A', review=dict(started=1))
+            with clock['ledger'](path, record) as state:
+                state['development'] = 2
+            with clock['ledger'](path, record) as state:
+                self.assertEqual(state['development'], 2)
+            with self.assertRaises(ValueError), clock['ledger'](path, dict(record,baseline='B')):
+                pass
+
+    def test_low_quota_and_token_threshold(self):
+        alerts = io.StringIO()
+        with redirect_stderr(alerts):
+            clock['cost_alerts'](dict(total=dict(fresh=80),gaps=[]), dict(fresh=100,percent=80),
+                                 'codex · forge · 10080 min · 10% left')
+        self.assertIn('fresh', alerts.getvalue())
+        self.assertIn('10% left', alerts.getvalue())
+        self.assertIn('claude quota unknown', alerts.getvalue())
 
 
 if __name__ == '__main__':

@@ -38,12 +38,12 @@ STABLE = INTEGRATED.union(OTHERS)
 FULL = STABLE.union(CLIENTS)
 DOCUMENT = re.compile(r'(?:docs/|notes/)(?:[A-Za-z0-9][A-Za-z0-9_.-]*/)*[A-Za-z0-9][A-Za-z0-9_.-]*\.md')
 TOOL = re.compile(r'(?:scripts/dev|tests)/(?:authority|evidence|matrix|preflight|review|specs)\.py'
-                  r'|scripts/dev/(?:work\.py|checks\.sh)|tests/test_work\.py')
+                  r'|scripts/dev/(?:work\.py|checks\.sh|check_time\.py)|tests/test_(?:work|budget)\.py')
 PHONE = 'tests/access/phone.cjs'
 WEB = {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
 FOCUSED = {'tooling', 'browser-phone'} | WEB
 PRESENTATION = re.compile(r'web/[a-z][a-z0-9-]*\.css')
-# Seconds measured on 25 December 2026. Only the order depends on them.
+# Initial estimates in seconds for ordering and admission. Charge actual elapsed time.
 COST = {'tooling': 5, 'browser-phone': 45,
         'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
@@ -273,7 +273,9 @@ def run(suite, env, head, observed=None):
         pass  # Even a runner interrupted before it creates a log invalidates earlier evidence.
     former = set(CHECKS.glob(f'*-{suite}-*.log'))
     result = sp.run(['bash', 'scripts/dev/checks.sh', suite], cwd=ROOT, env=env, stdin=sp.DEVNULL,
-                    stdout=sp.PIPE, stderr=sp.DEVNULL)
+                    stdout=sp.PIPE)
+    if result.returncode == 124 or (result.returncode and not result.stdout):
+        raise SystemExit('Check stopped before a complete result. Review the budget and runner.')
     logs = [path for path in CHECKS.glob(f'{head[:10]}-{suite}-*.log') if path not in former]
     # The supervision hook can print its own confirmation before the runner's line.
     owned = (len(logs) == 1 and logs[0].resolve() == logs[0] and logs[0].is_file()
@@ -377,7 +379,8 @@ def main(args):
         print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
         if dry or not suites:
             return 0
-        return verify(args[0], suites, current, head, {CHECKS, supervisor/'local/checks'})
+        budget = runpy.run_path(str(ROOT/'scripts/dev/check_time.py'))
+        return verify(args[0], suites, current, head, {CHECKS, supervisor/'local/checks'}, budget['admit'])
 
 
 def covered(folders, head, suites, context):
@@ -408,7 +411,7 @@ def remember(folders, head, context, passed, unstable):
     return saved
 
 
-def verify(mode, suites, current, head, folders):
+def verify(mode, suites, current, head, folders, admit=None):
     env = dict(os.environ, SOHUB_ENDURANCE='180' if mode == 'stable' else '20')
     # This per-command ID must not enter the runner or the inventoried environment.
     # Keep both the supervisor session and the thread for every authority check.
@@ -427,8 +430,10 @@ def verify(mode, suites, current, head, folders):
         for name, (seconds, _) in reused.items():
             print(time.strftime('%H:%M:%S'), f'End {name} {seconds}s exit 0', flush=True)
     passed = {}
-    failed, unstable = execute([name for name in suites if name not in reused], env, head,
-                               (context, passed) if context else None)
+    remaining = [name for name in suites if name not in reused]
+    if remaining and admit:
+        admit(remaining, COST)
+    failed, unstable = execute(remaining, env, head, (context, passed) if context else None)
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain'):
         raise SystemExit('The checkout changed during the run. Nothing is proven.')
     saved, inputs = 0, 'unavailable'

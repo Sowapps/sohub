@@ -160,15 +160,16 @@ def run(root, record, mode):
         raise ValueError('Commit before acceptance')
     if mode != 'stable':
         matrix = runpy.run_path(str(DEV/'matrix.py'))
-        if not matrix['required'](matrix['diff'](root, record['base'], revision)):
+        selected = matrix['required'](matrix['diff'](root, record['base'], revision))
+        if not selected:
             if not pinned(root,revision) or METER['record_for'](root) != record:
                 raise ValueError('Changed checkout or scope')
             print(revision[:10], 'documentation only. Review the diff and evidence. No suites or receipt.')
             return 0
-    if mode in ('release','stable'):
+    if mode == 'stable' or (mode == 'release' and 'endurance' in selected):
         # Fail before any long client checks if a cached plugin would identify
         # this candidate as an earlier release. The archive checks it again.
-        sp.run([sys.executable,'-IB','tests/version-manifest.py'],cwd=root,check=True)
+        sp.run([sys.executable,'-IB',DEV/'check_time.py','run','manifest'],cwd=root,check=True)
     checks = root/'local/checks'
     if checks.resolve()!=checks:
         raise ValueError()
@@ -180,7 +181,7 @@ def run(root, record, mode):
                                stderr=sp.PIPE,text=True,timeout=60).strip()
     with tempfile.NamedTemporaryFile(mode='w+',dir=checks,prefix=revision[:10]+'-matrix-',suffix='.txt',
                                      delete=False) as out:
-        status = sp.run(cmd,cwd=root,stdin=sp.DEVNULL,stdout=out,stderr=sp.STDOUT).returncode
+        status = sp.run(cmd,cwd=root,stdin=sp.DEVNULL,stdout=out).returncode
         out.seek(0)
         trace = out.read()
         data = summary(trace, status) if trace.startswith(expected+'\n') else None
