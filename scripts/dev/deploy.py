@@ -85,18 +85,22 @@ def configure(item):
     os.environ.update(SOHUB_RUNTIME=tag(item['runtime']),SOHUB_RELEASE=str(path),SOHUB_REVISION=item['revision'])
 
 
+def check_release(row,item,service):
+    require(row['revision']==item['revision'] and row['image']==item['image'],
+            'Runtime or release mismatch for '+service)
+    mounts={m['Destination']:m for m in row['mounts']}
+    for part in release['PARTS']:
+        entry=mounts.get('/opt/sohub/'+part,{})
+        require(entry.get('Type')=='bind' and entry.get('RW') is False and
+                entry.get('Source')==str(PRIVATE/'releases'/item['revision']/part),
+                'Incorrect release mount for '+service)
+
+
 def mounted(rows,item,services=APP):
     require(set(rows)==set(services),'Missing application service.')
     for service in services:
-        row=rows[service]
-        require(row['live'] and row['revision']==item['revision'] and row['image']==item['image'],
-                'Runtime or release mismatch for '+service)
-        mounts={m['Destination']:m for m in row['mounts']}
-        for part in release['PARTS']:
-            entry=mounts.get('/opt/sohub/'+part,{})
-            require(entry.get('Type')=='bind' and entry.get('RW') is False and
-                    entry.get('Source')==str(PRIVATE/'releases'/item['revision']/part),
-                    'Incorrect release mount for '+service)
+        require(rows[service]['live'],'Stopped application service: '+service)
+        check_release(rows[service],item,service)
 
 
 def gateway():
@@ -204,18 +208,22 @@ def check_gateway_files(directory,files):
                     and path.stat().st_nlink==1 and not path.stat().st_size,'Unexpected gateway file.')
 
 
+def gateway_path(files):
+    digest=hashlib.sha256()
+    for name,data in sorted(files.items()):
+        digest.update(name.encode()+hashlib.sha256(data).digest())
+    return PRIVATE/'gateways'/digest.hexdigest()
+
+
 def gateway_directory():
     # One immutable set per config and public asset combination. Code-only deployments
     # still mark the same live public directory. A rejected candidate cannot mutate it.
     files=gateway_files()
-    digest=hashlib.sha256()
-    for name,data in sorted(files.items()):
-        digest.update(name.encode()+hashlib.sha256(data).digest())
-    store=PRIVATE/'gateways'
+    directory=gateway_path(files)
+    store=directory.parent
     store.mkdir(mode=0o700,exist_ok=True)
     require(not store.is_symlink() and store.is_dir() and store.stat().st_uid==os.getuid()
             and not store.stat().st_mode & 0o077,'Expected a private gateway store.')
-    directory=store/digest.hexdigest()
     if not directory.exists() and not directory.is_symlink():
         with tempfile.TemporaryDirectory(dir=store) as temporary:
             candidate=Path(temporary)
@@ -298,8 +306,8 @@ def save(current,previous,interrupted=False,*,migration=None):
     os.replace(pending,STATE)
 
 
-def gateway_matches(row,directory):
-    if not row or not row['live']:
+def gateway_mounted(row,directory):
+    if not row:
         return False
     mounts={m['Destination']:m for m in row['mounts']}
     for destination,name in (('/etc/nginx/nginx.conf','nginx.conf'),('/var/lib/sohub-public','public')):
@@ -309,23 +317,72 @@ def gateway_matches(row,directory):
     return True
 
 
-def ensure_migration_gateway(old,item,directory,prepared):
+def gateway_serving(directory):
+    row=inspect('gateway').get('gateway')
+    return gateway_mounted(row,directory) and row['live']
+
+
+def check_gateway_identity(row,directory,journal):
+    if row and not gateway_mounted(row,directory):
+        require(journal['stage']=='prepared' and row['id']==journal.get('origin_gateway'),
+                'Unexpected gateway during migration.')
+
+
+def ensure_migration_gateway(old,item,directory,journal):
     # Recheck the actual mounts after an uncertain Compose receipt. Never
     # replace an already serving candidate just because old.stack differs.
-    serving=gateway_matches(inspect('gateway').get('gateway'),directory)
-    if prepared or not serving:
-        options = ('--force-recreate',) if not serving and old and not release['compatible'](
+    row=inspect('gateway').get('gateway')
+    check_gateway_identity(row,directory,journal)
+    if gateway_mounted(row,directory):
+        if journal['stage']=='prepared' and row['id']==journal.get('origin_gateway'):
+            # Compose can also change the gateway recipe without changing
+            # either bind source. Reconcile only the recorded original.
+            compose('up','-d','--no-deps','--wait','gateway')
+        elif not row['live']:
+            compose('up','-d','--no-deps','--no-recreate','--wait','gateway')
+    else:
+        options = ('--force-recreate',) if old and not release['compatible'](
             old['stack'],item['stack'],['docker/nginx.conf']) else ()
         compose('up','-d','--no-deps','--wait',*options,'gateway')
-    require(gateway_matches(inspect('gateway').get('gateway'),directory),'Unexpected gateway mounts.')
+    require(gateway_serving(directory),'Unexpected gateway mounts.')
     for path in ('/etc/nginx/nginx.conf','/var/lib/sohub-public/maintenance.html','/var/lib/sohub-public/assetlinks.json'):
         compose('exec','-T','gateway','test','-r',path)
 
 
-def migration_database(expected):
-    database=inspect('database').get('database')
+def migration_database(expected,rows=None):
+    database=(inspect('database') if rows is None else rows).get('database')
     require(database and database['id']==expected,'Migration database changed or missing.')
     return database['live']
+
+
+def check_migration_apps(rows,old,item,stage):
+    # An interrupted Compose up can leave a mixture of stopped originals
+    # and target containers. Only the target may already be running then.
+    for service in APP:
+        row=rows.get(service)
+        if not row:
+            continue
+        if stage=='started' or (stage=='migrated' and row['revision']==item['revision']
+                                and row['image']==item['image']):
+            check_release(row,item,service)
+            continue
+        require(old and (not row['live'] or stage in ('prepared','gateway','database')),
+                'Unexpected application service during migration: '+service)
+        if old.get('legacy') and row['revision']=='-':
+            require(row['legacy']==old['revision'] and row['image']==old['image'],
+                    'Unexpected original service during adoption: '+service)
+        else:
+            check_release(row,old,service)
+
+
+def check_migration_resume(old,item,journal):
+    # Refuse drift before staging files, launching preflight, touching the
+    # marker or repairing a different service. Include stopped containers.
+    rows=inspect(*APP,'gateway','database')
+    check_migration_apps(rows,old,item,journal['stage'])
+    if journal['stage'] not in ('prepared','gateway'):
+        migration_database(journal['database'],rows)
+    check_gateway_identity(rows.get('gateway'),gateway_path(gateway_files()),journal)
 
 
 def migrate(old,item,mode,journal,prior):
@@ -342,8 +399,12 @@ def migrate(old,item,mode,journal,prior):
     if journal is None:
         require(not marker.exists(),'Unexpected migration marker. Check the release record.')
         journal=dict(target=item,mode=mode)
+        check_migration_apps(inspect(*APP),old,item,'prepared')
+        origin=inspect('gateway').get('gateway')
+        if origin:
+            journal['origin_gateway']=origin['id']
         checkpoint('prepared')
-    ensure_migration_gateway(old,item,directory,journal['stage']=='prepared')
+    ensure_migration_gateway(old,item,directory,journal)
     marker.touch()
     marker.chmod(0o444)
     if journal['stage']=='prepared':
@@ -356,14 +417,15 @@ def migrate(old,item,mode,journal,prior):
         compose('up','-d','--no-recreate','--wait','database')
         require(migration_database(journal['database']),'Migration database stopped.')
     if journal['stage']=='database':
-        require(gateway_matches(inspect('gateway').get('gateway'),directory),'Gateway unavailable before stop.')
+        require(gateway_serving(directory),'Gateway unavailable before stop.')
+        check_migration_apps(inspect(*APP),old,item,'database')
         compose('stop',*APP)
         require(not any(row['live'] for row in inspect(*APP).values()),'Application still running.')
         checkpoint('stopped')
     # A stable name prevents racing a surviving setup container after SIGTERM.
     setup=('run','--rm','--no-deps','-T','--name','sohub-migration','setup')
     if journal['stage'] in ('stopped','keys'):
-        require(not any(row['live'] for row in inspect(*APP).values()),'Unexpected live application.')
+        check_migration_apps(inspect(*APP),old,item,journal['stage'])
         if journal['stage']=='stopped':
             compose(*setup)
             checkpoint('keys')
@@ -376,12 +438,14 @@ def migrate(old,item,mode,journal,prior):
         # when only the application verification was interrupted.
         compose(*setup,'php','scripts/health.php')
     services=inspect(*APP,'hub')
+    check_migration_apps(services,old,item,journal['stage'])
     if journal['stage']=='migrated' or any(not services.get(s,{}).get('live') for s in (*APP,'hub')):
         compose('up','-d','--no-deps','--no-build','--wait',*APP,'hub')
+        mounted(inspect(*APP),item)
         checkpoint('started')
     verify(item)
     require(migration_database(journal['database']),'Migration database stopped during verification.')
-    require(gateway_matches(inspect('gateway').get('gateway'),directory),'Gateway changed during migration.')
+    require(gateway_serving(directory),'Gateway changed during migration.')
     marker.unlink()
 
 
@@ -438,7 +502,7 @@ def previous(rows,revision,base):
     base_layers=json.loads(read('docker','image','inspect','--format',layers,base))
     prior_layers=json.loads(read('docker','image','inspect','--format',layers,current['image']))
     require(base_layers and prior_layers[:len(base_layers)]==base_layers,'Base image changed during adoption.')
-    return dict(revision=old,stack=revision,image=current['image'],runtime=release['runtime'](old,base))
+    return dict(revision=old,stack=revision,image=current['image'],runtime=release['runtime'](old,base),legacy=True)
 
 
 def run(action):
@@ -462,6 +526,7 @@ def run(action):
         base=image_id(BASE)
         require(base and target.get('image') and release['runtime'](revision,base)==target['runtime'],
                 'Restore the original migration runtime before resuming.')
+        check_migration_resume(old,target,journal)
         deliver(old,target,journal['mode'],False,journal=journal)
         return
     if action=='restart':

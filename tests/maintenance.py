@@ -123,7 +123,7 @@ def deployment(public):
               for name,destination in [('nginx.conf','/etc/nginx/nginx.conf'),('public','/var/lib/sohub-public')]]
     def inspect(*names):
         return {name:dict(id=name,started='original',live=True,mounts=mounts)
-                for name in names if name!='gateway' or len(calls)>1}
+                for name in names if name not in deploy['APP'] and (name!='gateway' or len(calls)>1)}
     state = public.parent.parent.parent/'deployment.json'
     with patch.dict(main,STATE=state,compose=compose,inspect=inspect,configure=Mock(),gateway=Mock(return_value=True)), \
             patch.dict(deploy['release'],compatible=lambda *args:False):

@@ -195,6 +195,15 @@ with tempfile.TemporaryDirectory() as work:
         services={s:dict(id=s,started='original',live=True) for s in (*main['APP'],'database','hub')}
         committed=[]
         pending={interrupt}
+        commands=[]
+
+        def identity(item):
+            return dict(revision=item['revision'],image=item['image'],mounts=[
+                dict(Destination='/opt/sohub/'+part,Type='bind',RW=False,
+                     Source=str(trial/'releases'/item['revision']/part)) for part in release['PARTS']])
+
+        for service in main['APP']:
+            services[service].update(identity(new))
 
         def inspect(*names):
             return {name:services[name] for name in names if name in services}
@@ -206,11 +215,17 @@ with tempfile.TemporaryDirectory() as work:
                 raise Interrupted()
 
         def compose(*args,env=None):
+            commands.append(args)
             if args[-1]=='gateway-check':
                 reached('preflight')
                 return
             directory=Path(os.environ['SOHUB_GATEWAY'])
             if args[-1]=='gateway':
+                if 'gateway' in services:
+                    assert not services['gateway']['live'] and '--no-recreate' in args
+                    services['gateway']['live']=True
+                    reached('gateway')
+                    return
                 mounts=[dict(Type='bind',RW=False,Source=str(directory/name),Destination=dest)
                         for name,dest in [('public','/var/lib/sohub-public'),('nginx.conf','/etc/nginx/nginx.conf')]]
                 services['gateway']=dict(id='gateway',started='candidate',live=True,mounts=mounts)
@@ -246,10 +261,11 @@ with tempfile.TemporaryDirectory() as work:
                 assert args[0]=='up' and '--no-deps' in args and args[-4:]==(*main['APP'],'hub') and committed==[fourth]
                 reached('up')
                 for service in main['APP']:
-                    services[service]['live']=True
+                    services[service].update(identity(target),live=True)
 
         def verify(item):
             assert item==target and all(services[s]['live'] for s in main['APP'])
+            main['mounted'](inspect(*main['APP']),target)
             reached('verify')
 
         with patch.dict(main,PRIVATE=trial,STATE=state,compose=compose,inspect=inspect,verify=verify,
@@ -263,47 +279,78 @@ with tempfile.TemporaryDirectory() as work:
                 pass
             checkpoint=state.read_bytes()
             journal=json.loads(checkpoint)
-            stage={'database':'gateway','stop':'database','keys':'stopped','migrate':'keys',
+            stage={'gateway':'prepared','database':'gateway','stop':'database','keys':'stopped','migrate':'keys',
                    'up':'migrated','verify':'started'}[interrupt]
             expected=dict(target=target,mode='schema',stage=stage)
-            if stage!='gateway':
+            if stage not in ('prepared','gateway'):
                 expected['database']='database'
             assert journal.pop('migration')==expected
             assert journal==original
             marker=Path(os.environ['SOHUB_GATEWAY'])/'public/migration'
-            assert marker.is_file()
+            assert marker.is_file()==(stage!='prepared')
             events.clear()
+            commands.clear()
+            def stamp():
+                return marker.stat().st_mtime_ns if marker.exists() else None
+            initial_stamp=stamp()
+
+            def refuse_drift():
+                before=json.dumps(services)
+                with refused(): main['run']('start')
+                assert commands==[] and events==[] and json.dumps(services)==before
+                assert state.read_bytes()==checkpoint and stamp()==initial_stamp
+
             with patch.dict(release,head=lambda:second), refused():
                 main['run']('start')
             for action in ('restart','rollback','deploy','install','check-rollback','revision'):
                 with refused(): main['run'](action)
             with patch.dict(release,runtime=lambda *args:'other'), refused():
                 main['run']('start')
-            assert events==[] and state.read_bytes()==checkpoint and marker.is_file()
-            if stage!='gateway':
-                with patch.dict(services['database'],id='replacement'), refused():
-                    main['run']('start')
-                assert events==['preflight'] and state.read_bytes()==checkpoint and marker.is_file()
+            assert events==[] and state.read_bytes()==checkpoint and stamp()==initial_stamp
+            # Keep HEAD, the journal and the schema unchanged while a neighbour
+            # already runs another revision. Neither running nor stopped rows
+            # may be replaced to satisfy a stale checkpoint.
+            foreign=identity(dict(target,revision='f'*40))
+            for live in (True,False):
+                with patch.dict(services['relay'],live=False), patch.dict(services['worker'],foreign,live=live):
+                    refuse_drift()
+            with patch.dict(services['worker'],image='foreign'):
+                refuse_drift()
+            with patch.dict(services['worker']['mounts'][0],Source='/unexpected'):
+                refuse_drift()
+            with patch.dict(services['gateway']['mounts'][0],Source='/unexpected'):
+                refuse_drift()
+                with patch.dict(services['database'],id='replacement'):
+                    refuse_drift()
+            if stage not in ('prepared','gateway'):
+                with patch.dict(services['database'],id='replacement'):
+                    refuse_drift()
             if stage in ('migrated','started'):
                 committed.clear()
                 with refused(): main['run']('start')
-                assert events==['preflight','preflight'] and state.read_bytes()==checkpoint and marker.is_file()
+                assert events==['preflight'] and state.read_bytes()==checkpoint and marker.is_file()
                 committed.append(fourth)
+            if stage=='migrated':
+                # The interrupted up already started one target service. Its
+                # neighbours still have the stopped original's mounts.
+                services['sohub'].update(identity(target),live=True)
             if stopped:
-                services['database']['live']=services['worker']['live']=False
+                for service in ('database','gateway','worker'):
+                    services[service]['live']=False
             events.clear()
             main['run']('start')
             assert events==['preflight']+{
+                'gateway':['database','stop','keys','migrate','up','verify'],
                 'database':['database','stop','keys','migrate','up','verify'],
                 'stop':['stop','keys','migrate','up','verify'],
                 'keys':['keys','migrate','up','verify'],
                 'migrate':['migrate','up','verify'],
                 'up':['proof','up','verify'],
-                'verify':['database','proof','up','verify'] if stopped else ['proof','verify']}[interrupt],events
+                'verify':['gateway','database','proof','up','verify'] if stopped else ['proof','verify']}[interrupt],events
             assert committed==[fourth] and not marker.exists()
             assert json.loads(state.read_text())==dict(current=target,previous=None)
 
-    for interruption in ('database','stop','keys','migrate','up','verify'):
+    for interruption in ('gateway','database','stop','keys','migrate','up','verify'):
         migration(interruption)
     migration('verify',stopped=True)
     print('Migration interruption, preserved gateway, target refusal and verified forward recovery passed.')
