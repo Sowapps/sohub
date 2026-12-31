@@ -12,7 +12,13 @@ A question, [typed form](../../protocol/forms.md), [plan preview](../../protocol
 
 The [operator's 30 December choice](../../design/README.md#plan-start-choice) keeps GO immediate. An active proposal can explicitly offer a [night decision](../../protocol/plans.md#optional-night-decision) for 23:00. One GON answer closes that exact proposal without opening an immediate operation. The hub transmits a decision and creates no reservation. Legacy options alone cannot enable GON. A preview has no active choice. See the [server checks](../../../tests/access/plan.php), [terminal](../../../tests/test_mcp_client.py), [channel](../../../tests/standalone-channel.py) and [browser interruption cases](../../../tests/access/review-plan.cjs).
 
-An [operation report](../../protocol/operations.md) carries activity and can include a stable lot ID and display name. Different lots can have identical names. Reports remain addressable in history. Live controls require current authority and an exact report. The optional identity added in r1 leaves the existing visual treatment in place. Compare [work state](../../../src/Application/OngoingWork.php) with [report tests](../../../tests/access/operations.php).
+### Compact progress by lot · v1.3.0-r6
+
+- Delivered: IN-001
+
+On 31 December 2026 the operator reconfirmed the [blue design](../../design/etapes-r35-bleu.html). It groups [tagged reports](../../protocol/operations.md#lot-identity) by contact, direction, opening and lot UUID. Each [entry](../../../web/lots.js) stays at the earliest loaded report, with the latest label, time and state in two lines. Blue indicates active work. A recent observation can change the live indicator without creating a message or declaring completion. Identical names keep separate identities. Untagged reports and ordinary replies keep their individual positions.
+
+Session details offer grouping by lot, by plan or by the server default. The choice applies to the viewer in this browser. The PHP setting `SOHUB_PROGRESS_DETAIL=plan` groups tagged reports by opening by default. Otherwise the default is by lot. Open the entry and select a report to read its full text or use the original message tools. A request for progress targets the opening. A current blocker opens the [request review](../../../web/thread-drawer.js), where the user can answer an exact request. Earlier reports cannot reactivate it. Compare [work state](../../../src/Application/OngoingWork.php), [protocol cases](../../../tests/access/operations.php), [grouped history](../../../tests/access/lots.cjs) and [older reports](../../../tests/access/ongoing.cjs).
 
 ## Terminal permission
 

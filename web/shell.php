@@ -72,6 +72,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <script defer src="/app/reactions.js"></script>
     <link rel="stylesheet" href="/app/reactions.css">
     <script defer src="/app/live.js"></script>
+    <script defer src="/app/lots.js"></script>
     <script defer src="/app/form-schema.js"></script>
     <script defer src="/app/form-files.js"></script>
     <script defer src="/app/form-drafts.js"></script>
@@ -350,7 +351,7 @@ $connection = static function () use ($offers, $escape, $label) {
             <dialog id="messageOptions" aria-label="<?= $label('message') ?>"></dialog>
             <dialog id="mediaDialog" class="mediaActions" aria-label="<?= $label('moreActions') ?>"></dialog>
             <dialog id="agentActions" aria-label="<?= $label('agentActions') ?>"></dialog>
-            <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>">
+            <div id="history" tabindex="0" role="log" aria-label="<?= $label('messages') ?>" data-progress-default="<?= $progressDetail ?>">
                 <button id="older" type="button" hidden><?= $label('older') ?></button>
             </div>
             <div class="jumpBar"><button type="button" id="jumpLatest" hidden></button></div>

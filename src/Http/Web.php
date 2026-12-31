@@ -465,7 +465,7 @@ final readonly class Web
             'actions.css' => 'text/css', 'actions.js' => 'text/javascript',
             'emoji-data.js' => 'text/javascript', 'emoji-picker.js' => 'text/javascript',
             'reactions.js' => 'text/javascript', 'reactions.css' => 'text/css',
-            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript',
+            'questions.js' => 'text/javascript', 'questions.css' => 'text/css', 'live.js' => 'text/javascript', 'lots.js' => 'text/javascript', 'recovery.js' => 'text/javascript', 'outbox.js' => 'text/javascript',
             'keyboard.js' => 'text/javascript', 'attachments.js' => 'text/javascript', 'editor.js' => 'text/javascript',
             'layout.css' => 'text/css', 'manage.css' => 'text/css', 'manage.js' => 'text/javascript'] as $name => $type) {
             if ($request->getPathInfo() === '/app/'.$name) {
@@ -509,6 +509,7 @@ final readonly class Web
         $preferenceScope = $viewer->canChooseTiming()
             ? hash('sha256', 'sohub.preferences.v1/'.$viewer->actor.'/'.$viewer->organization) : '';
         $account = $this->accountOrigin;
+        $progressDetail = getenv('SOHUB_PROGRESS_DETAIL') === 'plan' ? 'plan' : 'lot';
         $first = $this->identity instanceof \Sowapps\SoHub\Identity\Browser && $this->identity->canInitialize($context);
         $workspace = $this->identity instanceof \Sowapps\SoHub\Identity\Browser
             ? $this->identity->workspace($context) : [];

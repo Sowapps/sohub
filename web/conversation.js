@@ -80,7 +80,8 @@
             log.scrollTop = log.scrollHeight;
         } else if (anchor) {
             const i = active.history.findIndex(item => item.id === anchor.id);
-            const row = log.querySelectorAll(':scope > article')[i];
+            const slot = log.querySelectorAll(':scope > article')[i];
+            const row = slot?.planSlot ?? slot;
             if (row) log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - anchor.offset;
             else log.scrollTop = log.scrollHeight;
         }

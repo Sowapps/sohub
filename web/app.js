@@ -460,6 +460,15 @@ async function revealMessage(chat, id, direct = false) {
     }
 }
 
+function sessionBoundary(bubble,item,index) {
+    const before = active.history[index-1]?.earlier;
+    if ((before || item.earlier) && before !== item.earlier && item.acceptedAt) {
+        const date = new Date(item.acceptedAt).toLocaleDateString(document.documentElement.lang);
+        const label = item.earlier ? t.earlier : t.reconnected;
+        bubble.prepend(element('span', label+' · '+date, 'sessionBoundary'));
+    }
+}
+
 function renderChat() {
     if (!active || blocked) return;
     $('#directory').hidden = !$('#sessionDrawer')?.open;
@@ -490,6 +499,8 @@ function renderChat() {
     const older = $('#older');
     const activity = $('#operationStatus');
     const focusReport = document.activeElement === activity ? activity.closest('article')?.workId : null;
+    const focusLot = document.activeElement?.closest('.lotStep');
+    const lots = workLots.project(active,history), summary = workSummary(active);
     // Keep the live control when its previous article is replaced or paged out.
     if (history.contains(activity)) $('#detailState').after(activity);
     history.prepend(older);
@@ -498,7 +509,9 @@ function renderChat() {
     }
     let unavailable = false;
     for (const [index,entry] of active.history.entries()) {
-        const item = revisions.get(entry) ?? entry;
+        const lot = lots.get(entry);
+        // Keep one article per source ID for jumps, quotes and paged reading positions.
+        const item = lot ? lot.reports.values().next().value : revisions.get(entry) ?? entry;
         if (plans.has(item)) {
             const slot = element('article', '');
             slot.hidden = true;
@@ -516,6 +529,13 @@ function renderChat() {
             continue;
         }
         unavailable = false;
+        if (lot) {
+            const row = workLots.row(lot,summary);
+            plans.set(item,row);
+            sessionBoundary(row,item,index);
+            history.insertBefore(row,anchor);
+            continue;
+        }
         if (anchor && anchor.questionId === item.id) {
             if (item !== entry) plans.set(entry, anchor);
             questionRefresh(active);
@@ -594,12 +614,7 @@ function renderChat() {
             else bubble.append(question);
         }
         reactions.decorate(bubble,item,active);
-        const before = active.history[index-1]?.earlier;
-        if ((before || item.earlier) && before !== item.earlier && item.acceptedAt) {
-            const date = new Date(item.acceptedAt).toLocaleDateString(document.documentElement.lang);
-            const label = item.earlier ? t.earlier : t.reconnected;
-            bubble.prepend(element('span', label+' · '+date, 'sessionBoundary'));
-        }
+        sessionBoundary(bubble,item,index);
         history.insertBefore(bubble, anchor);
     }
     // A concurrent context page may redraw the message just reached.
@@ -630,6 +645,7 @@ function renderChat() {
     showActivity();
     if (focusReport && activity.closest('article')?.workId === focusReport && !activity.hidden)
         activity.focus({preventScroll:true});
+    if (focusLot?.isConnected) focusLot.focus({preventScroll:true});
     controls();
 }
 

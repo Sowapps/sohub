@@ -90,7 +90,7 @@ Use one foreground channel per viewer, defaulting to in-app notices. Keep the cu
 
 ## [Work in the conversation](work-r34.html)
 
-Keep each authored report in its message slot, with a compact state line, the original text, its time and the usual message tools. Preserve it after completion and when older pages load. Only the current report can expose live controls. Never move a summary to the end of the conversation. Show the age of the current report after five minutes. Keep transient client activity in the session state. A pause and a free client may coexist.
+Keep each untagged report in its message slot, with a compact state line, the original text, its time and the usual message tools. For [tagged reports](etapes-r35-bleu.html), keep the earliest loaded position and use the latest state. Preserve each original in the entry details after completion and when older pages load. Only the current report can expose live controls. Never move a summary to the end of the conversation. Show the age of the current report after five minutes. Keep transient client activity in the session state. A pause and a free client may coexist.
 
 A current block explains the reason and leads directly to the same decision as the session details, the interaction list and its notification. Present only verified options. Keep information separate from a call to act. A resolved choice stays legible without active controls. Announce a return from a permission hold once and never infer approval from a disappearing prompt.
 
@@ -359,7 +359,7 @@ Render message links inline. The user's external link preference applies to the 
 
 ## Progress in the conversation
 
-[Fixed-height lot states](etapes-r35-bleu.html) was confirmed by the operator on 31 December. A plan start alone is insufficient.
+The operator confirmed the [fixed-height blue lot states](etapes-r35-bleu.html) on 31 December. A plan start alone is insufficient. Offer the reference's three tracking levels in session details. Use the server setting unless the viewer selects grouping by lot or by plan. Switching detail levels only changes presentation. An update can withdraw a control from an open sheet. Never turn a review into a send while the sheet is open.
 
 Reserve one entry at the chronological position of each lot. Update its short description and icon in place, keeping a two-line height even for a short label. Use informational blue for active work and pair color with a distinct status icon. Keep an ordinary response separate. With lot-level reporting selected, a refresh or a repeated event must not add another entry. Expose a current blocker directly on the affected entry and through the session menu. Never reactivate an obsolete decision from history. Verify both themes, all states, larger text, multiple lots interleaved with replies and a reconnect before accepting implementation.
 

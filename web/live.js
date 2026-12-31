@@ -156,14 +156,11 @@ function decorateReport(bubble,item) {
     if (item.approval && !item.earlier) bubble.workId=item.id;
     const report=item.operation;
     if (!report) return;
-    const state={running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
-        cancelled:t.workCancelled,failed:t.workFailed}[report.state];
+    const {state,label}=workLots.stage(item);
     if (!state) return;
     bubble.classList.add('workReport');
     if (!item.earlier) bubble.workId=item.id;
     bubble.dataset.workState=report.state;
-    const label=[report.state==='running' && report.label ? null : state,report.label,
-        Number.isInteger(report.percent) ? report.percent+' %' : null].filter(Boolean).join(' · ');
     bubble.prepend(element('strong',label,'reportStage'));
 }
 
@@ -203,7 +200,9 @@ function showWork(chat) {
     const summary = workSummary(chat);
     const resolve = pendingRequest(chat);
     const permission = resolve && rights.includes('messages.list') && !summary?.job?.pending && currentWorkState(chat)==='permission';
-    placeWorkControl(indicator,summary?.job,permission);
+    // A compact lot has its own detail action. Keep the existing session action as well.
+    const hasLot = workLots.refresh(chat,summary);
+    placeWorkControl(indicator,summary?.job,permission && !hasLot);
     const shortcut = $('#reviewRequest');
     shortcut.hidden = !resolve || (!!summary?.job && indicator.closest('#sessionDetails') && !summary.job.pending);
     shortcut.onclick = resolve ? () => reviewRequest(chat) : null;

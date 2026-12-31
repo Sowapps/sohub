@@ -369,6 +369,41 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 .messageBody .codeHeading .copyBlock:focus-visible { outline-color:var(--on-terminal) }
 .messageBody .codeBlock pre { margin:0; user-select:text; -webkit-touch-callout:default; touch-action:pan-x pan-y pinch-zoom }
 
+#history article.lotProgress {
+    width:fit-content; max-width:calc(100% - 20px); margin:7px 10px; padding:0;
+    background:transparent; border-radius:14px;
+}
+.lotStep {
+    display:flex; align-items:center; gap:8px; max-width:100%; min-width:0; height:3.25rem;
+    text-align:start; border-radius:14px; padding:0 10px; font-size:.875rem; font-weight:600;
+    color:var(--primary); background:var(--soft);
+}
+.lotStep > span { min-width:0; font-size:.8125rem; line-height:1.125rem }
+.lotStep strong, .lotStep span span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.lotStep strong { font-size:.875rem }
+.lotStep time { flex:none; font-size:.75rem; color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums }
+.lotStep svg { flex:none; width:20px; height:20px }
+.lotStep svg.lotNext { width:15px; transform:rotate(-90deg) }
+[data-work-state=waiting] .lotStep { color:var(--attention); background:var(--caution) }
+[data-work-state=completed] .lotStep { color:var(--success); background:var(--quiet) }
+[data-work-state=failed] .lotStep { color:var(--critical); background:var(--danger) }
+[data-work-state=cancelled] .lotStep { color:var(--muted); background:var(--shade) }
+@keyframes lotSpin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:no-preference) {
+    .lotLive .lotStep > svg:first-child { animation:lotSpin 1.4s linear infinite }
+    .lotStep { transition:background .22s ease,color .22s ease }
+}
+.progressPreference { display:flex; gap:12px; align-items:center; padding:8px 0; font-size:.875rem }
+.progressPreference select, .lotReports {
+    min-width:0; flex:1; max-width:100%; min-height:44px; padding:8px; border:1px solid var(--line);
+    border-radius:8px; color:var(--ink); background:var(--card); font:inherit;
+}
+#messageOptions .lotHeading { display:block; margin-top:.5rem; overflow-wrap:anywhere }
+#messageOptions .lotHeading + p { color:var(--muted); overflow-wrap:anywhere }
+#messageOptions .lotReports { width:100%; margin-top:.5rem }
+#messageOptions .lotHeading ~ .messageBody { margin:.75rem 0; overflow-wrap:anywhere }
+#messageOptions > .lotAction { background:var(--soft); color:var(--primary) }
+
 #history article.workReport { border-inline-start:3px solid var(--primary) }
 #history article.workReport[data-work-state=waiting] { border-color:var(--attention) }
 #history article.workReport[data-work-state=failed] { border-color:var(--critical) }

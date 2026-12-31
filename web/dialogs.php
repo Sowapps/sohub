@@ -66,6 +66,13 @@ declare(strict_types=1);
                     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>
                 </button>
                 <p id="detailExpiry" hidden></p>
+                <label class="progressPreference"><?= $label('progressLevel') ?>
+                    <select id="progressLevel">
+                        <option value="lot"><?= $label('progressLot') ?></option>
+                        <option value="plan"><?= $label('progressPlan') ?></option>
+                        <option value="server"><?= $label('progressServer') ?></option>
+                    </select>
+                </label>
                 <div id="sessionQuota" hidden>
                     <strong><?= $label('quotaShared') ?></strong>
                     <div class="quotaList"></div>
