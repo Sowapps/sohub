@@ -126,15 +126,24 @@ def session(fullscreen, corrected):
         try:
             # Only the disposable project and the synthetic local model key.
             # Slow startup can present either prompt after the first paint.
+            # The first trust screen may paint before the input handler is
+            # installed. Observe the same disposable prompt across two reads.
+            operator.read(3)
             answered=set()
             def ready(screen):
                 if 'Yes, I trust this folder' in screen and str(work) in screen:
                     if 'trust' not in answered and '❯ No, exit' in screen:
+                        operator.read(.4)
+                        if lines() != screen.split('\n'):
+                            return False
                         answered.add('trust')
                         mux('send-keys','-t','lead','Down','Enter')
                     return False
                 if 'Do you want to use this API key?' in screen:
                     if 'key' not in answered:
+                        operator.read(.4)
+                        if lines() != screen.split('\n'):
+                            return False
                         answered.add('key')
                         mux('send-keys','-t','lead','Up','Enter')
                     return False
