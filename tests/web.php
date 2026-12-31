@@ -5,6 +5,25 @@ declare(strict_types=1);
 use Sowapps\SoHub\Http\Web;
 use Symfony\Component\HttpFoundation\Request;
 
+$association = new Sowapps\SoHub\Http\AndroidAssociation(str_repeat('ab', 32));
+$links = '/.well-known/assetlinks.json';
+$public = $association->handle(Request::create($links));
+$f->check($public->getStatusCode() === 200 && json_decode($public->getContent(), true) === [[
+    'relation' => ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.use_as_origin'],
+    'target' => ['namespace' => 'android_app', 'package_name' => 'com.sowapps.sohub',
+        'sha256_cert_fingerprints' => [implode(':', array_fill(0, 32, 'AB'))]],
+]], 'Only the public Android association is present');
+$f->check($association->handle(Request::create($links.'?probe=1'))->getContent() === $public->getContent(),
+    'Query values never affect the public association');
+$head = $association->handle(Request::create($links, 'HEAD'));
+$f->check($head->getStatusCode() === 200 && $head->getContent() === '', 'No HEAD body');
+$f->check($association->handle(Request::create($links, 'POST', server: ['HTTP_X_HTTP_METHOD_OVERRIDE'=>'GET']))
+    ->getStatusCode() === 405, 'Only real reads are public');
+$f->check($association->handle(Request::create($links.'.other'))->getStatusCode() === 404,
+    'No neighbouring path');
+$f->check((new Sowapps\SoHub\Http\AndroidAssociation('invalid'))->handle(Request::create($links))
+    ->getStatusCode() === 404, 'Never echo malformed configuration');
+
 $web = new Web($f->registry, $f, 'https://hub.test');
 $browser = function (string $path, string $actor = 'phone', array $headers = [], ?array $body = null) use ($web, $f) {
     return $web->handle(Request::create('https://hub.test/app/'.$path, $body ? 'POST' : 'GET', server: $headers + [

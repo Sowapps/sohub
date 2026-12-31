@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Sowapps\SoHub\Http\AccountSite;
+use Sowapps\SoHub\Http\AndroidAssociation;
 use Sowapps\SoHub\Http\Api;
 use Sowapps\SoHub\Http\HubSite;
 use Sowapps\SoHub\Http\Mcp\Transport;
@@ -42,13 +43,8 @@ function handleRequest(Request $request): Response
     if (!$request->isSecure() || !in_array($origin, [$hub, $account, $mcp], true)) {
         return new Response('', 404);
     }
-    if ($origin === $hub && $request->getPathInfo() === '/.well-known/assetlinks.json') {
-        // Public by nature: tells the phone which signed application may show this site without an address bar.
-        $certificate = (string) getenv('SOHUB_ANDROID_CERT');
-        return $certificate === '' ? new Response('', 404) : new \Symfony\Component\HttpFoundation\JsonResponse([[
-            'relation' => ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.use_as_origin'],
-            'target' => ['namespace' => 'android_app', 'package_name' => 'com.sowapps.sohub', 'sha256_cert_fingerprints' => [$certificate]],
-        ]], 200, ['Cache-Control' => 'public, max-age=3600']);
+    if ($origin === $hub && $request->getPathInfo() === AndroidAssociation::PATH) {
+        return (new AndroidAssociation((string) getenv('SOHUB_ANDROID_CERT')))->handle($request);
     }
     $pdo = new PDO(getenv('SOHUB_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
     (new Sowapps\SoHub\Infrastructure\Recovery($pdo))->requireReady();
