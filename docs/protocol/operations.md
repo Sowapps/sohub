@@ -10,13 +10,14 @@ Each snapshot stands alone. A missing `lot` leaves the report ungrouped and clea
 
 ### Grouping for history readers
 
-The current conversation still displays individual reports. A reader that groups them can derive a view from the authorized message history using these rules.
+The [r6 conversation](../../web/lots.js) groups tagged reports. The viewer can select grouping by lot or by plan in session details, or follow the server setting. The default is by lot unless PHP receives `SOHUB_PROGRESS_DETAIL=plan`. These choices apply to presentation alone. Readers can derive the view from authorized history using these rules.
 
 - Within the same contact pair and conversation, group by opening UUID and `lot.id`. The opening is `in_reply_to` on an update and the message's own `id` on an independent opening. Never group across archived sessions or infer identity from text, order, time or a name.
+- In plan mode use the same grouping without the lot UUID. Only tagged reports participate. A later lot does not prove that earlier work succeeded. Keep the last authored state for past lots and reserve active animation for the exact current report.
 - Keep each untagged report separate by message ID. Deduplicate repeated pages by message ID. For a group, keep the position of its earliest loaded report and use its newest loaded snapshot in server order, including the display name. Recompute as more pages arrive. A group never consumes an unrelated message between reports.
 - Keep all source IDs addressable for links and replies. A live control requires the exact current contact, opening and `ongoing.report_id` among those messages. A lot UUID cannot address a progress request or select a pending decision. [Revalidate the decision](activity.md) before acting.
 
-Exercise [the history checks](../../tests/access/operations.php) with a wait, two same-name lots on different pages, an older sender and a different viewer. The [terminal](../../tests/test_mcp_client.py) and [remote channel](../../tests/standalone-channel.py) cases include partial objects that must be refused.
+Exercise [the history checks](../../tests/access/operations.php) and [browser cases](../../tests/access/lots.cjs) with a wait, two same-name lots on different pages, an older sender and a different viewer. The [terminal](../../tests/test_mcp_client.py) and [remote channel](../../tests/standalone-channel.py) cases include partial objects that must be refused. Confirm `lot` in the actual client's `sohub_post.operation` schema. An existing process can retain an earlier schema after a server upgrade. Until it supports the field, continue sending ordinary untagged reports.
 
 ## Message identity and history · v1.2.0-r34
 

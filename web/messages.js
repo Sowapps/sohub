@@ -372,8 +372,13 @@ const messageView = (() => {
         };
         if (details) information();
         else {
+            if (bubble.lotGroup) {
+                const text = element('div','','messageBody');
+                renderItem(text,item,chat,raw.get(chat).has(item.id));
+                workLots.details(dialog,bubble,item,chat,text);
+            }
             if (loading) dialog.append(element('p',pending.status,'holdReason'));
-            else contentActions(item,chat,dialog,heading,action);
+            else contentActions(item,chat,dialog,heading,action,bubble);
             if (!loading && reactions.available(chat,item)) action(t.react,()=>{
                 dialog.close();
                 reactions.open(chat,item);
@@ -444,7 +449,7 @@ const messageView = (() => {
         }
     }
 
-    function contentActions(item, chat, dialog, heading, action) {
+    function contentActions(item, chat, dialog, heading, action, bubble) {
         const choices = raw.get(chat);
         // What holds the message, and how to pass over it, come before everything else.
         if (sessions.canForce(item) && rights.includes('messages.send')) {
@@ -471,6 +476,7 @@ const messageView = (() => {
         action(choices.has(item.id) ? t.showMarkdown : t.showSource, () => {
             if (choices.has(item.id)) choices.delete(item.id);
             else choices.add(item.id);
+            if (bubble.lotGroup) return view.report(item,chat,bubble,true);
             dialog.close();
             const row = $('#history').querySelectorAll(':scope > article')[active.history.findIndex(other => other.id === item.id)];
             const target = (row?.planSlot ?? row)?.querySelector('.messageBody');
@@ -619,6 +625,10 @@ const messageView = (() => {
         },{passive:false});
     };
     view.actions = actions;
+    view.report = (item,chat,bubble,refresh=false) => {
+        if (!raw.has(chat)) raw.set(chat,new Set());
+        show(item,chat,bubble,bubble,null,refresh);
+    };
     view.formatted = (item,chat) => {
         const body = element('div','','messageBody');
         renderItem(body,item,chat,false);

@@ -1,0 +1,190 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
+'use strict';
+
+// Only the presentation is grouped. The history, receipts and reply targets keep all source IDs.
+const workLots = (() => {
+    let preference,liveRow;
+    for (const event of ['sohub-contact','sohub-ended'])
+        document.addEventListener(event,()=>{ liveRow = null; });
+    function level() {
+        const control = $('#progressLevel');
+        const fallback = $('#history').dataset.progressDefault === 'plan' ? 'plan' : 'lot';
+        if (preference === undefined) {
+            const owner = document.body.dataset.preferenceScope || document.documentElement.dataset.themeOwner;
+            const key = owner && 'sohub.progress.v1/'+owner;
+            preference = 'server';
+            try {
+                const saved = key && localStorage.getItem(key);
+                if (['plan','lot'].includes(saved)) preference = saved;
+            } catch {}
+            control.value = preference;
+            control.querySelector('[value=server]').textContent = t.progressServer+' · '+(fallback==='plan' ? t.progressPlan : t.progressLot);
+            control.onchange = () => {
+                preference = control.value;
+                try {
+                    if (!key) throw new Error();
+                    if (preference==='server') localStorage.removeItem(key);
+                    else localStorage.setItem(key,preference);
+                } catch { touch.say(t.progressTemporary); }
+                renderChat();
+            };
+        }
+        return preference==='server' ? fallback : preference;
+    }
+
+    function project(chat,history) {
+        const byPlan = level()==='plan';
+        const groups = new Map(), membership = new Map(), previous = new Map();
+        for (const row of history.children) {
+            if (row.lotGroup?.chat===chat) previous.set(row.lotGroup.key,row);
+        }
+        for (const item of chat.history) {
+            const lot = item.operation?.lot;
+            if (item.observed || !item.id || typeof item.text!=='string' || typeof lot?.name!=='string' || !stage(item).state
+                || !lot.name.trim() || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lot.id)) continue;
+            const opening = item.replyTo || item.id;
+            const key = JSON.stringify([chat.historyScope,item.earlier || chat.point.id,item.direction,opening,byPlan ? null : lot.id]);
+            if (!groups.has(key)) groups.set(key,{key,opening,byPlan,chat,reports:new Map(),row:previous.get(key)});
+            const group = groups.get(key);
+            if (!group.reports.has(item.id)) {
+                group.reports.set(item.id,item);
+                group.latest = item;
+            }
+            membership.set(item,group);
+        }
+        return membership;
+    }
+
+    function current(group, job) {
+        const {chat,opening,latest} = group;
+        return chat===active && !blocked && !latest.earlier && !chat.point.archived_at
+            && job?.id===opening && job.report_id===latest.id
+            && (!job.lot || job.lot.id===latest.operation.lot.id);
+    }
+
+    function title(group, item) {
+        if (!group.byPlan) return item.operation.lot.name;
+        const {chat,opening} = group;
+        if (!item.earlier && chat.ongoing?.id===opening) return chat.ongoing.title;
+        const answer = chat.history.find(row=>row.id===opening && row.earlier===item.earlier && row.decision);
+        return group.reports.get(opening)?.operation.title || (answer && questionBoard.summary(answer,chat.history)) || t.progressLevel;
+    }
+
+    function stage(item) {
+        const report = item.operation;
+        const state = {running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
+            cancelled:t.workCancelled,failed:t.workFailed}[report.state];
+        const label = [report.state==='running' && report.label ? null : state,report.label,
+            Number.isInteger(report.percent) ? report.percent+' %' : null].filter(Boolean).join(' · ');
+        return {state,label};
+    }
+
+    function paint(group, summary) {
+        const {row,latest} = group;
+        const snapshot = stage(latest);
+        const state = summary?.mode==='waiting' ? 'waiting' : latest.operation.state;
+        const caption = summary?.value || snapshot.label;
+        const heading = title(group,latest);
+        const time = new Date(latest.acceptedAt).toLocaleTimeString(document.documentElement.lang,
+            {hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+        const live = !!summary && !summary.job.pending && group.chat.authorized && navigator.onLine;
+        const review = live && pendingRequest(group.chat) && canWrite(group.chat.point);
+        const button = row.querySelector('.lotStep');
+        row.dataset.workState = state;
+        row.classList.toggle('lotLive',live && summary.mode==='running');
+        const name = [heading,summary?.mode==='waiting' ? t.workWaiting : snapshot.state,caption,time].join(' · ');
+        if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===latest.acceptedAt
+            && !!button.querySelector('.lotNext')===!!review) return;
+        const symbol = {running:'lotRunning',waiting:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss'}[state];
+        const lines = element('span','');
+        lines.append(element('strong',heading),element('span',caption));
+        const stamp = element('time',time);
+        stamp.dateTime = latest.acceptedAt;
+        button.setAttribute('aria-label',name);
+        button.replaceChildren(touch.icon(symbol),lines,stamp);
+        if (review) {
+            const next = touch.icon('details');
+            next.classList.add('lotNext');
+            button.append(next);
+        }
+    }
+
+    function row(group,summary) {
+        if (!group.row) {
+            const article = group.row = element('article','','lotProgress');
+            const button = element('button','','lotStep');
+            button.type = 'button';
+            button.setAttribute('aria-haspopup','dialog');
+            button.onclick = () => {
+                const {chat,latest,reports} = article.lotGroup;
+                if (blocked || active!==chat || !article.isConnected) return;
+                messageView.report(reports.get(chat.highlight?.id) || latest,chat,article);
+            };
+            article.append(button);
+            article.tabIndex = -1;
+        }
+        group.row.lotGroup = group;
+        group.row.querySelector('.sessionBoundary')?.remove();
+        paint(group,current(group,summary?.job) ? summary : null);
+        return group.row;
+    }
+
+    function details(dialog,bubble,item,chat,body) {
+        const group = bubble.lotGroup;
+        dialog.append(element('strong',item.operation.lot.name,'lotHeading'),element('p',stage(item).label));
+        if (group.reports.size>1) {
+            const select = element('select','','lotReports');
+            select.setAttribute('aria-label',t.progressReports);
+            let index = 0;
+            for (const report of group.reports.values()) {
+                const option = element('option',(++index)+' · '+stage(report).label);
+                option.value = report.id;
+                option.selected = report.id===item.id;
+                select.append(option);
+            }
+            select.onchange = () => {
+                const selected = bubble.lotGroup.reports.get(select.value);
+                if (selected && !blocked && active===chat) messageView.report(selected,chat,bubble,true);
+            };
+            dialog.append(select);
+        }
+        dialog.append(body);
+        const button = element('button','','lotAction');
+        button.type = 'button';
+        dialog.append(button);
+        const visit = chat.visit;
+        const intent = () => {
+            const shown = bubble.lotGroup;
+            if (shown.latest.id!==item.id || visit!==chat.visit || !bubble.isConnected || !chat.authorized
+                || !current(shown,chat.ongoing) || chat.ongoing.pending || !navigator.onLine
+                || !canWrite(chat.point) || recovery.pending(chat)) return null;
+            return pendingRequest(chat) ? 'reviewRequest' : 'askProgress';
+        };
+        // A refresh may withdraw a control. Never replace a review under the user's finger with a send.
+        const request = intent();
+        if (request) button.textContent = t[request];
+        button.refresh = () => {
+            if (!request || intent()!==request) button.hidden = true;
+        };
+        button.onclick = () => {
+            if (button.hidden || !dialog.open || !button.isConnected || intent()!==request) return;
+            dialog.close();
+            if (request==='reviewRequest') reviewRequest(chat);
+            else outbox.askProgress(chat,group.opening);
+        };
+        button.refresh();
+    }
+
+    function refresh(chat,summary) {
+        const dialog = $('#messageOptions');
+        if (dialog.open) dialog.querySelector('.lotAction')?.refresh();
+        if (active!==chat) return false;
+        const row = summary?.job?.report_id && Array.from($('#history').children)
+            .find(node=>node.lotGroup && current(node.lotGroup,summary.job));
+        if (liveRow && liveRow!==row && liveRow.isConnected) paint(liveRow.lotGroup,null);
+        liveRow = row;
+        if (row) paint(row.lotGroup,summary);
+        return !!row;
+    }
+    return {project,row,stage,details,refresh};
+})();

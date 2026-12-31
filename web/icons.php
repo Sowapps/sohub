@@ -49,7 +49,8 @@ $drawings = [
         'svg' => '<path d="M3 4h9l9 9-8 8-10-10zM7 8h.1"/>',
     ],
     'tick' => [
-        'uses' => ['tick' => 'Illustrate a tree item with the tick drawing'], 'dynamic' => true,
+        'uses' => ['tick' => 'Illustrate a tree item with the tick drawing',
+            'lotCompleted' => 'Show completed work in a progress report'], 'dynamic' => true,
         'svg' => '<path d="m4 12 5 5L20 6"/>',
     ],
     'eraser' => [
@@ -166,6 +167,10 @@ $drawings = [
     'outwardArrow' => [
         'uses' => ['link' => 'Open an external address'], 'dynamic' => true,
         'svg' => '<path d="M14 4h6v6M20 4 9 15M9 5H4v15h15v-5"/>',
+    ],
+    'workingArc' => [
+        'uses' => ['lotRunning' => 'Show active work in a progress report'], 'dynamic' => true,
+        'svg' => '<path d="M20 8a9 9 0 1 1-8-5"/>',
     ],
     'pause' => [
         'uses' => ['pause' => 'Pause live terminal updates or indicate waiting work'], 'dynamic' => true,
