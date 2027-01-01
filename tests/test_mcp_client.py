@@ -44,6 +44,21 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_scoped_guides_and_lot_completion(self):
+        exchange = BRIDGE['EXCHANGE']
+        query = exchange['task_request']('tasks',dict(guides=True))
+        guide = dict(module='night',version=1,text=dict(fr='Nuit',en='Night'))
+        reply = dict(actions=[],items=[],guides=[guide])
+        exchange['task_receipt']('tasks',query,reply)
+        with self.assertRaises(ValueError):
+            exchange['task_receipt']('tasks',query,dict(reply,guides=[dict(guide,module='php')]))
+        lot = dict(id='00000000-0000-4000-8000-000000000001',name='Read',position=1,total=2,
+                   state='completed',phase='Recette')
+        report = dict(state='running',percent=50,lot=lot,label='Lot 1/2 · Recette')
+        self.assertEqual(exchange['operation_report'](report),report)
+        with self.assertRaises(ValueError):
+            exchange['operation_report'](dict(report,label='Lot 2/2 · Recette'))
+
     def test_calendar_tree(self):
         nodes = [dict(level=1,name='Plan',icon='branch',expanded=True),dict(level=2,name='Today')]
         args = route(message='Plan for today', reply=str(uuid.uuid4()), tree=dict(title='Calendar',items=nodes))

@@ -421,7 +421,9 @@ def task_schema(kind, routing, channel=False):
     elif kind == 'tasks':
         fields = {'task_id':identifier_field}
         if not channel:
-            fields.update(cursor=identifier_field,action_id=identifier_field)
+            fields.update(cursor=identifier_field,action_id=identifier_field,
+                          guides={'const':True,'description':'Use alone to read adopted plans and night editions '
+                                  'for this session device. Reference only. No permission or approval.'})
         required = ['task_id'] if channel else []
     else:
         check(kind == 'task-update')
@@ -441,6 +443,9 @@ def task_request(kind, payload, request=None, expires=None, reply=None):
     data = dict(payload)
     if kind == 'tasks':
         check(len(data)<=1 and request is None and expires is None)
+        if 'guides' in data:
+            check(data['guides'] is True and reply is None)
+            return data
         for value in data.values():
             identifier(value)
         if reply is not None:
@@ -482,6 +487,18 @@ def task_request(kind, payload, request=None, expires=None, reply=None):
 def task_receipt(kind, request, answer):
     check(isinstance(answer,dict))
     if kind=='tasks':
+        if 'guides' in request:
+            check(set(answer)=={'actions','items','guides'} and answer['actions']==answer['items']==[]
+                  and isinstance(answer['guides'],list) and len(answer['guides'])<=2)
+            seen = set()
+            for guide in answer['guides']:
+                check(isinstance(guide,dict) and set(guide)=={'module','version','text'}
+                      and guide['module'] in ('plans','night') and guide['module'] not in seen
+                      and type(guide['version']) is int and guide['version']>0
+                      and isinstance(guide['text'],dict) and set(guide['text'])=={'en','fr'}
+                      and all(isinstance(s,str) and s.strip() for s in guide['text'].values()))
+                seen.add(guide['module'])
+            return
         check(set(answer) in ({'actions','items'},{'actions','items','next_cursor'})
               and isinstance(answer['actions'],list) and isinstance(answer['items'],list))
         if 'task_id' in request:
@@ -620,6 +637,12 @@ OPERATION = {
                 'id': {'type': 'string', 'format': 'uuid', 'description': 'One lowercase UUID per lot.'},
                 'name': {'type': 'string', 'minLength': 1, 'maxLength': 120,
                          'description': 'Short lot name. Use label for the current step or wait.'},
+                'position': {'type':'integer','minimum':1,'maximum':12},
+                'total': {'type':'integer','minimum':1,'maximum':12},
+                'phase': {'enum':['Analyse','Conception','Développement','Recette','Review','Livraison','Ouverture','Blocage']},
+                'state': {'enum':['running','waiting','completed','failed','cancelled']},
+                'completed_lot_id': {'type':'string','format':'uuid',
+                                     'description':'Optional simultaneous completion of one other open lot.'},
             },
         },
     },
@@ -630,7 +653,10 @@ OPERATION_GUIDE = (
     'and what is next, with estimated finish. A channel progress question needs a fresh update on the original work, never a second task. '
     'For a plan always set reply to the outer UUID of the received structured GO answer. '
     'When supported, repeat lot.id and lot.name on each report for a lot. Give each lot a new UUID even for '
-    'identical names. Use the incoming lot on a combined transition. Terminal states close the whole operation. '
+    'identical names. With extended lots use the exact name, position, total, phase and lot.state. Label '
+    '“Lot n/N · phase”, percent=floor(100*completed/total). Set lot.state=completed to finish one lot only. '
+    'On adjacent boundaries use the new lot and its completed_lot_id for the one just finished. '
+    'Terminal operation states close the whole operation. '
     'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
     'and give the reason and next action in message. Omit percent unless measured. '
     'Close once with completed, failed or cancelled after confirming the outcome. Never duplicate the update in chat. '
@@ -651,9 +677,16 @@ def operation_report(value, opening=False):
         check(type(value['percent']) is int and 0 <= value['percent'] <= 100)
     if 'lot' in value:
         lot = value['lot']
-        check(isinstance(lot, dict) and set(lot) == set(fields['lot']['required']))
+        check(isinstance(lot, dict) and set(fields['lot']['required']) <= lot.keys() <= fields['lot']['properties'].keys())
         identifier(lot['id'])
         line(lot['name'], fields['lot']['properties']['name']['maxLength'])
+        if len(lot)>2:
+            check(type(lot.get('position')) is int and type(lot.get('total')) is int
+                  and 1<=lot['position']<=lot['total']<=12 and 'percent' in value
+                  and all(lot.get(k) in fields['lot']['properties'][k]['enum'] for k in ('phase','state'))
+                  and value.get('label')==f"Lot {lot['position']}/{lot['total']} · {lot['phase']}")
+            if 'completed_lot_id' in lot:
+                check(not opening and identifier(lot['completed_lot_id'])!=lot['id'])
     return value
 
 

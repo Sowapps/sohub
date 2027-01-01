@@ -142,9 +142,30 @@ use Sowapps\SoHub\Protocol\Operation;
     $call(Operation::Send,$to+['content'=>$opening],409);
     $simulate($start,$instance,$key);
     $f->check($reply($done,'spoof',$start['id'])['isError'],'The recipient cannot complete the device operation');
-    $call(Operation::Send,['in_reply_to'=>$start['id'],'content'=>$progress('cancelled')],202);
+    $cancelled = $call(Operation::Send,['in_reply_to'=>$start['id'],'content'=>$progress('cancelled')],202);
+    $simulate($cancelled,$instance,$key);
     $f->check($current()===null,'Cancellation hides the summary without reviving older work');
     $call(Operation::Send,['in_reply_to'=>$start['id'],'content'=>$running],409);
+    $measured = fn ($lot,$position,$state,$percent,$overall='running',$extra=[]) =>
+        $progress($overall,['label'=>"Lot $position/2 · Recette",'percent'=>$percent,'lot'=>$lot+
+            ['position'=>$position,'total'=>2,'state'=>$state,'phase'=>'Recette']+$extra]);
+    $parallel = $measured($first,1,'running',0);
+    $parallel['operation']['title']='Parallel';
+    $begin = $call(Operation::Send,$to+['content'=>$parallel],202);
+    $simulate($begin,$instance,$key);
+    $update = fn ($body,$status=202) => $call(Operation::Send,['in_reply_to'=>$begin['id'],'content'=>$body],$status);
+    $update($measured($second,2,'running',0));
+    $update($progress('completed',['percent'=>100]),400);
+    $update($progress('running',['percent'=>95,'lot'=>$second]),400);
+    $update($measured($first,1,'completed',100,'completed'),400);
+    $update($measured($second,1,'completed',50),400);
+    $update($measured($first,1,'completed',50));
+    $f->check($current()['state']==='running' && $current()['lot']['state']==='completed',
+        'Explicit lot closure preserves the plan and the concurrent lot');
+    $update($measured($first,1,'running',50),400);
+    $update($measured($second,2,'completed',100));
+    $update($progress('completed',['percent'=>100]));
+    $f->check($current()===null,'The final explicit plan closure releases the pair');
     $expired = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$expired['id']]);
     $f->check($current()===null,'An undelivered expired operation cannot remain active');

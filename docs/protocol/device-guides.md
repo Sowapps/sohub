@@ -28,6 +28,8 @@ Check the returned device, module, decision, decision version, active version an
 
 ## Client and assistant retrieval
 
+On a paired Codex or Claude terminal, check the [current route](../agent.md#session-tools) and the loaded schema. Call `sohub_tasks` with that exact `contact` and `guides: true` alone. Direct session MCP uses `sohub_1_tasks_list_v1` with `guides: true`. The hub resolves the personal host device from the current session binding. On a shared host no personal guide is returned. The reply contains empty actions and items and a `guides` list limited to adopted `plans` and `night` editions. The authorizing phone cannot select a different device for this read. Check policy locally before applying any guidance. A missing selector on an older client, or the standalone reply-only channel, gives no access through this path.
+
 Use the existing authorized [device list](README.md) through HTTP `GET /api/v1/devices.list.v1` or the MCP tool `sohub_1_devices_list_v1`. Match the requested device ID, paging when needed. The optional `guides` array contains only adopted modules. For each, the integer `version` identifies the retained edition of `module`. Read `text.en` or `text.fr` as plain reference material. Use only a current authorized response. An absent selection, inaccessible device or unavailable read provides no guidance. Withdrawal stops subsequent retrieval. It cannot recall previous copies or establish what a client actually used.
 
 ## Upgrade and verification

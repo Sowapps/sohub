@@ -54,7 +54,8 @@ final readonly class OperationHistory
                     AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=p.id)
                     AND NOT EXISTS (SELECT FROM person_access WHERE actor_id=p.actor_id AND NOT usable)
             ), opening AS (
-                SELECT e.*, plan.id AS plan_id, plan.content #>> '{form,0,plan,title}' AS plan_title
+                SELECT e.*, plan.id AS plan_id, plan.content #>> '{form,0,plan,title}' AS plan_title,
+                    plan.content #> '{form,0,plan,lots}' AS plan_lots
                 FROM events e LEFT JOIN message plan ON e.report IS NULL AND plan.id=e.in_reply_to
                     AND plan.source_id=e.target_id AND plan.target_id=e.source_id
                     AND plan.channel='session' AND plan.content #> '{form,0,plan}' IS NOT NULL
@@ -62,7 +63,7 @@ final readonly class OperationHistory
                 WHERE plan.id IS NOT NULL OR (e.in_reply_to IS NULL AND e.report IS NOT NULL)
                 ORDER BY e.created_at DESC, e.id DESC LIMIT 1
             )
-            SELECT o.id, o.delivery, o.plan_id, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
+            SELECT o.id, o.delivery, o.plan_id, o.plan_lots, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
                 CASE WHEN o.plan_id IS NULL THEN o.source_id ELSE o.target_id END AS author,
                 coalesce((SELECT r.report FROM events r WHERE r.in_reply_to=o.id AND r.report IS NOT NULL
                     ORDER BY r.created_at DESC, r.id DESC LIMIT 1), o.report) AS report
@@ -71,8 +72,15 @@ final readonly class OperationHistory
             SQL,['context'=>$caller->id,'org'=>$caller->organization,'source'=>$caller->source,
                 'peer'=>$peer,'writing'=>$writing ? 'true' : 'false'])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
+        // Only a writer needs the full sequence. Include the independent opening itself.
+        $lots = $writing ? $this->db->run(<<<'SQL'
+            SELECT coalesce(jsonb_agg(content #> '{operation,lot}' ORDER BY created_at,id),'[]')
+            FROM message WHERE organization_id=? AND source_id=? AND (id=? OR in_reply_to=?)
+                AND content #> '{operation,lot,position}' IS NOT NULL
+            SQL, [$caller->organization,$row['author'],$row['id'],$row['id']])->fetchColumn() : '[]';
         return new OngoingWork($row['id'],$row['author'],$row['title'],$row['plan_id'],
             $row['report'] === null ? null : json_decode($row['report'],true,flags:JSON_THROW_ON_ERROR),$row['expired'],
-            $row['delivery']==='recorded');
+            $row['delivery']==='recorded',json_decode($lots,true,flags:JSON_THROW_ON_ERROR),
+            $row['plan_lots'] === null ? null : json_decode($row['plan_lots'],true,flags:JSON_THROW_ON_ERROR));
     }
 }

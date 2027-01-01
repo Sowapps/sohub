@@ -15,7 +15,12 @@ final class WorkProgress
         'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],
         'lot'=>[
             'type'=>'object','additionalProperties'=>false,'required'=>['id','name'],
-            'properties'=>['id'=>self::UUID,'name'=>self::LINE],
+            'properties'=>['id'=>self::UUID,'name'=>self::LINE,
+                'position'=>['type'=>'integer','minimum'=>1,'maximum'=>12],
+                'total'=>['type'=>'integer','minimum'=>1,'maximum'=>12],
+                'phase'=>['enum'=>['Analyse','Conception','Développement','Recette','Review','Livraison','Ouverture','Blocage']],
+                'state'=>['enum'=>['running','waiting','completed','failed','cancelled']],
+                'completed_lot_id'=>self::UUID],
             'description'=>'Repeat this UUID and display name for each report about the same lot within an operation.',
         ],
     ];
@@ -47,6 +52,13 @@ final class WorkProgress
             if ($line !== null && (!preg_match('/\S/u',$line) || preg_match('/[\p{C}\p{Zl}\p{Zp}]/u',$line))) {
                 throw Fault::invalid();
             }
+        }
+        $lot = $report->lot ?? null;
+        if ($lot && count((array)$lot)>2) {
+            if (!isset($lot->position,$lot->total,$lot->phase,$lot->state,$report->percent)
+                || $lot->position>$lot->total
+                || ($report->label ?? null)!=="Lot $lot->position/$lot->total · $lot->phase"
+                || ($lot->completed_lot_id ?? null)===$lot->id) throw Fault::invalid();
         }
     }
 }
