@@ -6,7 +6,7 @@ use Sowapps\SoHub\Application\ChatDocument;
 use Sowapps\SoHub\Infrastructure\{FilesystemImages,FormFiles};
 use Sowapps\SoHub\Protocol\{DocumentPage,Operation};
 
-(static function () use ($f,$redeem,$identify,$tool,$rpc,$send,$call,$write,$store,$deny,$issuer,$client): void {
+(static function () use ($f,$redeem,$identify,$tool,$rpc,$send,$call,$write,$store,$deny,$issuer,$client,$changeContent): void {
     $dir = sys_get_temp_dir().'/sohub-document-'.bin2hex(random_bytes(12));
     $before = getenv('SOHUB_IMAGE_DIR');
     mkdir($dir,0700);
@@ -14,8 +14,21 @@ use Sowapps\SoHub\Protocol\{DocumentPage,Operation};
     try {
         $token = $redeem(['chat'])['access_token'];
         $assistant = $f->registry->view($identify($token));
-        $set = fn ($on) => $f->sql('UPDATE assistant_channel SET documents_allowed=?::boolean WHERE consent_id=?',
-            [$on?'true':'false',$assistant->delegation]);
+        $checkContact = static function (bool $on) use ($call,$assistant,$f) {
+            $contacts = $call(Operation::Contacts,['contact_point_id'=>$assistant->source,'sessions'=>'continuous']);
+            $point = $contacts['items'][0];
+            $f->check($point['id']===$assistant->source && in_array('text.receive.v1',$point['capabilities'],true)
+                && in_array('documents.receive.v1',$point['capabilities'],true)===$on,
+                'Web contact keeps text and advertises documents only while allowed');
+        };
+        $checkContact(false);
+        $set = static function (bool $on) use ($changeContent,$f,$assistant,$checkContact) {
+            $revision = $f->sql('SELECT content_revision FROM assistant_channel WHERE consent_id=?',
+                [$assistant->delegation])->fetchColumn();
+            $f->check($changeContent($on?'enable-documents':'disable-documents',$revision,$assistant->delegation)===303,
+                'Owner changes document consent');
+            $checkContact($on);
+        };
         $sender = $f->registry->view($f->id('phone'));
         $files = new FormFiles($store,new FilesystemImages());
         $id = $f->id('assistant.document');

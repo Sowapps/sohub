@@ -1,6 +1,15 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 1 January 2027 · Focus session checks
+
+For the approved session integration the lead added four
+[focused groups](test-cost.md) where the previous release selection needed
+the wider archive suite. Existing gates and fallback remain in force.
+Check the preferred contracts and exclusions with
+`bash scripts/dev/checks.sh supervisor-unit`, then compare the release plan
+with the reviewed paths before running it.
+
 ## 1 January 2027 · Retain completed groups
 
 After an interruption lost a batch summary, the operator approved retaining

@@ -7,7 +7,9 @@
 - Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
 - Evidence: [Current behavior](../current/interactions.md)
 
-Deliver a structured question, form and plan. Reject obsolete, replayed and peer decisions. Isolate documents, verify recipient access and revocation and explain client limits.
+Verify discovery of the optional tools with a real provider and rendering
+on the intended phone. Confirm one structured answer after renewal, refusal of
+obsolete or replayed decisions and text fallback when file retrieval is unavailable.
 
 ## IN-012 Lot closure and shared rules
 
@@ -16,7 +18,8 @@ Deliver a structured question, form and plan. Reject obsolete, replayed and peer
 - Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
 - Evidence: [Current behavior](../current/interactions.md)
 
-Separate completion of one lot from completion of the plan. Preserve simultaneous work and flag missing reports. Give adopted versioned plan and night guides to authorized agents. Report lot number, operation type and measured percentage separately from deployment details.
+Verify the measured report format and retrieval of adopted plan and night guides
+on an upgraded agent. Check an existing legacy plan separately.
 
 The operator clarified during execution that each short operation outside a plan
 also needs one durable progress record, updated in place through its final state.

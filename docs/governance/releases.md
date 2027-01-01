@@ -11,6 +11,19 @@ capture controls. The final four cover delegated probes, guide retrieval,
 context usage and client setup. Studies, tests and documentation earn no credit.
 Check the physical phone and provider independently before claiming acceptance.
 
+The r13 integration contains 58/59 implemented journeys (98%). The remaining
+one is independently verifiable assistant identity. Renaming a shared consent
+does not identify the client. A provider with an independent binding or a
+dedicated grant per assistant is needed. Separate the [observed personal
+exchange](../../notes/handover/fox149-studies.md) from live peer acceptance.
+The latter still needs an exact pair, a peer subscription and a fresh receipt
+on the intended phone. No real pair was added by migration. Hardware checks
+and installation on third-party profiles remain outstanding.
+
+Keep the [dictation vocabulary](../spec/target/mobile.md) and [reporting
+obligation](../spec/target/interactions.md#in-012-lot-closure-and-shared-rules)
+for follow-up outside this denominator. No stable publication is implied.
+
 
 ## v1.3.0-r12 · Replies after an absence
 

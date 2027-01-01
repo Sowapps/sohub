@@ -3,9 +3,7 @@
 
 // Only the presentation is grouped. The history, receipts and reply targets keep all source IDs.
 const workLots = (() => {
-    let preference,liveRow;
-    for (const event of ['sohub-contact','sohub-ended'])
-        document.addEventListener(event,()=>{ liveRow = null; });
+    let preference;
     function level() {
         const control = $('#progressLevel');
         const fallback = $('#history').dataset.progressDefault === 'plan' ? 'plan' : 'lot';
@@ -101,8 +99,9 @@ const workLots = (() => {
         });
     }
 
-    function paint(group, summary) {
+    function paint(group, activity) {
         const {row,latest} = group;
+        const summary = current(group,activity?.job) ? activity : null;
         const lot = latest.operation.lot;
         const detailed = !group.byPlan && !!lot.state;
         const open = !latest.earlier && group.chat.ongoing?.id===group.opening;
@@ -129,7 +128,11 @@ const workLots = (() => {
         const review = live && pendingRequest(group.chat) && canWrite(group.chat.point);
         const button = row.querySelector('.lotStep');
         row.dataset.workState = state;
-        row.classList.toggle('lotLive',live && state==='running' && summary.mode==='running');
+        // A plan has one latest report, but each explicitly running lot owns its arc.
+        const animate = state==='running' && activity?.mode==='running' && group.chat.authorized
+            && navigator.onLine && !blocked && !activity.job?.pending
+            && (live || (parallel && activity.job?.id===group.opening));
+        row.classList.toggle('lotLive',!!animate);
         const name = distinct([heading,status,reason,summary?.notice,total,time]).join(' · ');
         if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===at
             && !!button.querySelector('.lotNext')===!!review) return;
@@ -165,7 +168,7 @@ const workLots = (() => {
         }
         group.row.lotGroup = group;
         group.row.querySelector('.sessionBoundary')?.remove();
-        paint(group,current(group,summary?.job) ? summary : null);
+        paint(group,summary);
         return group.row;
     }
 
@@ -223,12 +226,16 @@ const workLots = (() => {
         const dialog = $('#messageOptions');
         if (dialog.open) dialog.querySelector('.lotAction')?.refresh();
         if (active!==chat) return false;
-        const row = summary?.job?.report_id && Array.from($('#history').children)
-            .find(node=>node.lotGroup && current(node.lotGroup,summary.job));
-        if (liveRow && liveRow!==row && liveRow.isConnected) paint(liveRow.lotGroup,null);
-        liveRow = row;
-        if (row) paint(row.lotGroup,summary);
-        return !!row;
+        let found = false;
+        for (const row of $('#history').querySelectorAll('.lotProgress')) {
+            const group = row.lotGroup;
+            if (!group || group.chat!==chat) continue;
+            const selected = current(group,summary?.job);
+            if (selected || row.classList.contains('lotLive') || group.opening===chat.ongoing?.id)
+                paint(group,summary);
+            if (selected) found = true;
+        }
+        return found;
     }
     return {project,row,stage,details,refresh};
 })();

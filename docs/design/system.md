@@ -55,7 +55,7 @@ configured. Keep it separate from reading and sending.
 
 ## [Lot and overall progress](progress-r8.html)
 
-Retain the [blue entry](etapes-r35-bleu.html) at 3.25 rem with two lines of text and an 8 px gap. Stroke the 20 px icon in the state color with rounded ends and no fill. Only the current running arc spins, subject to reduced motion. Align tabular time and optional overall percentage at the trailing edge. Let the title and step truncate independently. Preserve the waiting chevron when review is available.
+Retain the [blue entry](etapes-r35-bleu.html) at 3.25 rem with two lines of text and an 8 px gap. Stroke the 20 px icon in the state color with rounded ends and no fill. Each [active lot](lots-r13.html#lots) spins independently while the plan is live, subject to reduced motion. Stop on wait or loss of activity. Only reported completion earns the green check. Align tabular time and optional overall percentage at the trailing edge. Let the title and step truncate independently. Preserve the waiting chevron when review is available.
 
 ## [Chat documents](documents-r8.html)
 

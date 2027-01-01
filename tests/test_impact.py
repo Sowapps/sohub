@@ -1,6 +1,7 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Contract decisions, independent of the delivery environment."""
 from pathlib import Path
+import re
 import runpy
 from unittest.mock import patch
 
@@ -16,6 +17,20 @@ assert set(trace(['draft'])) == {'terminal-draft'}
 assert set(trace(['release-version'])) == {'version-check'}
 assert set(trace(impact['ALLOWED'])) == impact['CATEGORIES'].keys() - {'manifest'}
 validate = impact['validate']
+for name, expected in {
+    'database/087_session_context.sql': {'restore','session-api','session-phone'},
+    'src/Link/TmuxPermission.php': {'session-ports','session-api','terminal-draft'},
+    'scripts/dev/mcp-install.py': {'session-mcp'},
+    'src/Infrastructure/TerminalCancel.php': {'session-api','session-phone','foxie-api'},
+    'src/Application/Actions.php': {'session-phone','message-receipts','session-mcp'},
+    'web/shell.php': {'session-phone','message-phone','foxie-api'},
+    'src/Http/Mcp/Tools.php': {'session-mcp','foxie-api','foxie-services'},
+}.items():
+    preferred = next(key for key, pattern in impact['ALLOWED'].items() if re.fullmatch(pattern, name))
+    groups = validate([name], {name:dict(contract=preferred, reason='Session changes')})
+    assert expected <= groups.keys(), name
+assert not re.fullmatch(impact['ALLOWED']['session-link'], 'src/Link/OtherAdapter.php')
+assert not re.fullmatch(impact['ALLOWED']['session-screen'], 'web/app.js')
 for name, contract in [('tests/access/message-recovery.cjs','message-recovery'),
                        ('src/Infrastructure/Queue/HeldMessages.php','message-lifetime'),
                        ('database/084_message_lifetime.sql','message-storage'),('scripts/dev/assistant_guide.service','assistant-transport'),

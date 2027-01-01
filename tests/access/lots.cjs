@@ -229,6 +229,12 @@ module.exports = async function lots(context,base) {
         ongoing=snapshot(right);
         await sync();
         assert.match(await steps.first().innerText(),/En parallèle/);
+        const spinning=page.locator('#history .lotLive');
+        assert.equal(await spinning.count(),2);
+        await page.evaluate(()=>workLots.refresh(active,{...workSummary(active),mode:'offline'}));
+        assert.equal(await spinning.count(),0);
+        await page.evaluate(()=>workLots.refresh(active,workSummary(active)));
+        assert.equal(await spinning.count(),2);
         const next=measured(2);
         next.content.operation.lot.completed_lot_id=first.id;
         next.content.operation.percent=33;
@@ -236,6 +242,8 @@ module.exports = async function lots(context,base) {
         ongoing=snapshot(next);
         await sync();
         assert.match(await steps.first().innerText(),/Terminé/);
+        assert.equal(await spinning.count(),1);
+        assert.equal(await page.locator('#history [data-work-state=completed].lotLive').count(),0);
         assert.match(await steps.first().innerText(),/33 %/);
         ongoing=null;
         items.unshift(report(undefined,'Arrêt','cancelled'));

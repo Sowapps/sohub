@@ -1,8 +1,10 @@
 # Resume here · 1 January 2027
 
-Start at [r12 and the next scope](../../docs/governance/releases.md).
-The first personal wake and reply succeeded. Recheck the renewed subscription
-and phone receipt separately. Do not replay an old message or activate an old
+Start at [the r13 candidate](../../docs/governance/releases.md).
+Compare the running revision with the candidate before relying on new rights.
+Read the [night studies](fox149-studies.md). A personal wake, reply and client
+receipt are recorded. The peer stream still needs an authorized relationship
+and independent proof on the phone. Do not replay an old message or activate an old
 trial. Check the [carried requirements](../../docs/spec/decisions-2027-01-01.md#night-review-and-carried-requests)
 and [decision procedure](../../docs/governance/decision-memory.md) even between
 plans. The following installation history applies only to its named revisions.

@@ -4,6 +4,11 @@
 
 ## Requests and reports
 
+In the per-lot view each explicitly running lot animates while the operation
+is live. Completion stops its own arc and shows a green check. Missing closure
+is distinct from a successful outcome. Reduced motion keeps the same labels.
+Individual agents still have to publish those states.
+
 The personal assistant's [account settings](../../design/assistant-content.html#assistants)
 separate questions and plans from [document access](../../assistant-documents.md).
 Both start disabled and apply to the shared connection. An enabled author can

@@ -1,6 +1,15 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Test effort and timing
 
+The focused release manifest can select four additional archived checks.
+`session-ports` exercises architecture and terminal cancellation adapters.
+`session-api` covers window controls, context and device guides.
+`session-mcp` verifies temporary client profiles, permissions and dispatch.
+`session-phone` covers peers, locations, session controls, lots and live
+terminal updates. Initial costs are estimates until measured. The terminal
+draft and recovery checks remain separate dependencies of the link and
+storage changes respectively.
+
 The operator asked to avoid repeating work after interruption. The lead
 added a provisional stamp for each direct success in the release runner.
 On resumption only a clean authorized release with matching inputs and the

@@ -52,9 +52,10 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
+    session-ports|session-mcp|session-api|session-phone) ;;
     tooling|browser-phone|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft) ;;
     recovery|interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|tooling|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|browser-phone|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|tooling|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft|session-ports|session-mcp|session-api|session-phone|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|browser-phone|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -111,7 +112,7 @@ unset SOHUB_TEST_CANCEL SOHUB_REMOTE_CYCLES SOHUB_TEST_OFFER SOHUB_TEST_NGINX SO
 # Archive and release checks always exercise their complete assigned share.
 if [[ "$action" != browser ]]; then unset SOHUB_BROWSER_ONLY SOHUB_BROWSER_PART; fi
 case "$action" in
-    foxie-api|foxie-services|terminal-draft) ;;
+    foxie-api|foxie-services|terminal-draft|session-ports|session-mcp|session-api) ;;
     *)
         export PW="$(dirname "$(realpath "$(command -v playwright)")")"
         export SOHUB_TEST_SHOTS=${record%.log}
@@ -122,7 +123,7 @@ case "$action" in
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft)
+    archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft|session-ports|session-mcp|session-api|session-phone)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -130,6 +131,15 @@ case "$action" in
         ;;
 esac
 case "$action" in
+    session-ports)
+        python3 -IB tests/architecture.py
+        php tests/port-driver.php
+        exit ;;
+    session-mcp)
+        python3 -IB tests/mcp-install.py
+        python3 -IB tests/test_mcp_client.py
+        python3 -IB tests/mcp-policy.py
+        exit ;;
     terminal-draft) python3 -IBu tests/terminal.py codex-wrap; exit ;;
     foxie-services)
         python3 -IB tests/assistant-tunnel.py
@@ -180,6 +190,12 @@ pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/p
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
+    session-api)
+        php tests/access.php --window
+        php tests/device-guides.php
+        php tests/access.php --guides ;;
+    session-phone)
+        SOHUB_BROWSER_ONLY=peers,locations,session-control,lots,terminal-live php tests/access.php --browser ;;
     message-receipts)
         php tests/run.php
         for area in actions activity late batch forms; do php tests/access.php "--$area"; done ;;

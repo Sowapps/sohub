@@ -7,6 +7,12 @@ import subprocess as sp
 # A dependency points from changed behavior to affected consumers. A caller of
 # a stable service exercises its own boundary without changing that service.
 CONSUMERS = {
+    'session-storage': {'session-controls','recovery'},
+    'session-link': {'session-controls','draft'},
+    'session-controls': {'session-screen','assistant-rights'},
+    'lot-progress': {'message-lifetime','session-screen','session-client'},
+    'assistant-content': {'assistant-rights','session-client'},
+    'shared-screen': {'assistant-consent','message-recovery','session-screen'},
     'message-storage': {'message-lifetime','recovery'},
     'message-lifetime': {'assistant-chat','message-recovery'},
     'assistant-storage': {'assistant-rights','recovery'},
@@ -17,6 +23,10 @@ CONSUMERS = {
     'supervision': {'supervisor-storage'},
 }
 CHECKS = {
+    'session-storage': {'session-api'}, 'session-controls': {'session-api'},
+    'session-link': {'session-ports'}, 'session-screen': {'session-phone'},
+    'lot-progress': {'message-receipts'}, 'session-client': {'session-mcp'},
+    'assistant-content': {'foxie-api'}, 'shared-screen': {'session-phone'},
     'message-storage': {'message-receipts'}, 'message-lifetime': {'message-receipts'},
     'message-recovery': {'message-phone'},
     'assistant-storage': {'foxie-api'}, 'assistant-rights': {'foxie-api'},
@@ -27,6 +37,8 @@ CHECKS = {
     'release-version': {'version-check'},
 }
 CATEGORIES = {
+    'session-api': 'functional', 'session-phone': 'functional',
+    'session-ports': 'integration', 'session-mcp': 'integration',
     'message-receipts': 'functional', 'message-phone': 'functional',
     'supervisor-unit': 'unit',
     'supervisor-integration': 'integration', 'foxie-services': 'integration',
@@ -36,13 +48,22 @@ CATEGORIES = {
 # Restrict where a focused contract can apply. A reason documents each
 # reviewed diff, including the scope of edits in a shared implementation.
 ALLOWED = {
+    # Prefer the specific consumers over the broader, shared PHP adapters.
+    'session-storage': r'database/087_session_context\.sql',
+    'session-link': r'(?:scripts/link|src/Link/(?:CancelChannel|Cancellation|ContextTarget|HttpsDeliveryTransport|HttpsEndpoint|NativeTranscript|TmuxCancellation|TmuxEditor|TmuxPermission)|tests/cancel)\.php|tests/architecture\.py',
+    'session-controls': r'(?:src/(?:Application/CancelRequests|Http/TerminalControls|Infrastructure/(?:DirectoryQuery|TerminalCancel|TerminalPermission|WebPush))|tests/access/(?:cancel|compact))\.php',
+    'session-client': r'(?:scripts/dev/mcp-install|scripts/remote/exchange|tests/(?:mcp-install|test_mcp_client))\.py',
+    'session-screen': r'web/(?:(?:attachments|cancel|capture-live|capture|lots|peers|pictures)\.js|(?:sessions|capture)\.css|dialogs\.php)|tests/access/(?:lots|peers|terminal-live|locations|session-control)\.cjs|docs/design/(?:assistant-peers|lots-r13|session-context|terminal-r13)\.html',
+    'shared-screen': r'web/(?:shell\.php|locales/(?:en|fr)\.json)',
+    'lot-progress': r'(?:src/(?:Application/(?:ActionStore|Actions|LotProgress|OngoingWork)|Infrastructure/(?:AgentActions|OperationHistory)|Protocol/(?:ActionContract|WorkProgress))|tests/access/(?:actions|operations))\.php',
+    'assistant-content': r'src/(?:Http/(?:Api|Mcp/Tools)|Protocol/(?:Contract|DocumentPage|ProjectContract)|Application/(?:AssistantDocuments|DocumentReader|ProjectStore|Projects|Registry))\.php',
     'message-storage': r'database/[0-9]+_message_lifetime\.sql|scripts/dev/queue\.sql',
     'message-lifetime': r'(?:src/(?:Application/(?:Access|Actions|Mailbox|MessageLifetime)|Infrastructure/(?:HostLink|DirectMessages|CurrentAccess|PendingReceipt|WebInbox|ConversationDirectory|Queue/HeldMessages)|Protocol/Operation)|tests/(?:run|message-lifetime|access/(?:actions|late|operations)))\.php',
     'message-recovery': r'web/(?:(?:app|scope|sessions|thread-drawer)\.js|conversation\.css|shell\.php|read-policy\.json)|tests/access/(?:browser|message-recovery|pending-menu|steady)\.cjs|docs/design/message-recovery\.html',
     'assistant-storage': r'database/[0-9]+_assistant_[a-z]+\.sql',
     'assistant-rights': r'(?:src/(?:Identity|Infrastructure)/[A-Za-z]+|src/Application/AssistantRights|src/Protocol/Operation|scripts/install)\.php',
     'assistant-chat': r'(?:src/(?:Http/Mcp|Infrastructure)/[A-Za-z]+|public/index|tests/access(?:/assistant[-a-z]*)?|tests/assistant-journey/(?:setup|fixture))\.php|tests/assistant-journey\.py',
-    'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-(?:consent|wake)|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json|web/account\.css',
+    'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-(?:consent|wake|identity)|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json|web/account\.css|docs/design/(?:assistant-content\.html|sohub\.png)',
     'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|src/Infrastructure/assistant-wake\.json|docker/compose\.forge\.yaml',
     'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|scripts/dev/assistant_(?:guide|service)\.(?:py|service)|tests/assistant-(?:tunnel|service|guide)\.py|scripts/dev/assistant-service\.json|docs/design/assistant-link\.html',
     'supervision': r'(?:scripts/dev|tests)/(?:adp|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',

@@ -51,6 +51,7 @@ def category(group):
 PRESENTATION = re.compile(r'web/[a-z][a-z0-9-]*\.css')
 # Initial estimates in seconds for ordering and admission. Charge actual elapsed time.
 COST = {'message-receipts': 80, 'message-phone': 90, 'supervisor-unit': 3, 'supervisor-integration': 6, 'foxie-api': 12, 'foxie-services': 3,
+        'session-phone': 55, 'session-api': 8, 'session-mcp': 5, 'session-ports': 2,
         'terminal-draft': 9, 'version-check': 1, 'tooling': 5, 'browser-phone': 45,
         'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
