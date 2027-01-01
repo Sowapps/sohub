@@ -21,7 +21,18 @@ $f->check($latest()['peer']==='granted' && $subscriptions->send($claimed)===0
     && count($receiver->attempts)===$beforePeers,'Another active dialogue cannot validate a withdrawn wake');
 $incoming = $tool($extra['credential'],Operation::PeerSend,
     $write('event.extra',['dialogue_id'=>$otherThread,'text'=>'Second']));
+// A retry deadline controls the write, never the wake for an accepted message.
+$f->sql("UPDATE assistant_subscription SET starts_at=now()-interval '3 days',expires_at=now()
+    WHERE id=?",[$peerHandle]);
+$f->sql("UPDATE agent_dialogue_message SET created_at=now()-interval '2 days',
+    expires_at=now()-interval '47 hours' WHERE id=?",[$incoming['id']]);
+$queue->tick();
+$f->check(count($receiver->attempts)===$beforePeers,'No expired callback');
+$f->check($subscribe($peerStream)['result']['id']===$peerHandle,'Resume the exact peer subscription');
+$beforePeers = count($receiver->attempts);
+$queue->tick();
 $queue->tick();
 $f->check(count($receiver->attempts)===$beforePeers+1
     && json_decode($receiver->attempts[$beforePeers][1],true)['data']['message_id']===$incoming['id'],
     'A second explicit pair still wakes its assistant after the first pair is withdrawn');
+require __DIR__.'/assistant-subjects.php';

@@ -160,12 +160,14 @@ $f->check($unread['message_id']===$signal['id'], 'Webhook acceptance does not ac
 $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]
     + $write('event.accept',['delivery_id'=>$unread['id']]));
 $f->check(!$tool($access,Operation::Inbox,['scope'=>'all'])['items'],'Only explicit receipt consumes the delivery');
-$expireTrial($signal['id']);
-$expireTrial($missed['id']);
-$f->check($latest()['latest']==='receipt recorded' && count($both)===2,'Deadline preserves an explicit receipt');
 $record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
 $leased = ['id'=>$accepted['id'],'sealed'=>$record,'context'=>$subject->id,
     'message_id'=>$signal['id'],'occurred'=>$event['timestamp']];
+$f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===6,
+    'A receipt arriving before dispatch cancels the outstanding personal callback');
+$expireTrial($signal['id']);
+$expireTrial($missed['id']);
+$f->check($latest()['latest']==='receipt recorded' && count($both)===2,'Deadline preserves an explicit receipt');
 $f->sql('UPDATE assistant_channel SET events_allowed=false WHERE consent_id=?',[$subject->delegation]);
 $f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===6,
     'Event withdrawal between claim and dispatch blocks the leased callback');

@@ -47,6 +47,17 @@ See [permission cases](../../../tests/permission.php),
 [notification checks](../../../tests/access/worker.cjs) and
 [paused playback](../../../tests/access/terminal-live.cjs).
 
+## Assistant recovery
+
+[Delayed subscription recovery](../../../tests/access/assistant-event-peers.php)
+on the same destination retains the original start and receipts. Accepted
+agent messages survive their write deadline. An explicit withdrawal removes
+the corresponding authority. The [queue](../../../src/Infrastructure/AssistantWakeQueue.php)
+and [delivery check](../../../src/Infrastructure/AssistantSubscriptions.php)
+reevaluate the exact incoming reference before dispatch.
+[Delegated messages](../../assistant-peer.md) use the agent pair and never
+the operator's identity. Physical display is a separate observation.
+
 [Current scope](README.md) · [Outstanding differences](../target/sessions.md)
 
 ## SE-006 Terminal zoom

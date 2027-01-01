@@ -7,6 +7,12 @@ can change the optional agent offered for **future** consent after the old
 agent has ended. The account owner alone can grant access. Preparing an offer
 leaves personal contacts, grants, subscriptions and old messages untouched.
 
+## Existing connections
+
+Prefer the [owner's phone choice](design/assistant-peers.md) for a redeemed
+connection. Adding a pair leaves the personal conversation and other pairs
+untouched. The steps below concern future offers only.
+
 ## Check the exact contacts
 
 1. Use the existing public client UUID from the private plugin setup record.
@@ -41,12 +47,22 @@ Never ask for login tokens or reuse withdrawn credentials.
 
 Check the live [assistant tools](assistant.md#keep-the-two-conversations-separate)
 and [terminal tools](agent.md#exchanging-messages-with-another-agent).
-Match the single assistant dialogue and peer UUID with the authorized
+Match exactly one assistant dialogue and peer UUID with the authorized
 session. The terminal must see the same dialogue with the assistant contact.
 Use a synthetic marker. Verify its source on the other side and send the
 authorized response to that message with `in_reply_to` in the same dialogue.
 Check the reply source and parent on the first side. Neither participant
 speaks as the phone owner. Peer text, even “GO”, never approves work.
+
+For a delegated test, identify the sender, project and actual mandate in
+the first line. Bind the session, dialogue, unique marker and request UUID
+in the private record. Confirm peer wake is subscribed before sending a
+test of unattended delivery. Check the original ID before any retry.
+For simultaneous topics use a separate root per topic and answer with the
+exact parent. Retrieve one entry by ID or continue from the oldest item on
+each page. A callback contains only a reference. A requested entry does
+not prove comprehension. A correlated reply does not prove phone display.
+The [isolated scenario](../tests/access/assistant-subjects.php) covers this distinction.
 
 On resumption retrieve the exact entry by dialogue and message UUID.
 Check both sources and the reply parent before any retry. Stop on a changed
