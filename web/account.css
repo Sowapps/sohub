@@ -38,6 +38,7 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .rows { margin: 0; padding: 0; list-style: none; }
 .rows li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-weight: 600; }
 .rows li:last-child { border-bottom: 1px solid var(--line); }
+.rows .wake { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; }
 .rows small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 .group { display: flex; flex-direction: column; gap: 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

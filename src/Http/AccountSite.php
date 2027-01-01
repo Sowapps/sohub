@@ -205,6 +205,13 @@ final readonly class AccountSite
                 $delegations->withdraw($login, $data->get('grant', ''));
                 return new RedirectResponse('/home', 303);
             }
+            $eventsAvailable = \Sowapps\SoHub\Infrastructure\AssistantSubscriptions::configured($this->db) !== null;
+            if (in_array($action, ['enable-events', 'disable-events'], true)) {
+                $enable = $action === 'enable-events';
+                if ($path !== '/home' || ($enable && !$eventsAvailable)) throw Fault::denied();
+                $delegations->setEvents($login, $data->get('grant', ''), $enable);
+                return new RedirectResponse('/home#assistants', 303);
+            }
             $grants = $delegations->listing($actor);
             if ($action === 'logout') {
                 $this->accounts->logout($login, $data->get('session'));
@@ -227,7 +234,7 @@ final readonly class AccountSite
                 }
                 $direct = !$post && $app['kind'] === 'hub' && count($organizations) === 1;
                 $chat = $assistant ? (new \Sowapps\SoHub\Identity\AssistantRegistration($this->db))->offer($app['id'], $actor) : null;
-                $events = $chat && \Sowapps\SoHub\Infrastructure\AssistantSubscriptions::configured($this->db);
+                $events = $chat && $eventsAvailable;
                 if (!$events && $post && in_array('events', $data->all('tools'), true)) throw Fault::denied();
                 if ($chat) {
                     $organizations = array_values(array_filter($organizations,

@@ -93,13 +93,46 @@ final readonly class Delegations
     public function listing(string $actor): array
     {
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
-                a.last_used_at, ch.peer_allowed, string_agg(o.operation, ', ' ORDER BY o.operation) AS tools
+                a.last_used_at, ch.peer_allowed, ch.events_allowed,
+                EXISTS (SELECT FROM assistant_subscription s WHERE s.consent_id=a.id
+                    AND s.stream='personal' AND s.expires_at>clock_timestamp()) AS subscribed,
+                EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)
+                    AND NOT EXISTS (SELECT FROM unavailable_session u WHERE u.contact_id=ch.contact_id) AS connected,
+                string_agg(o.operation, ', ' ORDER BY o.operation) AS tools
             FROM assistant_consent a JOIN access_context c ON c.id = a.context_id
             LEFT JOIN assistant_channel ch ON ch.consent_id=a.id
             JOIN relying_party r ON c.client_id = r.id JOIN allowed_operation o ON o.context_id = c.id
             LEFT JOIN organization_name n ON n.organization_id = c.organization_id
             WHERE c.represented_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-            GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
+            GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed, ch.events_allowed, ch.contact_id
+            ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** A fresh owner decision changes only event delivery for this connection. */
+    public function setEvents(string $login, string $id, bool $enabled): void
+    {
+        if (!Uuid::isValid($id)) throw Fault::hidden();
+        $this->db->transaction(function () use ($login, $id, $enabled) {
+            $accounts = new Accounts($this->db);
+            $actor = $accounts->person($login)['actor_id'];
+            $result = $this->db->run(<<<'SQL'
+                UPDATE assistant_channel ch SET events_allowed = ?::boolean
+                FROM assistant_consent a JOIN access_context c ON c.id=a.context_id
+                WHERE ch.consent_id=a.id AND a.id=? AND c.represented_id=?
+                  AND c.revoked_at IS NULL AND c.expires_at>clock_timestamp()
+                  AND (NOT ?::boolean OR (
+                    EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)
+                    AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=ch.contact_id)
+                  ))
+                RETURNING ch.consent_id
+                SQL, [$enabled?'true':'false',$id,$actor,$enabled?'true':'false']);
+            if (!$result->fetchColumn()) throw Fault::hidden();
+            if (!$enabled) {
+                // Cascades to the retry queue. Enabling again needs a new subscription.
+                $this->db->run('DELETE FROM assistant_subscription WHERE consent_id=?', [$id]);
+            }
+            $accounts->event($actor, $enabled ? 'assistant_events_enabled' : 'assistant_events_disabled', $id);
+        });
     }
 
     public function withdraw(string $login, string $id): void

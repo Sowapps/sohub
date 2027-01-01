@@ -131,18 +131,31 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             </a></li>
         <?php endforeach ?>
         </ul></div>
-        <div class="group"><h2><?= $t('yourAssistants') ?></h2>
+        <div class="group" id="assistants"><h2><?= $t('yourAssistants') ?></h2>
             <?php if (!$grants): ?><p class="soft"><?= $t('noAssistants') ?></p><?php endif ?>
             <ul class="rows">
             <?php foreach ($grants as $grant): ?>
                 <li><span><?= $e($grant['name']) ?><small><?= $e($grant['organization']) ?> ·
                     <?= $grant['peer_allowed'] === null
                         ? $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']]))
-                        : $t($grant['peer_allowed'] ? 'chatWithPeer' : 'chatGrant') ?>
+                        : $t($grant['peer_allowed'] ? 'chatWithPeer' : 'chatExisting') ?>
                     · <?= $e($grant['last_used_at'] ?? $copy['neverUsed']) ?></small></span>
                 <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
-                </form></li>
+                </form>
+                <?php if ($grant['events_allowed'] !== null && ($grant['events_allowed'] || ($eventsAvailable && $grant['connected']))):
+                    $enabled = $grant['events_allowed'];
+                    $status = !$enabled ? 'wakeOff' : (!$eventsAvailable || !$grant['connected'] ? 'wakeUnavailable'
+                        : ($grant['subscribed'] ? 'wakeActive' : 'wakePending')); ?>
+                <form method="post" class="wake" action="/home">
+                    <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
+                    <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                    <strong><?= $t($status) ?></strong>
+                    <small><?= $t('wakeDisclosure') ?></small>
+                    <button class="<?= $enabled ? 'quiet ' : '' ?>small" name="action" value="<?= $enabled ? 'disable-events' : 'enable-events' ?>"><?= $t($enabled ? 'wakeDisable' : 'wakeEnable') ?></button>
+                </form>
+                <?php endif ?>
+                </li>
             <?php endforeach ?>
             </ul>
         </div>

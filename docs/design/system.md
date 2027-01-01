@@ -1,5 +1,11 @@
 # Visual system · proposal
 
+### Assistant wake
+
+Reuse account rows and compact buttons. Group the connection, permission,
+and subscription state. Use an explicit verb for each action. Keep the
+revocation button visually separate. See [the French example](assistant-wake.php).
+
 ## [Assistant setup](assistant-link.html)
 
 Use the SH mark, ordered steps, a single blue active marker and a compact

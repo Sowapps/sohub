@@ -1,5 +1,12 @@
 # Interface guide
 
+## [Wake permission](assistant-wake.php)
+
+Put permission and subscription status beside the existing assistant in the account.
+Keep removing the entire grant separate from turning off alerts. Explain what
+leaves the service. Show a waiting state until a subscription exists. Subscribing
+does not prove a read or a response.
+
 ## [Connecting an assistant](assistant-link.html)
 
 Show one next action from verified evidence. Keep the four stages in order on

@@ -64,6 +64,12 @@ Resolve the actor, represented person, client and organization from verified aut
 
 ## AC-008 Private assistant connection
 
+Offer a separate, reversible event permission on the existing connection
+without changing the conversation or other rights. Accept destinations
+announced during subscription under operator trust policy. Verify natural
+browser expiry and explicit revocation separately. Exercise at least two
+independent provider configurations and verify actual autonomous receipt.
+
 - Status: approved
 - Horizon: v1.3.0-r10
 - Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)

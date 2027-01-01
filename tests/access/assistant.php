@@ -28,6 +28,7 @@ $f->check($context->operations === [Operation::Send, Operation::History, Operati
 $deny(fn () => $f->registry->call($id, Operation::Devices, (object) []));
 $deny(fn () => $f->registry->call($id, Operation::Peers, (object) []));
 $deny(fn () => $f->registry->dialogues($id));
+require __DIR__.'/assistant-permission.php';
 
 $pair = $redeem(['chat','peer']);
 $token = $pair['access_token'];
