@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import runpy
 import socket
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -58,7 +59,7 @@ class Boundary(unittest.TestCase):
             left.settimeout(1)
             left.sendall('\r\n'.join(lines).encode())
             left.shutdown(socket.SHUT_WR)
-            bridge['Bridge'](right, ('127.0.0.1', 1234), SimpleNamespace(client=CLIENT))
+            bridge['Bridge'](right, ('127.0.0.1', 1234), SimpleNamespace(client=CLIENT, observer=getattr(self,'observer',None)))
             right.close()
             with HTTPResponse(left) as result:
                 result.begin()
@@ -158,6 +159,42 @@ class Boundary(unittest.TestCase):
             self.assertGreaterEqual(self.request('GET', '/mcp', (auth,))[0], 400)
         self.assertEqual(self.request('POST', '/mcp', (AUTH,), '{}')[0], 415)
         self.factory.assert_not_called()
+
+    def test_forwarding_metadata_does_not_control_mcp_routing(self):
+        headers = (AUTH, 'Content-Type: application/json', 'X-Forwarded-Extra: discard',
+                   'X-Forwarded-Host: example.invalid', 'X-Forwarded-Proto: http')
+        self.assertEqual(self.request('POST', '/mcp', headers, '{}')[0], 200)
+        actual = self.backend.request.call_args.args[3]
+        self.assertEqual(actual['Host'], 'sohub-mcp.forge.sowapps.com')
+        self.assertEqual({k:v for k,v in actual.items() if k.lower().startswith('x-forwarded-')},
+                         {'X-Forwarded-Proto':'https'})
+        for bad in ('x-forwarded-extra: duplicate', 'Cookie: x', 'Forwarded: host=invalid',
+                    'X-SoHub-Assistant-Client: other', AUTH):
+            self.assertEqual(self.request('POST','/mcp',headers+(bad,), '{}')[0],400)
+        self.assertEqual(self.request('POST','/mcp',headers[1:], '{}')[0],401)
+        self.assertEqual(self.submit('/token',CODE,'X-Forwarded-Extra: x')[0],400)
+        self.factory.assert_called_once()
+
+    def test_local_diagnosis_is_bounded_and_contains_no_payload(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'observations.json'
+            self.observer = bridge['Observations'](path)
+            self.backend.getresponse.return_value = upstream(body=b'{"result":{"tools":[]}}')
+            self.request('POST','/mcp',(AUTH, 'Content-Type: application/json'), '{}')
+            self.request('GET','/mcp')
+            self.backend.getresponse.return_value = upstream(body=json.dumps(TOKENS).encode())
+            self.submit('/token', REFRESH)
+            snapshot = json.loads(path.read_text())
+            self.assertEqual(snapshot['tools/list']['tools'],0)
+            self.assertEqual(snapshot['tools/list']['stage'],'upstream')
+            self.assertEqual(snapshot['/mcp']['status'],401)
+            self.assertEqual(snapshot['refresh_token']['status'],200)
+            self.assertNotIn(SECRET,path.read_text())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            bridge['Observations'](path)
+            self.assertEqual(json.loads(path.read_text()),{})
+            self.observer = Mock(side_effect=OSError())
+            self.assertEqual(self.request('GET','/mcp')[0],401)
 
     def test_exchange_refresh_revoke(self):
         for path, form in (('/token', CODE), ('/token', REFRESH), ('/revoke', REVOKE)):

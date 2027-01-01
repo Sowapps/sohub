@@ -1,5 +1,14 @@
 # Release scope and deferred work
 
+## v1.3.0-r10 · Durable private assistant
+
+The [approved change](../spec/decisions-2027-01-01.md#durable-connection)
+adds four journeys to the 30 delivered with r9. Track unattended transport,
+renewable account consent, guided recovery and verification of dialogue
+through the connected service separately. Baseline 30/34 (88%). Keep the
+[live evidence](../spec/target/access.md#ac-008-private-assistant-connection)
+separate from implementation. Development host only.
+
 ## v1.3.0-r9 · Private assistant candidate
 
 1 January 2027 · The approved [private experiment](../spec/target/access.md#ac-008-private-assistant-connection)

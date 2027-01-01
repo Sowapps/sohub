@@ -10,7 +10,9 @@ import json
 from pathlib import Path
 import re
 import runpy
-from threading import BoundedSemaphore
+from tempfile import NamedTemporaryFile
+from threading import BoundedSemaphore, Lock
+from time import time
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import UUID
 
@@ -185,6 +187,49 @@ def forward(method, path, headers, body):
         connection.close()
 
 
+class Observations:
+    """Keep only the latest result per fixed stage in the private runtime directory."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = Lock()
+        self.results = {}
+        self.save()
+
+    def save(self):
+        with NamedTemporaryFile('w', dir=self.path.parent, delete=False) as out:
+            try:
+                json.dump(self.results, out)
+                out.close()
+                Path(out.name).replace(self.path)
+            finally:
+                Path(out.name).unlink(missing_ok=True)
+
+    def __call__(self, event):
+        key = event.get('method') or event.get('grant') or event['path']
+        with self.lock:
+            self.results[key] = dict(event, at=int(time()))
+            self.save()
+
+
+def outcome(path, status, stage, body, method=None, grant=None):
+    # Never retain arbitrary paths, HTTP fields, names, credentials or message contents.
+    event = dict(path=path, status=status, stage=stage)
+    if path == '/token' and grant in ('authorization_code', 'refresh_token'):
+        event['grant'] = grant
+    if path == MCP and body:
+        rpc = json.loads(body)
+        if method in ('initialize', 'tools/list', 'tools/call'):
+            event['method'] = method
+        result = rpc.get('result')
+        error = rpc.get('error')
+        if isinstance(result, dict) and isinstance(result.get('tools'), list):
+            event.update(method='tools/list', tools=len(result['tools']))
+        if isinstance(error, dict) and type(error.get('code')) is int:
+            event['error'] = error['code']
+    return event
+
+
 class Bridge(BaseHTTPRequestHandler):
     timeout = 10
 
@@ -228,11 +273,21 @@ class Bridge(BaseHTTPRequestHandler):
             raise Refused()
         return body
 
+    def validate_proxy_headers(self):
+        # Tunnel clients attach routing hints to tool requests. They are never
+        # copied by mcp_headers. Reject ambiguous fields before authentication.
+        for name in self.headers:
+            if name.lower().startswith('x-forwarded-'):
+                if self.path != MCP or self.command != 'POST':
+                    raise Refused()
+                header(self.headers, name)
+
     def dispatch(self):
+        self.validate_proxy_headers()
         if (self.request_version not in ('HTTP/1.0', 'HTTP/1.1')
                 or self.requestline != f'{self.command} {self.path} {self.request_version}'
                 or self.headers.defects or header(self.headers, 'Host') != HOST
-                or any(name.lower().startswith(('x-sohub-', 'x-forwarded-')) for name in self.headers)
+                or any(name.lower().startswith('x-sohub-') for name in self.headers)
                 or any(name in self.headers for name in (
                     'Forwarded', 'X-Original-URL', 'X-Rewrite-URL', 'X-HTTP-Method-Override',
                     'Origin', 'Referer', 'Cookie', 'Transfer-Encoding', 'Content-Encoding', 'Expect'))):
@@ -243,6 +298,7 @@ class Bridge(BaseHTTPRequestHandler):
             body = self.request_body(JSON, MAX_MCP)
             if body is not None:
                 headers['Content-Type'] = JSON
+            self.stage = 'upstream'
             return forward(self.command, MCP, headers, body)
         if 'Authorization' in self.headers:
             raise Refused()
@@ -251,21 +307,34 @@ class Bridge(BaseHTTPRequestHandler):
             return 200, {'Content-Type': JSON}, json.dumps(DOCUMENTS[self.path]).encode()
         if self.path in ('/token', '/revoke') and self.command == 'POST':
             body = self.server.client.form(self.path, self.request_body(FORM, MAX_OAUTH))
+            self.grant = dict(parse_qsl(body.decode('ascii'))).get('grant_type')
+            self.stage = 'upstream'
             return forward('POST', self.path, {'Content-Type': FORM}, body)
         raise Refused(404)
 
     def handle_route(self):
+        self.stage = 'bridge'
+        self.grant = None
         try:
             response = self.dispatch()
         except Refused as refused:
             response = refused.status, {}, b''
+        observer = getattr(self.server, 'observer', None)
+        if observer and self.path in (MCP, '/token', '/revoke'):
+            try:
+                observer(outcome(self.path, response[0], self.stage, response[2],
+                                 self.headers.get('Mcp-Method'), self.grant))
+            except OSError:
+                # Losing diagnostics must never trigger replay of a committed effect.
+                pass
         self.reply(*response)
 
     do_GET = do_POST = do_DELETE = handle_route
 
 
 class Loopback(ThreadingHTTPServer):
-    def __init__(self, client):
+    def __init__(self, client, observer=None):
+        self.observer = observer
         self.client = client
         self.slots = BoundedSemaphore(8)
         super().__init__(LISTEN, Bridge)

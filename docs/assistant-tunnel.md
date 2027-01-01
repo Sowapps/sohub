@@ -52,6 +52,19 @@ ambiguous requests, a saturated listener and a lost response.
 
 ## Limits
 
+On a tool POST the provider can append proxy metadata. The
+[bridge](../scripts/dev/assistant_tunnel.py) checks for duplicates and discards
+all such hints before selecting the fixed backend. Never infer identity,
+permissions, host or protocol from them. Other routes still reject those hints.
+The [boundary tests](../tests/assistant-tunnel.py) cover both cases.
+
+The optional private snapshot retains one time and HTTP outcome per stage,
+with a tool count or protocol error when available. Starting the bridge clears
+that snapshot. A discovery challenge before login is expected. A token success
+followed by a local 400 never reached the application. An upstream 401 needs
+a grant check. An empty successful catalogue is distinct from a missing probe.
+Even five tools returned to the provider do not prove availability in a Dot.
+
 Local discovery is a fixed projection for this public client. There is no
 dynamic registration, browser route or general forwarding. The bridge
 accepts eight concurrent connections, one request each, with ten seconds

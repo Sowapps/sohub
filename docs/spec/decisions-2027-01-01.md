@@ -1,5 +1,21 @@
 # Decisions · 1 January 2027
 
+## Durable connection
+
+**Operator decision.** Replace the time-limited trial with a private service.
+Never charge real money. Use only promotional credit and stop before activation
+if a paid overrun cannot be ruled out. No public route or infrastructure team
+intervention. Preserve the existing registration if compatible. A withdrawn
+grant remains withdrawn. Wait for fresh personal consent without imposing a
+countdown. Show a mask for every character during secret input.
+
+**Supervisor decision.** Separate readiness, consent, tool discovery, receipt
+and reply. Show one actionable step in a French guide. Retain the registered
+phone destination across browser changes. On removal of an optional peer
+hide its choice and reject any request to grant it. Test simulated recovery
+independently. Require a real reply and resumption with the workstation off,
+and record provider identity and wake as distinct observations.
+
 ## Private assistant
 
 **Explicit operator decision.** Prepare one cloud assistant for a phone trial

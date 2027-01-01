@@ -65,9 +65,14 @@ Resolve the actor, represented person, client and organization from verified aut
 ## AC-008 Private assistant connection
 
 - Status: approved
-- Horizon: v1.3.0-r9
-- Source: [1 January decision](../decisions-2027-01-01.md#private-assistant)
+- Horizon: v1.3.0-r10
+- Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)
 - Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
+
+Verify service recovery without retyping the key, safe rotation and cost
+enforcement. Keep the existing registration usable for personal consent
+from either browser after a test peer leaves. Guide the operator from
+the last proved stage without exposing credentials or replaying effects.
 
 Qualify a private connection, organization-specific consent and renewal,
 two isolated conversations, recovery after interruption, notification,
