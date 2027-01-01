@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class Web
 {
-    private const string VERSION = 'v1.3.0-r10';
+    private const string VERSION = 'v1.3.0-r11';
     public const string RELEASE = self::VERSION;
     private const string ROOT = __DIR__.'/../../web/';
 

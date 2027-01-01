@@ -76,6 +76,7 @@ x-runtime: &runtime
     SOHUB_PUSH_PEM: ${SOHUB_PUSH_PEM:-}
     SOHUB_PUSH_CONTACT: ${SOHUB_PUSH_CONTACT:-}
     SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}
+    SOHUB_EVENT_CALLBACK_DOMAINS: ${SOHUB_EVENT_CALLBACK_DOMAINS:-}
   security_opt: [no-new-privileges:true]
   depends_on:
     database:

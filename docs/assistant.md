@@ -96,13 +96,29 @@ must be explicitly selected in a new consent.
 ## Optional events
 
 Follow [MCP Events](https://developers.openai.com/plugins/build/mcp-events).
-Obtain the exact, dedicated HTTPS callback origin from the provider
-administrator first. Set `SOHUB_EVENT_CALLBACK_ORIGIN` on the application
-and worker only after approval. Leave it empty if unknown, multi-tenant
-with untrusted endpoints or inaccessible. No wildcard, user information,
-path, port or trailing slash. Check public IPv4 connectivity, TLS trust
-and the installation notification key. Consent with notification selected
-is separate from text access. Old grants remain unchanged.
+Choose an operator-approved destination policy on both application and
+worker. Prefer a dedicated HTTPS origin in `SOHUB_EVENT_CALLBACK_ORIGIN`
+without user information, path, port or trailing slash. An explicit value
+takes precedence, even if invalid. When a provider supplies its destination
+only at subscription time, leave the origin empty and configure
+`SOHUB_EVENT_CALLBACK_DOMAINS` with comma-separated lower-case DNS names.
+This trusts each name and **all** its subdomains. Only use zones under
+provider control. Exclude public suffixes, wildcards, shared hosting and
+zones delegated to untrusted tenants. With neither setting, wake is off.
+Check public IPv4 connectivity, TLS trust and the installation notification
+key. Never use an OAuth redirect or the tunnel ID as the destination.
+
+On the account site open `/home#assistants`. Select **Allow wake** beside
+the connected assistant. The owner can disable wake there even after a
+configuration failure. Turning it off deletes subscriptions and retries,
+preserving text access and the thread. No automatic upgrade of old grants.
+For a shared connection this permission applies to all assistants using it.
+The waiting state means that no current personal subscription exists.
+After granting permission, ask the provider in the desired conversation to
+monitor new personal messages, fetch them, acknowledge and reply once.
+Refresh discovery if it had cached a catalogue without events. Send a new
+test only after the account shows a subscription. An older inbox message
+does not trigger a retroactive event.
 
 On initialize or discovery, look for events, then list subscriptions
 available with `events/list`. Request `message.created` for one stream,

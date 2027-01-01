@@ -18,6 +18,21 @@ and record provider identity and wake as distinct observations.
 
 ## Private assistant
 
+### Event delivery on an existing connection
+
+**Operator.** Keep the same conversation and let the owner control wake
+without changing unrelated rights. Use the same event contract for
+compatible clients across providers. Require an unattended receipt and
+one correlated reply before claiming operational success.
+
+**Implementation.** Support verified provider-supplied destinations with
+an opt-in hostname policy as an alternative to an exact origin. Preserve
+the existing origin precedence. Distinguish consent, subscription,
+transport, message receipt and reply. See [current](current/access.md#optional-assistant-wake)
+and [outstanding provider evidence](target/access.md#ac-008-private-assistant-connection).
+
+### Initial scope
+
 **Explicit operator decision.** Prepare one cloud assistant for a phone trial
 with the workstation off. Use the existing development installation, with no
 infrastructure team intervention, public route or change to the Forge gateway.

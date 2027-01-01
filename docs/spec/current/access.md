@@ -56,6 +56,15 @@ deduplicate different requests by text.
 
 ## Optional assistant wake
 
+The [owner's account](../../../web/account.php) can grant or remove
+notifications on a connected conversation without replacing its contact.
+The [permission checks](../../../tests/access/assistant-permission.php)
+exercise refusal, preservation of the text grant and deletion on withdrawal.
+The [destination policy](../../assistant.md#optional-events) supports an
+exact HTTPS origin or an explicitly configured provider domain list.
+Account-backed dispatch survives expiry of the initial browser view while
+the account grant and phone binding remain valid.
+
 With a configured receiver and explicit event consent, the
 [subscription adapter](../../../src/Infrastructure/AssistantSubscriptions.php)
 supports discovery, verification, refresh and removal per stream.

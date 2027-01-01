@@ -1,5 +1,15 @@
 # Release scope and deferred work
 
+## v1.3.0-r11 · Assistant wake
+
+1 January 2027. Two journeys added to 34 (34/36, 94%). Separate wake
+permission on an existing contact and verified provider-supplied
+destinations with account-backed delivery bring implementation to
+36/36 (100%). [Decision](../spec/decisions-2027-01-01.md#event-delivery-on-an-existing-connection).
+Real provider subscription and unattended receipt remain separate
+[field evidence](../spec/target/access.md#ac-008-private-assistant-connection).
+No new APK functionality. No production rollout or stable release.
+
 ## v1.3.0-r10 · Durable private assistant
 
 The [approved change](../spec/decisions-2027-01-01.md#durable-connection)

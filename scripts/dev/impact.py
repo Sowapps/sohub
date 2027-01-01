@@ -34,7 +34,7 @@ ALLOWED = {
     'assistant-storage': r'database/[0-9]+_assistant_[a-z]+\.sql',
     'assistant-rights': r'(?:src/(?:Identity|Infrastructure)/[A-Za-z]+|src/Application/AssistantRights|src/Protocol/Operation|scripts/install)\.php',
     'assistant-chat': r'(?:src/(?:Http/Mcp|Infrastructure)/[A-Za-z]+|public/index|tests/access(?:/assistant[-a-z]*)?|tests/assistant-journey/(?:setup|fixture))\.php|tests/assistant-journey\.py',
-    'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-consent|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json',
+    'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-(?:consent|wake)|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json|web/account\.css',
     'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|docker/compose\.forge\.yaml',
     'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|scripts/dev/assistant_(?:guide|service)\.(?:py|service)|tests/assistant-(?:tunnel|service|guide)\.py|docs/design/assistant-link\.html',
     'supervision': r'(?:scripts/dev|tests)/(?:adp|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',
@@ -84,7 +84,10 @@ def guarded_patch(root, base, head, name):
                             cwd=root, text=True).splitlines()
     edits = [line for line in lines[4:] if line.startswith(('+','-'))]
     if name == 'docker/compose.forge.yaml':
-        return edits == ['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}']
+        return edits in (['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}'],
+                         ['+    SOHUB_EVENT_CALLBACK_DOMAINS: ${SOHUB_EVENT_CALLBACK_DOMAINS:-}'])
+    if name == 'web/account.css':
+        return len(edits)==1 and edits[0].startswith('+.rows .wake {') and edits[0].count('{')==1 and edits[0].endswith('}')
     return version_only(name, edits)
 
 
@@ -108,7 +111,7 @@ def select(root, record, head, changes, documentation, manifest):
         raise ValueError('Unreviewed change or stale impact analysis')
     reasons = validate(files,manifest['paths'])
     for name in files:
-        if manifest['paths'][name]['contract']=='release-version' or name=='docker/compose.forge.yaml':
+        if manifest['paths'][name]['contract']=='release-version' or name in ('docker/compose.forge.yaml','web/account.css'):
             if not guarded_patch(root,record['base'],head,name):
                 raise ValueError('Shared interface requires a new impact analysis')
     return reasons

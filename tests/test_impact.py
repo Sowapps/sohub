@@ -14,6 +14,8 @@ assert set(trace(['release-version'])) == {'version-check'}
 assert set(trace(impact['ALLOWED'])) == impact['CATEGORIES'].keys() - {'manifest'}
 validate = impact['validate']
 for name, contract in [('scripts/dev/assistant_guide.service','assistant-transport'),
+                       ('web/account.css','assistant-consent'),
+                       ('docs/design/assistant-wake.php','assistant-consent'),
                        ('docs/design/assistant-link.html','assistant-transport'),
                        ('tests/assistant-journey/fixture.php','assistant-chat')]:
     assert validate([name],{name:dict(contract=contract,reason='Private assistant')}) == trace([contract])
