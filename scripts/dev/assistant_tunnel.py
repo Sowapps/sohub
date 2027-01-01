@@ -4,6 +4,7 @@
 
 import argparse
 from dataclasses import dataclass
+from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -30,6 +31,8 @@ FORM = 'application/x-www-form-urlencoded'
 JSON = 'application/json'
 MAX_MCP = 1024 * 1024
 MAX_OAUTH = 8192
+PERSONAL = frozenset(f'sohub_1_messages_{operation}_v1'
+                     for operation in ('send', 'list', 'get', 'inbox', 'receive'))
 
 # Harpoon discovers the local machine routes through the first authorization
 # server. Browser authorization and the returned "iss" remain on the account.
@@ -194,6 +197,7 @@ class Observations:
         self.path = path
         self.lock = Lock()
         self.results = {}
+        self.active_bearer = None
         self.save()
 
     def save(self):
@@ -205,9 +209,18 @@ class Observations:
             finally:
                 Path(out.name).unlink(missing_ok=True)
 
-    def __call__(self, event):
+    def __call__(self, event, *, bearer=None):
         key = event.get('method') or event.get('grant') or event['path']
         with self.lock:
+            if event['path'] == '/token' and event['status'] == 200:
+                self.active_bearer = bearer
+            if key == 'authorization_code' and event['status'] == 200:
+                # Never reuse the previous grant's tool results for a new consent.
+                self.results.clear()
+            if key == 'tools/list' and self.active_bearer and self.active_bearer != bearer:
+                # Another token's response can finish after the new code exchange.
+                # Never turn an ambiguous success into a prompt to send a message.
+                event = dict(path=MCP, stage='uncertain', status=event['status'], method=key)
             self.results[key] = dict(event, at=int(time()))
             self.save()
 
@@ -224,7 +237,11 @@ def outcome(path, status, stage, body, method=None, grant=None):
         result = rpc.get('result')
         error = rpc.get('error')
         if isinstance(result, dict) and isinstance(result.get('tools'), list):
-            event.update(method='tools/list', tools=len(result['tools']))
+            tools = result['tools']
+            names = {tool['name'] for tool in tools if isinstance(tool, dict)
+                     and isinstance(tool.get('name'), str)}
+            event.update(method='tools/list', tools=len(tools),
+                         personal=len(tools) == len(PERSONAL) and names == PERSONAL and 'nextCursor' not in result)
         if isinstance(error, dict) and type(error.get('code')) is int:
             event['error'] = error['code']
     return event
@@ -323,7 +340,16 @@ class Bridge(BaseHTTPRequestHandler):
         if observer and self.path in (MCP, '/token', '/revoke'):
             try:
                 method = self.headers.get('Mcp-Method') if self.command == 'POST' else None
-                observer(outcome(self.path, response[0], self.stage, response[2], method, self.grant))
+                event = outcome(self.path, response[0], self.stage, response[2], method, self.grant)
+                if self.path == MCP and self.command == 'POST':
+                    event.setdefault('method', 'tool-post')
+                bearer = None
+                if self.path == '/token' and response[0] == 200:
+                    bearer = 'Bearer ' + json.loads(response[2])['access_token']
+                elif self.path == MCP:
+                    bearer = self.headers.get('Authorization')
+                # Only a transient fingerprint reaches the observer lock, never the snapshot.
+                observer(event, bearer=sha256(bearer.encode()).digest() if bearer else None)
             except OSError:
                 # Losing diagnostics must never trigger replay of a committed effect.
                 pass

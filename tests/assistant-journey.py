@@ -53,6 +53,7 @@ class AssistantJourney(unittest.TestCase):
         self.settings = self.exchange([bridge.RESOURCE, bridge.ISSUER])
         self.client = bridge.Client(self.settings['client_id'], self.settings['redirect_uri'])
         self.names = self.settings['tools']
+        self.assertEqual(bridge.PERSONAL, {self.names[op] for op in PERSONAL})
         # The real bridge validates the full upstream response. Replace only
         # its network hop, including after an intentional post-commit failure.
         self.backend = self.enterContext(patch.object(bridge, 'HTTPConnection')).return_value

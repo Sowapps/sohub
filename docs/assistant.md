@@ -194,6 +194,13 @@ Keep the registration and plugin after an error. When prompted, use the
 connected account's Reconnect action. Refresh tools once after consent.
 Never use a discovery result as proof of the Dot's identity or wake.
 
+For the latest non-silent incoming message, the diagnostic distinguishes
+one correlated reply after receipt from multiple replies. A follow-up
+can be legitimate but requires inspection before certifying a single answer.
+Never infer receipt from a provider response alone. A new successful code
+exchange clears prior tool observations. The guide expects the complete
+personal operation set in one catalogue and no peer or event selection.
+
 Run `python3 -IB scripts/dev/assistant.py loopback` on the host after starting
 the bridge. It expects local discovery and machine endpoints with the
 canonical browser issuer. An unavailable listener requires checking the
