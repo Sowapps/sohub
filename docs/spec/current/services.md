@@ -22,6 +22,16 @@ After the [30 December outage report](../../specification-sources.md#gateway-ava
 
 Before a Forge gateway replacement the deployer checks the candidate configuration and public files as the gateway user in a disposable, network-isolated [Compose service](../../../docker/compose.forge.yaml). A failed check preserves the serving gateway and its mounted files. The [recovery check](../../../scripts/dev/deploy.py) requires a successful application manifest with the expected identity and start URL.
 
+## Scoped project inventory
+
+[Assistant project declarations](../../assistant-projects.md) expose only
+the projects published to a live consent for the exact organization and
+person. Service state is a dated observation. A separate bounded grant
+allows one disposable switch change and restoration. The [contract](../../../src/Protocol/ProjectContract.php)
+accepts no host command or service write. The [isolated scenario](../../../tests/access/assistant-projects.php)
+includes withdrawal during a write. No automatic discovery, live service
+monitoring or administrative interface is included.
+
 ## Boundaries for connected services
 
 The [application ports](../../architecture.md) separate business policies from callers and adapters. HTTP and MCP expose permitted operations. Work queued for delivery still needs a current host assignment and a fresh dispatch. The [worker](../../../scripts/worker.php) reconciles pending work. A queued identifier alone cannot authorize an external effect. Check [port substitution](../../../tests/ports.php), [queue tests](../../../tests/queue.php) and [dependency checks](../../../tests/architecture.py).

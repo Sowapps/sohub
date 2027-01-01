@@ -34,6 +34,11 @@ try {
         fwrite(STDOUT, $account.'/recover#'.$secret."\n");
         exit;
     }
+    if (($argv[1] ?? null)==='--assistant-project') {
+        $publisher = new Sowapps\SoHub\Infrastructure\AssistantProjectAdmin($db);
+        echo json_encode($publisher->run(array_slice($argv,2)),JSON_THROW_ON_ERROR)."\n";
+        exit;
+    }
     if ($argc === 3 && $argv[1] === '--assistant-status') {
         $diagnostic = new Sowapps\SoHub\Infrastructure\AssistantDiagnostic($db);
         echo json_encode($diagnostic->inspect($argv[2]),JSON_THROW_ON_ERROR)."\n";

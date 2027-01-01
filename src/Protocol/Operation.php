@@ -60,6 +60,9 @@ enum Operation: string
     case Reactions = 'messages.reactions.v1';
     case React = 'messages.react.v1';
 
+    case Projects = 'projects.list.v1';
+    case ProjectTrial = 'projects.trial.v1';
+
     private const array RESOLUTION = ['enum' => ['handled', 'closed']];
 
     public const int PROTOCOL = 1;
@@ -128,12 +131,13 @@ enum Operation: string
     public function writes(): bool
     {
         return ($this->managed() && !in_array($this, [self::Preferences, self::Observe, self::Inbox, self::PairReview, self::Tokens, self::Members, self::Locks], true))
-            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve, self::React,
+            || in_array($this, [self::Send, self::Dispatch, self::Acknowledge, self::PeerSend, self::Resolve, self::React, self::ProjectTrial,
                 self::Declare, self::UpdateTask, self::Execute, self::Respond, self::Launch, self::ControlRun], true);
     }
 
     public function input(): array
     {
+        if ($this===self::Projects || $this===self::ProjectTrial) return ProjectContract::input($this);
         if ($this->launch()) return LaunchContract::input($this);
         if ($this->action()) return ActionContract::input($this);
         if ($this->managed()) {
@@ -221,6 +225,7 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this===self::Projects || $this===self::ProjectTrial) return ProjectContract::output($this);
         if ($this->launch()) return LaunchContract::output($this);
         if ($this->action()) return ActionContract::output($this);
         if ($this->managed()) {

@@ -184,6 +184,12 @@ final readonly class CurrentAccess implements Access
                     [$row['delegation_id'], $row['source_id'], $row['client_id'], $person->actor,
                         $person->organization, $person->source])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
                 $rights = AssistantRights::effective($person, $rights, $binding['peer_allowed']);
+                // Independent, versioned project declarations. A generic
+                // stored operation or chat consent alone grants neither.
+                if ($person->canChooseTiming()) {
+                    $offers = new ProjectOffers($this->db);
+                    array_push($rights,...$offers->operations($row['delegation_id'],$person));
+                }
             } else {
                 $rights = array_filter($rights, static fn ($op) => in_array($op, [Operation::Devices, Operation::Contacts], true)
                     && in_array($op, $person->operations, true));
@@ -211,6 +217,7 @@ final readonly class CurrentAccess implements Access
         // Derived rights cannot be acquired through a stored grant.
         $permitted = static fn (Operation $op): bool => match (true) {
             $chat => in_array($op, $rights, true),
+            $op===Operation::Projects || $op===Operation::ProjectTrial => false,
             $op === Operation::Original => $host && in_array(Operation::Poll, $rights, true)
                 && in_array(Operation::Dispatch, $rights, true),
             in_array($op, [Operation::React, Operation::Reactions], true) => $reactions,
