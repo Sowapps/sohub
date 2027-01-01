@@ -226,6 +226,12 @@ final readonly class AccountSite
                         'state' => $query['state'], 'iss' => $this->issuer->origin]), 303);
                 }
                 $direct = !$post && $app['kind'] === 'hub' && count($organizations) === 1;
+                $chat = $assistant ? (new \Sowapps\SoHub\Identity\AssistantRegistration($this->db))->offer($app['id'], $actor) : null;
+                if ($chat) {
+                    $organizations = array_values(array_filter($organizations,
+                        static fn ($org) => $org['id'] === $chat['organization_id']));
+                    if (!$organizations) throw Fault::denied();
+                }
                 if ($direct || $action === ($assistant ? 'allow' : 'open')) {
                     $org = $direct ? $organizations[0]['id'] : $data->get('organization', '');
                     $code = $this->issuer->authorize($login, $query, $org, $direct ? [] : $data->all('tools'));

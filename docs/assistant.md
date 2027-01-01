@@ -40,3 +40,21 @@ result. A public HTTPS token URL that redirects to a portal will still fail.
 
 Keep runtime credentials in the client or protected host secret store.
 Never paste them into messages, tool arguments, project files or test logs.
+
+## Dedicated trial registration
+
+After confirming the plugin callback and the operator's test endpoint,
+run `php scripts/install.php --assistant-chat CALLBACK ORGANIZATION_ID PHONE_CONTACT_ID TEST_PEER_ID`
+in the configured application environment. Record the returned public
+client identifier in the plugin. Choose a disposable, outbound-enabled
+session of the same phone, never a project by name. Use the same signed-in
+browser as the registered phone for consent. A different login needs its
+own SoHub phone session. The callback must be unique. Do not repurpose a
+directory client. No tool may ask for the bearer or the browser cookie.
+
+Review the [consent screen](design/assistant-consent.php). Grant the
+personal conversation first. The distinct peer checkbox is optional.
+Any assistant able to use this installation may use the granted rights.
+If individual assistant identity is required, stop before consenting.
+Use synthetic messages until provider isolation has been verified.
+Run `php tests/access.php --assistant` against a disposable test database.

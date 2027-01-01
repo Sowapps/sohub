@@ -151,7 +151,16 @@ final readonly class CurrentAccess implements Access
             if ($person->actor !== $row['represented_id'] || $person->organization !== $row['organization_id']) {
                 throw Fault::denied();
             }
-            $rights = array_filter($rights, static fn ($op) => in_array($op, [Operation::Devices, Operation::Contacts], true)
+            $scope = [Operation::Devices, Operation::Contacts];
+            if ($row['source_id']) {
+                if (!$this->db->run('SELECT 1 FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+                    WHERE ch.consent_id=? AND ch.contact_id=? AND ch.client_id=? AND r.owner_id=?
+                        AND r.organization_id=? AND r.phone_id=? FOR SHARE',
+                    [$row['delegation_id'], $row['source_id'], $row['client_id'], $person->actor,
+                        $person->organization, $person->source])->fetchColumn()) throw Fault::denied();
+                $scope = [Operation::Send, Operation::History, Operation::Message];
+            }
+            $rights = array_filter($rights, static fn ($op) => in_array($op, $scope, true)
                 && in_array($op, $person->operations, true));
         }
         if ($kind === 'personal') {
@@ -229,6 +238,9 @@ final readonly class CurrentAccess implements Access
 
     public function target(Context $caller, string $contactId): array
     {
+        if ($caller->channel === 'assistant' && $caller->source && !$this->db->run(
+            'SELECT 1 FROM assistant_registration WHERE client_id=? AND phone_id=? FOR SHARE',
+            [$caller->client, $contactId])->fetchColumn()) throw Fault::hidden();
         if (!$this->db->run(
             'SELECT 1 FROM allowed_contact WHERE context_id = ? AND contact_id = ? FOR SHARE',
             [$caller->id, $contactId],

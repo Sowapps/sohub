@@ -21,3 +21,8 @@ writes or rights to a named assistant on the strength of a display name.
 is required for live qualification. The ability to call a tool does not
 demonstrate an unattended wake. Keep the local, provider and physical phone
 results distinct. Do not start a polling task without separate authority.
+
+**Supervisor interpretation.** Bind the trial to an installation and one
+registered phone. A visible connection label must not assert an individual
+assistant identity. Use independent consent for the exact test peer.
+Recheck account, organization and phone when granting or using access.

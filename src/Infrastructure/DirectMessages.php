@@ -30,6 +30,9 @@ final readonly class DirectMessages implements Mailbox
     public function record(Context $caller, stdClass $write, ?string $category = null, bool $silent = false): Outcome
     {
         $input = $write->input;
+        if ($caller->channel === 'assistant' && array_diff(array_keys((array) $input->content), ['type', 'version', 'text'])) {
+            throw Fault::denied();
+        }
         $session = $category === null && $this->db->run(
             "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
         )->fetchColumn();

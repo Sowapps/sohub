@@ -19,13 +19,17 @@ final readonly class Delegations
 
     public function allow(array $user, string $org, string $client, string $resource, array $tools): string
     {
-        if (!$tools || array_diff($tools, array_keys(self::TOOLS)) || !Uuid::isValid($org)) {
+        $registration = new AssistantRegistration($this->db);
+        $chat = $registration->offer($client, $user['actor_id']);
+        if (!$tools || array_diff($tools, $chat ? ['chat', 'peer'] : array_keys(self::TOOLS)) || !Uuid::isValid($org)
+            || ($chat && ($chat['organization_id'] !== $org || !in_array('chat', $tools, true)))) {
             throw Fault::invalid();
         }
         $owner = $this->db->run('SELECT c.* FROM web_login w JOIN access_context c ON c.id = w.context_id
             WHERE w.login_id = ? AND c.actor_id = ? AND c.organization_id = ? AND c.revoked_at IS NULL
-            AND c.expires_at > clock_timestamp() AND c.source_id IS NOT NULL ORDER BY c.expires_at DESC LIMIT 1 FOR SHARE',
-            [$user['id'], $user['actor_id'], $org])->fetch(PDO::FETCH_ASSOC);
+            AND c.expires_at > clock_timestamp() AND c.source_id = coalesce(?::uuid, c.source_id)
+            ORDER BY c.expires_at DESC LIMIT 1 FOR SHARE',
+            [$user['id'], $user['actor_id'], $org, $chat['phone_id'] ?? null])->fetch(PDO::FETCH_ASSOC);
         if (!$owner) {
             throw Fault::denied();
         }
@@ -40,7 +44,10 @@ final readonly class Delegations
                 'consent' => $id, 'deadline' => $owner['expires_at'], 'budget' => $owner['budget_id']]);
         $this->db->run('INSERT INTO assistant_consent (id, owner_id, context_id, resource) VALUES (?,?,?,?)',
             [$id, $person->id, $context, $resource]);
-        foreach (array_unique($tools) as $tool) {
+        if ($chat) {
+            $registration->reserve($chat, $person, $id, $context, $actor, in_array('peer', $tools, true));
+        }
+        foreach ($chat ? [] : array_unique($tools) as $tool) {
             $op = self::TOOLS[$tool];
             if (!in_array($op, $person->operations, true)) {
                 throw Fault::denied();
@@ -75,12 +82,13 @@ final readonly class Delegations
     public function listing(string $actor): array
     {
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
-                a.last_used_at, string_agg(o.operation, ', ' ORDER BY o.operation) AS tools
+                a.last_used_at, ch.peer_allowed, string_agg(o.operation, ', ' ORDER BY o.operation) AS tools
             FROM assistant_consent a JOIN access_context c ON c.id = a.context_id
+            LEFT JOIN assistant_channel ch ON ch.consent_id=a.id
             JOIN relying_party r ON c.client_id = r.id JOIN allowed_operation o ON o.context_id = c.id
             LEFT JOIN organization_name n ON n.organization_id = c.organization_id
             WHERE c.represented_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-            GROUP BY a.id, r.name, n.name, c.organization_id ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
+            GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function withdraw(string $login, string $id): void

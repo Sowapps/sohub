@@ -34,6 +34,10 @@ try {
         fwrite(STDOUT, $account.'/recover#'.$secret."\n");
         exit;
     }
+    if ($argc === 6 && $argv[1] === '--assistant-chat') {
+        echo (new Sowapps\SoHub\Identity\AssistantRegistration($db))->register(...array_slice($argv, 2))."\n";
+        exit;
+    }
     if ($argc === 4 && in_array($argv[1], ['--app','--assistant'], true)) {
         $kind = $argv[1] === '--app' ? 'app' : 'assistant';
         if ($kind === 'assistant' && !in_array($argv[2], ['Claude','ChatGPT','Codex'], true)) {

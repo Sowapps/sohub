@@ -1,5 +1,12 @@
 # Visual system · proposal
 
+## [Assistant consent](assistant-consent.php)
+
+Use the account card, organization field, optional checkboxes and refusal
+action. Show the provider identity boundary before asking for access.
+Name the exact test peer separately. Never preselect a permission or show
+directory scopes for a conversation registration.
+
 ## [Lot and overall progress](progress-r8.html)
 
 Retain the [blue entry](etapes-r35-bleu.html) at 3.25 rem with two lines of text and an 8 px gap. Stroke the 20 px icon in the state color with rounded ends and no fill. Only the current running arc spins, subject to reduced motion. Align tabular time and optional overall percentage at the trailing edge. Let the title and step truncate independently. Preserve the waiting chevron when review is available.

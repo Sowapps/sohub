@@ -76,6 +76,8 @@ diagnosis. Exercise with synthetic data before the phone trial. Validate
 actual assistant identity independently of the connection label. Record
 the boundary if the provider shares an installation across assistants.
 Leave unrelated service authority, other providers and public hosting out.
+Confirm the [dedicated consent](../current/access.md#identity-and-consent)
+with the actual provider and test both peer choices on the phone.
 
 ## AC-007 Provider connection and wake experiment
 

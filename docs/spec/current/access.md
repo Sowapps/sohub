@@ -4,6 +4,14 @@
 
 ## Identity and consent
 
+A [dedicated chat registration](../../../src/Identity/AssistantRegistration.php)
+binds a new client to one owner, phone, organization and exact registered
+test peer. The [consent view](../../design/assistant-consent.php) reserves
+a new text contact. The optional peer checkbox does not grant directory,
+terminal or project rights. The [isolated check](../../../tests/access/assistant.php)
+rejects another organization, phone, owner, callback and unrelated scope.
+The identity claim covers the installation only.
+
 [Private assistant discovery](../../assistant.md) checks the resource and issuer
 separately. A [registered assistant can rotate tokens](../../../tests/account/assistant-refresh.php)
 without cookies until the original grant or owner access ends. A private

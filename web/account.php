@@ -82,11 +82,16 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <?php elseif ($page === 'allow'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <div><h1><?= $e(str_replace('%s', $app['name'], $copy['grantHeading'])) ?></h1>
-            <p class="soft"><?= $t('grantHelp') ?></p></div>
+            <p class="soft"><?= $t($chat ? 'chatGrantHelp' : 'grantHelp') ?></p></div>
             <?php $organization() ?>
             <div class="checks">
+                <?php if ($chat): ?>
+                <label><input type="checkbox" name="tools[]" value="chat" required><?= $t('chatGrant') ?></label>
+                <label><input type="checkbox" name="tools[]" value="peer"><?= $e(sprintf($copy['peerGrant'], $chat['peer_name'])) ?></label>
+                <?php else: ?>
                 <label><input type="checkbox" name="tools[]" value="devices"><?= $t('listDevices') ?></label>
                 <label><input type="checkbox" name="tools[]" value="contacts"><?= $t('listContacts') ?></label>
+                <?php endif ?>
             </div>
             <p class="soft"><?= $t('grantUndo') ?></p>
             <div class="answers"><button class="quiet" formnovalidate name="action" value="refuse"><?= $t('refuse') ?></button>
@@ -126,7 +131,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <ul class="rows">
             <?php foreach ($grants as $grant): ?>
                 <li><span><?= $e($grant['name']) ?><small><?= $e($grant['organization']) ?> ·
-                    <?= $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']])) ?>
+                    <?= $grant['peer_allowed'] === null
+                        ? $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']]))
+                        : $t($grant['peer_allowed'] ? 'chatWithPeer' : 'chatGrant') ?>
                     · <?= $e($grant['last_used_at'] ?? $copy['neverUsed']) ?></small></span>
                 <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
