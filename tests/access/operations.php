@@ -163,7 +163,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($current()['state']==='running' && $current()['lot']['state']==='completed',
         'Explicit lot closure preserves the plan and the concurrent lot');
     $update($measured($first,1,'running',50),400);
-    $update($measured($second,2,'completed',100,'completed'));
+    $update($measured($second,2,'completed',100));
+    $update($progress('completed',['percent'=>100]));
     $f->check($current()===null,'The final explicit plan closure releases the pair');
     $expired = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$expired['id']]);

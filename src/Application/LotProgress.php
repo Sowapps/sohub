@@ -13,15 +13,10 @@ final class LotProgress
     public static function check(stdClass $report, array $prior, ?array $plan): void
     {
         $lot = $report->lot ?? null;
-        if (!isset($lot->position)) {
-            // Once measurement starts, a legacy report cannot overwrite its
-            // denominator or close outstanding lots. Emergency stops remain possible.
-            if ($prior && (isset($report->percent) || !in_array($report->state,['failed','cancelled'],true))) {
-                throw Fault::invalid();
-            }
-            return;
-        }
-        if ($plan !== null && (count($plan)!==$lot->total
+        $measured = isset($lot->position);
+        if (!$measured && !$prior) return;
+        $total = $measured ? $lot->total : $prior[0]['total'];
+        if ($measured && $plan !== null && (count($plan)!==$lot->total
             || $plan[$lot->position-1]['name']!==$lot->name)) throw Fault::invalid();
 
         $states = [];
@@ -29,10 +24,20 @@ final class LotProgress
         foreach ($prior as $entry) {
             $id = $entry['id'];
             $positions[$entry['position']] = $id;
-            if ($entry['total']!==$lot->total || ($id===$lot->id
+            if ($entry['total']!==$total || ($measured && $id===$lot->id
                 && ($entry['position']!==$lot->position || $entry['name']!==$lot->name))) throw Fault::invalid();
             $states[$id] = $entry['state'];
             if (isset($entry['completed_lot_id'])) $states[$entry['completed_lot_id']] = 'completed';
+        }
+        // A separate summary can close a measured plan after its last lot.
+        // A stop must remain possible even when the caller has lost its lot state.
+        if (!$measured) {
+            if (isset($lot)) throw Fault::invalid();
+            $done = count(array_keys($states,'completed',true));
+            if (isset($report->percent) && $report->percent!==intdiv(100*$done,$total)) throw Fault::invalid();
+            if (in_array($report->state,['failed','cancelled'],true)) return;
+            if ($report->state!=='completed' || $done!==$total) throw Fault::invalid();
+            return;
         }
         if (($positions[$lot->position] ?? $lot->id)!==$lot->id
             || !in_array($states[$lot->id] ?? 'running',['running','waiting'],true)) throw Fault::invalid();
