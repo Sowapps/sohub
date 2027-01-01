@@ -488,7 +488,7 @@
     "grantHelp": "It will act in your name, with no more rights than you have.",
     "grantUndo": "You can remove this access from your account whenever you like.",
     "listDevices": "List devices",
-    "chatGrantHelp": "Multiple assistants may share this connection. SoHub cannot tell them apart.",
+    "chatGrantHelp": "Multiple assistants may share this connection. SoHub cannot tell them apart. Access can renew after your browser session expires. You can withdraw it from your account.",
     "chatGrant": "Read and send text in your new conversation with ChatGPT",
     "peerGrant": "Also exchange messages in a separate thread with %s",
     "chatWithPeer": "Private conversation and one test agent thread",

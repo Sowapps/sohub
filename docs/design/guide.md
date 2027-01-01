@@ -1,5 +1,13 @@
 # Interface guide
 
+## [Connecting an assistant](assistant-link.html)
+
+Show one next action from verified evidence. Keep the four stages in order on
+mobile and desktop. Never request consent when the private route is down.
+If evidence ages out, remove action prompts and retain the last observation
+as dated information. A visible retry reads status only. Keep the provider's
+identity and wake limitations visible after a reply.
+
 Use the [document tile](system.md#chat-documents) consistently for opaque attachments in the chat draft, queue and history. Keep each display name as text. Never preview code as an image or executable content.
 
 Publish workshop screens in French by default, including examples, accessible labels and control states. Keep design notes in English. Place the list loading indicator at the trailing edge, with the label at the start.

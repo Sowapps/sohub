@@ -183,6 +183,17 @@ group appears. Personal-only access must never list the peer tools.
 
 ## Trial diagnostics
 
+The [guided page](design/assistant-link.html) uses examples in the repository.
+On the authenticated development workshop, run
+`python3 -IB scripts/dev/assistant_guide.py install` at delivery.
+The [service](assistant-service.md) and its companion update the narrow
+status document. Only a fixed stage and timestamp leave the host.
+The guide pauses when hidden. If the read fails or the last sample is older
+than 90 seconds it suppresses all prompts. Refresh only reads status.
+Keep the registration and plugin after an error. When prompted, use the
+connected account's Reconnect action. Refresh tools once after consent.
+Never use a discovery result as proof of the Dot's identity or wake.
+
 Run `python3 -IB scripts/dev/assistant.py loopback` on the host after starting
 the bridge. It expects local discovery and machine endpoints with the
 canonical browser issuer. An unavailable listener requires checking the
