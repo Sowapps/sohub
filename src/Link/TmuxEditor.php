@@ -341,6 +341,15 @@ final readonly class TmuxEditor
         return $this->write(null, false, $position, $this->client->cancelKey());
     }
 
+    public function compact(NativeTranscript $log, int $offset, int $until, callable $allowed): ?bool
+    {
+        if ($this->client!==AgentClient::Codex || $log->editor!==$this || !$log->idle()
+            || !($frame=$this->frame($columns)) || !$this->client->matches(...[...$frame,null,false,[],null,$columns])
+            || !TmuxCancellation::contextUsed($frame[0],$frame[2]) || $log->size(true)!==$offset
+            || !$allowed() || hrtime(true)>=$until) return false;
+        return $this->write(null,false,[$frame[1],$frame[2],$columns],'/compact Enter');
+    }
+
     /** Both pinned clients submit a numbered permission directly. Never append Enter. */
     public function choosePermission(array $sample, int $columns, int $choice, int $until, callable $allowed,
         ?PermissionTrace $trace = null): ?bool

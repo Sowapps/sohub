@@ -1,5 +1,32 @@
 # Agents and connections
 
+## Context and agent selection
+
+The [mobile selector](../../design/session-context.md) filters loaded
+conversations by server and folder. The launch catalogue has separate
+freshness. When it cannot be verified, the selected conversations remain
+visible and a check cannot launch an agent.
+
+On the local Codex terminal the [context adapter](../../../src/Link/TmuxCancellation.php)
+accepts one native footer percentage labelled context used or left, below
+the cursor. A remaining percentage is converted to usage. Only the integer
+percentage and readiness flag travel alongside the pinned host poll.
+The phone reads them through the existing terminal permission check.
+Missing, ambiguous, stale and unsupported readings cannot enable compaction.
+Other clients have no compaction action.
+
+A manual request uses a fresh challenge and a distinct, single-claim
+ticket. The adapter refuses a waiting delivery, active turn, changed
+transcript, unrecognized screen or nonempty editor. No user text enters
+the fixed terminal command. A positive result needs a native compaction
+record in the same transcript after the command. A lost or late receipt
+leaves the outcome unconfirmed. Inspect the terminal before further action.
+Reinstalling or restarting a live host link is outside this check.
+
+See the [adapter substitution checks](../../../tests/cancel.php) and
+[HTTP ticket cases](../../../tests/access/compact.php). Synthetic cases
+do not establish the running client's footer format or response latency.
+
 [Current scope](README.md) · [Outstanding differences](../target/sessions.md)
 
 ## SE-006 Terminal zoom

@@ -16,6 +16,7 @@ async function terminalExchange(control,path,body) {
     if (!sheet) return;
     const manual = $('#terminalCancel'), toggle = $('#autoCancel'), label = $('#autoCancelLabel');
     const resume = $('#terminalResume');
+    const compact = $('#compactContext'), usage = $('#contextGauge');
     const status = $('#cancelResult');
     const valid = value=>typeof value==='string' && /^[a-f0-9-]{36}$/i.test(value);
     const busy = new Set();
@@ -26,13 +27,61 @@ async function terminalExchange(control,path,body) {
         status.classList.toggle('confirmed',confirmed);
     }
     function feedback(chat,text) {
-        const confirmed=text===t.cancelDismissed || text===t.resumeDone;
+        const confirmed=text===t.cancelDismissed || text===t.resumeDone || text===t.compactDone;
         if (blocked) return;
         results.set(chat,{id:chat.point.id,text,confirmed,until:Date.now()+60000});
         if (sheet.open && active===chat) show(text,confirmed);
     }
     let visit=0;
     const exchange = (path,body) => terminalExchange('cancel',path,body);
+    // Reading preferences neither issues a challenge nor consumes one.
+    let observation, sequence=0, expiry;
+    function drawContext() {
+        clearTimeout(expiry);
+        const point=active?.point;
+        const supported=point?.activity?.client?.toLowerCase()==='codex' && !point.archived_at
+            && !blocked && !workstationChannel(point) && point.capabilities?.includes('terminal.cancel.v1');
+        const sample=supported && observation?.visit===active.visit && observation;
+        const fresh=sample && sample.until>Date.now() && !document.hidden && navigator.onLine && freshActivity(point);
+        $('#sessionContext').hidden=!supported;
+        const value=fresh ? sample.used+'%' : sample ? t.contextOld : t.contextAbsent;
+        $('#contextReading').textContent=value;
+        usage.hidden=!fresh;
+        usage.textContent=fresh ? value : '';
+        usage.title=t.contextUsed+' · '+value;
+        usage.setAttribute('aria-label',usage.title);
+        compact.hidden=$('#compactHelp').hidden=!fresh || !sample.ready || activityState(point)!=='idle'
+            || results.get(active)?.text===t.compactUnknown;
+        if (fresh) expiry=setTimeout(drawContext,sample.until-Date.now());
+        return supported;
+    }
+
+    async function readContext() {
+        const id=++sequence, chat=active;
+        if (!drawContext() || document.hidden || !navigator.onLine || busy.has(chat.point.id)) return;
+        const epoch=startRead(), binding=chat.visit, started=Date.now();
+        const current=()=>id===sequence && active===chat && chat.visit===binding && !lateRead(epoch);
+        try {
+            const data=await exchange('preferences/'+chat.point.id);
+            if (!current()) return;
+            const used=data.context_used;
+            observation=data.client==='codex' && Number.isInteger(used) && used>=0 && used<=100
+                && Number.isInteger(data.context_ms) && data.context_ms>0
+                ? {visit:binding,used,ready:data.compact_supported===true,until:started+data.context_ms} : null;
+        } catch (error) {
+            if (!current()) return;
+            if ([401,403,404].includes(error.status)) observation=null;
+            else if (observation) observation.until=0;
+        }
+        drawContext();
+    }
+    document.addEventListener('sohub-contact',()=>{ observation=null; void readContext(); });
+    document.addEventListener('sohub-ended',()=>{ ++sequence; observation=null; drawContext(); });
+    document.addEventListener('visibilitychange',readContext);
+    window.addEventListener('offline',()=>{ if (observation) observation.until=0; drawContext(); });
+    window.addEventListener('online',readContext);
+    sheet.addEventListener('toggle',()=>{ if (sheet.open) drawContext(); });
+    setInterval(readContext,readTimeout);
     function preferences(data) {
         resume.dataset.linked=data.resume_supported===true ? active.point.id : '';
         reflectResume();
@@ -50,7 +99,7 @@ async function terminalExchange(control,path,body) {
     }
     new MutationObserver(reflectResume).observe($('#detailState'),{attributes:true,attributeFilter:['data-state']});
     function reflect(id) {
-        resume.disabled=manual.disabled=busy.has(id);
+        compact.disabled=resume.disabled=manual.disabled=busy.has(id);
         toggle.disabled=manual.disabled || toggle.indeterminate;
     }
     $('#details').addEventListener('click',async ()=>{
@@ -68,7 +117,7 @@ async function terminalExchange(control,path,body) {
             if (visit===token && active===chat && !blocked && sheet.open) preferences(data);
         } catch { /* The manual control stays available in every state. */ }
     });
-    async function perform(configure,returning=false) {
+    async function perform(configure,returning=false,compacting=false) {
         const chat=active, id=chat?.point.id;
         if (!id || workstationChannel(chat.point) || busy.has(id)) return;
         const token=++visit, epoch=startRead();
@@ -77,11 +126,11 @@ async function terminalExchange(control,path,body) {
         busy.add(id);
         reflect(id);
         if (configure) show();
-        else feedback(chat,returning ? t.resumeWait : t.cancelPending);
+        else feedback(chat,compacting ? t.compactWait : returning ? t.resumeWait : t.cancelPending);
         let submitted=false,accepted=false;
         try {
             if (!here() || !navigator.onLine || chat.point.archived_at) throw Error();
-            const {live,client,auto_supported,resume_supported}=await exchange(id);
+            const {live,client,auto_supported,resume_supported,compact_supported}=await exchange(id);
             if (!valid(live) || blocked || active!==chat || chat.point.id!==id || chat.point.archived_at
                 || lateRead(epoch) || (configure && !here())) throw Error();
             if (configure) {
@@ -92,8 +141,9 @@ async function terminalExchange(control,path,body) {
             }
             // Never put this intent in the text outbox, including after a lost response.
             if (returning && (!resume_supported || !here() || resume.hidden)) throw Error();
+            if (compacting && (!here() || !drawContext() || compact.hidden || client!=='codex' || compact_supported!==true)) throw Error();
             submitted=true;
-            const {ticket}=await exchange(id,{live,action:returning?'resume':'cancel'});
+            const {ticket}=await exchange(id,{live,action:compacting?'compact':returning?'resume':'cancel'});
             if (!valid(ticket)) throw Error();
             accepted=true;
             const deadline=Date.now()+12000;
@@ -110,7 +160,9 @@ async function terminalExchange(control,path,body) {
                 }
                 if (state==='pending') continue;
                 if (chat.point.id!==id) return;
-                if (returning) {
+                if (compacting) {
+                    feedback(chat,state==='compacted'?t.compactDone:state==='failed'?t.compactFailed:t.compactUnknown);
+                } else if (returning) {
                     if (state==='resumed' && active===chat) delete resume.dataset.linked;
                     reflectResume();
                     feedback(chat,state==='resumed'?t.resumeDone:state==='failed'?t.resumeRefused:t.resumeUnknown);
@@ -131,6 +183,7 @@ async function terminalExchange(control,path,body) {
                     if (here() && !lateRead(epoch)) preferences(data);
                 } catch { /* Reopen the sheet to verify. Never retry a configuration write. */ }
             }
+            else if (compacting) feedback(chat,submitted ? t.compactUnknown : t.compactFailed);
             else if (returning) feedback(chat,submitted ? t.resumeUnknown : t.resumeRefused);
             else feedback(chat,accepted ? t.cancelUnknown :
                 error.status===429 ? t.cancelBusy :
@@ -138,9 +191,11 @@ async function terminalExchange(control,path,body) {
                 submitted ? t.cancelUnknown : !navigator.onLine ? t.cancelOffline : t.cancelFailed);
         } finally {
             busy.delete(id);
+            if (compacting && active===chat) { observation=null; drawContext(); }
             if (active?.point.id===id) reflect(id);
         }
     }
+    compact.onclick=()=>perform(false,false,true);
     resume.onclick=()=>perform(false,true);
     manual.onclick=()=>perform(false);
     toggle.onchange=()=>perform(true);

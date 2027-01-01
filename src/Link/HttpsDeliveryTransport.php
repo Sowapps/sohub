@@ -27,13 +27,16 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
     private ?array $draft = null;
     private ?array $cancel = null;
     private bool $resume = false;
+    private ?ContextTarget $contextTarget = null;
 
-    public function enableCancellation(HostSession $session, string $client, bool $automatic, bool $resume = false): void
+    public function enableCancellation(HostSession $session, string $client, bool $automatic, bool $resume = false,
+        ?ContextTarget $contextTarget = null): void
     {
         if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $client)) throw new InvalidArgumentException();
         $this->control = $session->contact.'/'.$session->instance.'/%s/'.$client.'/'.(int) $automatic;
         $this->contact = $session->contact;
         $this->resume = $resume;
+        $this->contextTarget = $contextTarget;
         $this->link = (string) Uuid::v4();
     }
 
@@ -200,6 +203,8 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
             $this->draft = null;
             $headers[] = 'SoHub-Draft: 1';
             if ($this->resume) $headers[] = 'SoHub-Resume: 1';
+            $sample = $this->contextTarget?->contextSample();
+            if ($sample) $headers[] = 'SoHub-Context: '.$sample['used'].'/'.(int)$sample['ready'];
             $headers[] = 'SoHub-Cancel: '.sprintf($this->control, $this->link);
             $until = hrtime(true) + 2_000_000_000;
         }
@@ -215,7 +220,8 @@ final class HttpsDeliveryTransport implements DeliveryTransport, OriginalImageTr
         if ($poll && !$action && $draft && $draft['link']===$this->link) {
             $this->draft = $draft + ['until'=>$until];
         }
-        if ($poll && $action && $action['link'] === $this->link && ($action['action'] !== 'resume' || $this->resume)) {
+        if ($poll && $action && $action['link'] === $this->link && ($action['action'] !== 'resume' || $this->resume)
+            && ($action['action'] !== 'compact' || ($sample['ready'] ?? false))) {
             $this->cancel = $action + ['until'=>$until];
         }
         if ($announce && $ticket) {

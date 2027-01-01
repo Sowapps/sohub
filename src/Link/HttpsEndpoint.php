@@ -149,13 +149,12 @@ final readonly class HttpsEndpoint
     {
         $actions = preg_grep('/^sohub-cancel:/i', $headers);
         if (count($actions) !== 1 || !preg_match(
-            '~^(?i:sohub-cancel):\s*([0-9a-f-]{36})/(auto|(?:resume/)?[0-9a-f-]{36})$~D', reset($actions), $parts)
+            '~^(?i:sohub-cancel):\s*([0-9a-f-]{36})/(auto|(?:(?:resume|compact)/)?[0-9a-f-]{36})$~D', reset($actions), $parts)
             || !\Symfony\Component\Uid\Uuid::isValid($parts[1])) return null;
         if ($parts[2] === 'auto') return ['link'=>$parts[1], 'action'=>'auto', 'ticket'=>null];
-        $resume = str_starts_with($parts[2], 'resume/');
-        $ticket = $resume ? substr($parts[2], 7) : $parts[2];
+        [$action,$ticket] = str_contains($parts[2], '/') ? explode('/', $parts[2]) : ['cancel',$parts[2]];
         if (!\Symfony\Component\Uid\Uuid::isValid($ticket)) return null;
-        return ['link'=>$parts[1], 'action'=>$resume ? 'resume' : 'cancel', 'ticket'=>$ticket];
+        return ['link'=>$parts[1], 'action'=>$action, 'ticket'=>$ticket];
     }
 
     public function request(string $path, ?string $body, array $headers, bool $binary = false, ?int &$idle = null,

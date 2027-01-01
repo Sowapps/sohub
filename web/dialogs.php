@@ -76,6 +76,11 @@ declare(strict_types=1);
                 <div id="sessionQuota" hidden>
                     <strong><?= $label('quotaShared') ?></strong>
                     <div class="quotaList"></div>
+                    <section id="sessionContext" hidden>
+                        <strong><?= $label('contextUsed') ?> · <span id="contextReading"></span></strong>
+                        <small id="compactHelp" hidden><?= $label('compactHelp') ?></small>
+                        <button type="button" id="compactContext" aria-describedby="compactHelp" hidden><?= $label('compactContext') ?></button>
+                    </section>
                 </div>
                 <section id="cancelPanel">
                     <button id="terminalResume" type="button" hidden>

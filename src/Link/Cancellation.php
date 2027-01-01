@@ -19,7 +19,7 @@ final class Cancellation
         if (!$request) return false;
         $action = $request['action'];
         $manual = $action !== 'auto';
-        if (!in_array($action, ['auto','cancel','resume'], true)
+        if (!in_array($action, ['auto','cancel','resume','compact'], true)
             || ($manual && !is_string($request['ticket'] ?? null)) || (!$manual && isset($request['ticket']))) return true;
         $state = 'failed';
         $attempted = false;
@@ -37,7 +37,11 @@ final class Cancellation
                 if ($widget === null) return false;
                 if (!$this->channel->confirmAutomatic($waiting['id'])) return false;
             }
-            if ($action === 'resume') {
+            if ($action === 'compact') {
+                if (!$items && $this->target instanceof ContextTarget && hrtime(true)<$request['until']) {
+                    $state = $this->target->compactContext($request['until']);
+                }
+            } elseif ($action === 'resume') {
                 if ($this->target instanceof ResumeTarget && hrtime(true) < $request['until']
                     && $this->target->resumeHistory($request['until'])) $state = 'resumed';
             } elseif (hrtime(true) < $request['until']) {

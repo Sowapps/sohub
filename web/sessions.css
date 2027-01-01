@@ -4,7 +4,11 @@
 #placeChosen { color: var(--accent) }
 #placeFilter label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; font-size: .875rem; color: var(--muted) }
 #placeFilter select { width: 100%; min-width: 0; min-height: 44px; padding: 0 8px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px }
-#placeReset { min-height: 44px; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--ink) }
+#placeReset, #compactContext { min-height: 44px; width:fit-content; max-width:100%; padding:6px 10px; background:var(--card); border:1px solid var(--line); border-radius:10px; color:var(--accent) }
+#sessionContext { border-top:1px solid var(--line); margin-top:8px; padding-top:8px }
+#sessionContext small { margin:4px 0 }
+#sessionContext small[hidden] { display:none }
+#contextGauge { color:var(--muted); font-size:.75rem; white-space:nowrap; font-variant-numeric:tabular-nums }
 #placeReset:disabled { opacity: .5 }
 #placeStatus { margin: 4px 0; font-size: .875rem; color: var(--muted) }
 #placeStatus:empty { display: none }
@@ -13,12 +17,12 @@
 #folderAgents > p.unreachable { color: var(--attention) }
 #folderAgents > p:empty { display: none }
 #folderAgents > div { max-height: 38dvh; overflow: auto }
-#folderAgents article { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0 }
+#folderAgents article { display:flex; flex-wrap:wrap; align-items:center; gap:6px; border-top:1px solid var(--line); padding:6px 0; margin:0; max-width:none; border-radius:0; background:none }
 #folderAgents article div { flex: 1 1 9rem; min-width: 0 }
 #folderAgents small { display: block; font-size: .875rem; color: var(--muted) }
 #folderAgents [data-state="pending"] { color: var(--accent) }
 #folderAgents [data-state="connected"] { color: var(--success) }
-#folderAgents button { min-height: 44px; padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--accent) }
+#folderAgents button { min-height:44px; width:fit-content; max-width:100%; padding:6px 10px; background:var(--card); border:1px solid var(--line); border-radius:10px; color:var(--accent) }
 #folderAgents button:disabled { color: var(--muted) }
 #sessionFilter:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 12px 0; background: var(--bg); border-radius: 12px }
 #sessionFilter button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px; background: none; border: 0; border-radius: 9px; font-weight: 600; color: var(--ink) }

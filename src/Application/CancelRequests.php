@@ -7,9 +7,10 @@ namespace Sowapps\SoHub\Application;
 /** A transient capability separate from chat, delivery and approval. */
 interface CancelRequests
 {
-    /** A cancel ticket, resume/<ticket>, an automatic check, or no action on this poll. */
+    /** A cancel ticket, resume/<ticket>, compact/<ticket>, an automatic check, or no action on this poll. */
     public function poll(string $context, string $contact, string $instance, string $link,
-        string $client, bool $automatic, bool $drafts = false, bool $resume = false): ?string;
+        string $client, bool $automatic, bool $drafts = false, bool $resume = false,
+        ?int $contextUsed = null, bool $compact = false): ?string;
 
     public function inspect(string $context, string $contact): array;
     public function preferences(string $context, string $contact): array;

@@ -30,11 +30,13 @@ use Symfony\Component\HttpFoundation\Request;
             'Terminal control expected '.$status.', got '.$response->getStatusCode());
         return $status >= 400 ? [] : json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     };
-    $poll = function (string $suffix = 'claude/1', ?string $run = null, bool $draft = false, bool $resume = false)
+    $poll = function (string $suffix = 'claude/1', ?string $run = null, bool $draft = false, bool $resume = false,
+        ?string $sample = null)
         use ($api, $host, $instance, $contact, &$link, $f) {
         $response = $api->handle(Request::create(Operation::Poll->path(), server: [
             'HTTP_AUTHORIZATION'=>'Bearer '.$host['credential'],
             ...($resume ? ['HTTP_SOHUB_RESUME'=>'1'] : []),
+            ...($sample!==null ? ['HTTP_SOHUB_CONTEXT'=>$sample] : []),
             'HTTP_SOHUB_DRAFT'=>$draft ? '1' : '0',
             'HTTP_SOHUB_CANCEL'=>$contact.'/'.($run ?? $instance).'/'.$link.'/'.$suffix,
         ]));
@@ -56,6 +58,7 @@ use Symfony\Component\HttpFoundation\Request;
     require __DIR__.'/permission.php';
     require __DIR__.'/draft.php';
     require __DIR__.'/resume.php';
+    require __DIR__.'/compact.php';
     $poll();
     $rows = array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id');
     $f->check(in_array('terminal.cancel.v1', $rows[$contact]['capabilities'], true), 'Live web capability');

@@ -23,7 +23,7 @@ final readonly class TerminalPermission implements PermissionRequests
     private function live(string $contact, ?string $host = null, ?string $link = null): array
     {
         $row = $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
-            SELECT c.*, c.state IN ('pending','claimed','resume_pending','resume_claimed')
+            SELECT c.*, c.state IN ('pending','claimed','resume_pending','resume_claimed','compact_pending','compact_claimed')
                 AND c.deadline>clock_timestamp() AS busy
             FROM terminal_cancel c JOIN owned w ON w.contact=c.contact_id AND w.instance_id=c.instance_id
             JOIN host_binding b ON b.context_id=c.host_id AND b.target_id=c.contact_id AND b.instance_id=c.instance_id

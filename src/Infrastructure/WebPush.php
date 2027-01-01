@@ -51,7 +51,7 @@ final readonly class WebPush implements PushSubscriptions, PushRecovery, PushNot
             JOIN terminal_cancel t ON t.contact_id=p.contact_id AND t.generation=p.generation
             WHERE p.contact_id=a.contact_id AND t.instance_id=a.instance_id AND p.driver_id=a.intervention
                 AND t.announced_at>statement_timestamp()-interval '10 seconds'
-                AND (t.state IS NULL OR t.state NOT IN ('pending','claimed','resume_pending','resume_claimed')
+                AND (t.state IS NULL OR t.state NOT IN ('pending','claimed','resume_pending','resume_claimed','compact_pending','compact_claimed')
                     OR t.deadline<=statement_timestamp())
                 AND p.state='open' AND p.deadline>statement_timestamp()))
         SQL;

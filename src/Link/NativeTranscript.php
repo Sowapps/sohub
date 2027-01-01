@@ -442,6 +442,22 @@ final class NativeTranscript
         return fstat($this->stream)['size'];
     }
 
+    public function compactedSince(int $offset): bool
+    {
+        $end = $this->size();
+        if ($end<=$offset || $end-$offset>self::CODEX_LIMIT || fseek($this->stream,$offset)!==0) return false;
+        while (ftell($this->stream)<$end && ($line=fgets($this->stream,self::CODEX_LIMIT))!==false) {
+            if (!str_ends_with($line,"\n")) return false;
+            if (self::largeCompaction($line)) return true;
+            $row = json_decode($line);
+            if (($row->type ?? '')!=='event_msg') return false;
+            $event = $row->payload->type ?? '';
+            if ($event==='context_compacted') return true;
+            if (!in_array($event, ['task_started','token_count'], true)) return false;
+        }
+        return false;
+    }
+
     /** Bound transcript inspection to the two sides of a single manual press. */
     public function nextPermission(string $text, string $turn, int $press): bool
     {

@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Conversations et contexte</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf5f8;color:#122f40;max-width:440px;margin:auto;font:1rem/1.35 system-ui}
+main{padding:12px}
+section{padding:12px 14px;border-radius:14px;background:white;margin-bottom:14px}
+h1,h2{font-size:1rem;margin:6px 0}
+summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+button,select{min-height:44px;max-width:100%;font:inherit;border:1px solid #d5e0e9;background:white;border-radius:10px}
+select{display:block;width:100%;margin:4px 0 8px;padding:6px;color:inherit}
+button{font-size:.875rem;font-weight:600;color:#075e93;padding:6px 10px;cursor:pointer}
+label,small,p,output{font-size:.875rem;color:#425969}
+p{margin:6px 0}
+article{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid #d5e0e9}
+small,output{display:block}
+.note{color:#934800}
+strong{display:block;margin-top:8px;font-size:.9rem}
+</style>
+<main>
+<section>
+<h1>Conversations</h1>
+<details open>
+<summary>Filtrer par serveur et dossier</summary>
+<label>Serveur<select><option>Atlas</option><option>Tous</option></select></label>
+<label>Dossier de projet<select><option>Journal</option><option>Tous</option></select></label>
+<button type="button" id="reset">Effacer les filtres</button>
+<h2>Agents de ce dossier</h2>
+<article><div>Journal Codex<small>Connecté</small></div><button>Ouvrir</button></article>
+<article><div>Journal Claude<small>Disponibilité inconnue</small></div><button>Vérifier</button></article>
+<p class="note">Liste des agents indisponible. Les conversations restent consultables.</p>
+</details>
+</section>
+<section id="context">
+<h2>Journal Codex</h2>
+<strong>Quota partagé</strong>
+<small>68 % restants</small>
+<strong>Contexte utilisé · 82 %</strong>
+<p>Codex résumera le contexte de travail. Certains détails peuvent être perdus.</p>
+<button id="compact">Compacter le contexte</button>
+<output></output>
+</section>
+<section>
+<h2>Si la mesure manque</h2>
+<p>Contexte utilisé · Mesure ancienne</p>
+<p>Contexte utilisé · Mesure indisponible</p>
+<p class="note">Prise en compte incertaine. Vérifiez le terminal avant toute autre action.</p>
+</section>
+</main>
+<script>
+document.querySelector('#reset').onclick=()=>document.querySelectorAll('select').forEach(select=>select.value='Tous');
+document.querySelector('#compact').onclick=event=>{
+  event.target.hidden=true;
+  const status=document.querySelector('output');
+  status.textContent='Vérification auprès de Codex…';
+  setTimeout(()=>status.textContent='Compaction confirmée par Codex.',900);
+};
+</script>
+</html>
