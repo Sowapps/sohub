@@ -55,6 +55,7 @@ $received = $tool($agent['credential'],Operation::PeerSend,
 $receiver->status = 413;
 $queue->tick();
 $f->check(json_decode($lastAttempt()[1],true)['data']['message_id']===$received['id'],'Exact incoming peer reference');
+$retryNow($received['id']);
 $queue->tick();
 $f->check(count($receiver->attempts)===$attempts+1,'Rejected payload is not retried');
 $receiver->status = 410;
