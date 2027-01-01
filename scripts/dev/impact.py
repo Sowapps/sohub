@@ -1,0 +1,101 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+"""Trace a reviewed change set to the behavior exercised by each test group."""
+import hashlib
+import re
+import subprocess as sp
+
+# A dependency points from changed behavior to affected consumers. A caller of
+# a stable service exercises its own boundary without changing that service.
+CONSUMERS = {
+    'assistant-storage': {'assistant-rights','recovery'},
+    'assistant-rights': {'assistant-chat','assistant-consent'},
+    'assistant-chat': {'assistant-callback'},
+    'assistant-consent': {'assistant-transport'},
+    'assistant-callback': {'assistant-transport'},
+    'supervision': {'supervisor-storage'},
+}
+CHECKS = {
+    'assistant-storage': {'foxie-api'}, 'assistant-rights': {'foxie-api'},
+    'assistant-chat': {'foxie-api'}, 'assistant-consent': {'foxie-api'},
+    'assistant-callback': {'foxie-api'}, 'assistant-transport': {'foxie-services'},
+    'recovery': {'restore'}, 'supervision': {'supervisor-unit'},
+    'supervisor-storage': {'supervisor-integration'}, 'draft': {'terminal-draft'},
+    'release-version': {'version-check'},
+}
+CATEGORIES = {
+    'supervisor-unit': 'unit',
+    'supervisor-integration': 'integration', 'foxie-services': 'integration',
+    'manifest': 'integration', 'version-check': 'integration', 'restore': 'integration',
+    'foxie-api': 'functional', 'terminal-draft': 'functional',
+}
+# Restrict where a focused contract can apply. A reason documents each
+# reviewed diff, including the scope of edits in a shared implementation.
+ALLOWED = {
+    'assistant-storage': r'database/[0-9]+_assistant_[a-z]+\.sql',
+    'assistant-rights': r'(?:src/(?:Identity|Infrastructure)/[A-Za-z]+|src/Application/AssistantRights|src/Protocol/Operation|scripts/install)\.php',
+    'assistant-chat': r'(?:src/(?:Http/Mcp|Infrastructure)/[A-Za-z]+|public/index|tests/access(?:/assistant[-a-z]*)?)\.php',
+    'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-consent|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json',
+    'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|docker/compose\.forge\.yaml',
+    'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|tests/assistant-tunnel\.py',
+    'supervision': r'(?:scripts/dev|tests)/(?:memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',
+    'draft': r'tests/terminal\.py',
+    'release-version': r'src/Http/Web\.php|scripts/remote/(?:\.claude-plugin/plugin\.json|claude-channel\.py)',
+}
+
+
+def trace(contracts):
+    reasons = {}
+    seen = set()
+    remaining = list(contracts)
+    while remaining:
+        contract = remaining.pop()
+        if contract not in seen:
+            seen.add(contract)
+            for name in CHECKS[contract]:
+                reasons.setdefault(name,set()).add(contract)
+            remaining.extend(CONSUMERS.get(contract,()))
+    return reasons
+
+
+def patch_id(root, base, head, paths):
+    data = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','--binary',
+                            '--no-renames',base,head,'--',*sorted(paths)],cwd=root)
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate(files, entries):
+    if not files or not isinstance(entries,dict) or set(files)!=set(entries):
+        raise ValueError('Unexplained changed path or stale mapping')
+    for path, entry in entries.items():
+        if (not isinstance(entry,dict) or set(entry)!={'contract','reason'}
+                or entry['contract'] not in ALLOWED or not re.fullmatch(ALLOWED[entry['contract']],path)
+                or not isinstance(entry['reason'],str) or not entry['reason'].strip()):
+            raise ValueError('Missing impact rationale or incompatible contract')
+    return trace(entry['contract'] for entry in entries.values())
+
+
+def guarded_patch(root, base, head, name):
+    lines = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','-U0',base,head,'--',name],
+                            cwd=root, text=True).splitlines()
+    edits = [line for line in lines[4:] if line.startswith(('+','-'))]
+    if name == 'docker/compose.forge.yaml':
+        return edits == ['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}']
+    # The only eligible change to the shared client entry points is a version bump.
+    def normalize(line):
+        return re.sub(r'\bv?[0-9]+\.[0-9]+\.[0-9]+(?:-r[0-9]+)?\b','VERSION',line[1:])
+    return (len(edits)==2 and edits[0].startswith('-') and edits[1].startswith('+')
+            and normalize(edits[0])==normalize(edits[1]) and 'VERSION' in normalize(edits[0]))
+
+
+def select(root, record, head, changes, documentation, manifest):
+    files = {path for path in changes if not documentation(path)}
+    if (not all(changes.values()) or manifest['baseline']!=record['baseline']
+            or manifest['base']!=record['base'] or manifest['revision']!=head
+            or manifest['patch']!=patch_id(root,record['base'],head,files)):
+        raise ValueError('Unreviewed change or stale impact analysis')
+    reasons = validate(files,manifest['paths'])
+    for name in files:
+        if manifest['paths'][name]['contract']=='release-version' or name=='docker/compose.forge.yaml':
+            if not guarded_patch(root,record['base'],head,name):
+                raise ValueError('Shared interface requires a new impact analysis')
+    return reasons

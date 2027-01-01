@@ -41,10 +41,17 @@ TOOL = re.compile(r'(?:scripts/dev|tests)/(?:authority|evidence|matrix|preflight
                   r'|scripts/dev/(?:work\.py|checks\.sh|check_time\.py)|tests/test_(?:work|budget)\.py')
 PHONE = 'tests/access/phone.cjs'
 WEB = {'archive-web1', 'archive-web2', 'archive-web3', 'archive-phone'}
-FOCUSED = {'tooling', 'browser-phone'} | WEB
+IMPACT = runpy.run_path(str(ROOT/'scripts/dev/impact.py'))
+FOCUSED = {'tooling', 'browser-phone'} | WEB | IMPACT['CATEGORIES'].keys()
+
+
+def category(group):
+    return IMPACT['CATEGORIES'].get(group)
+
 PRESENTATION = re.compile(r'web/[a-z][a-z0-9-]*\.css')
 # Initial estimates in seconds for ordering and admission. Charge actual elapsed time.
-COST = {'tooling': 5, 'browser-phone': 45,
+COST = {'supervisor-unit': 3, 'supervisor-integration': 6, 'foxie-api': 12, 'foxie-services': 3,
+        'terminal-draft': 9, 'version-check': 1, 'tooling': 5, 'browser-phone': 45,
         'codex': 145, 'claude': 110, 'terminal': 78, 'outage': 68, 'endurance': 50, 'console': 26, 'restore': 4, 'archive-core': 22,
         'archive-access1': 70, 'archive-access2': 70, 'archive-phone': 41, 'archive-web1': 75, 'archive-web2': 75, 'archive-web3': 75}
 # What the real clients exercise. Anything here makes them run again.

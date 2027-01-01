@@ -52,9 +52,9 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
-    tooling|browser-phone) ;;
+    tooling|browser-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft) ;;
     recovery|interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|tooling|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|browser-phone|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -85,9 +85,18 @@ finish() {
     exit "$code"
 }
 trap finish EXIT
-if [[ $action == tooling ]]; then
+if [[ $action == version-check ]]; then
+    python3 -IB tests/version-manifest.py
+    exit
+fi
+if [[ $action == tooling || $action == supervisor-unit ]]; then
     bash -n scripts/dev/checks.sh
-    for group in matrix test_work evidence review authority preflight specs test_budget; do
+    if [[ $action == supervisor-unit ]]; then
+        groups=(memory test_budget matrix test_impact test_watch authority review)
+    else
+        groups=(matrix test_work evidence review authority preflight specs test_budget)
+    fi
+    for group in "${groups[@]}"; do
         python3 -IB "tests/$group.py"
     done
     exit
@@ -97,18 +106,22 @@ if [[ -f local/runtime/env.sh ]]; then
     export SOHUB_TEST_PREFIX="$ROOT"
 fi
 unset SOHUB_TEST_CANCEL SOHUB_REMOTE_CYCLES SOHUB_TEST_OFFER SOHUB_TEST_NGINX SOHUB_TEST_SHARING SOHUB_TEST_RENEWAL SOHUB_TEST_DIALOG SOHUB_CODEX_BASH_CHILD SOHUB_TEST_DSN
-export PW="$(dirname "$(realpath "$(command -v playwright)")")"
 # A focused case can only narrow an explicit working-tree browser run.
 # Archive and release checks always exercise their complete assigned share.
 if [[ "$action" != browser ]]; then unset SOHUB_BROWSER_ONLY SOHUB_BROWSER_PART; fi
-export SOHUB_TEST_SHOTS=${record%.log}
-mkdir "$SOHUB_TEST_SHOTS"
+case "$action" in
+    foxie-api|foxie-services|terminal-draft) ;;
+    *)
+        export PW="$(dirname "$(realpath "$(command -v playwright)")")"
+        export SOHUB_TEST_SHOTS=${record%.log}
+        mkdir "$SOHUB_TEST_SHOTS" ;;
+esac
 case "$action" in
     codex|claude) python3 -IB scripts/dev/renewal.py "$action"; exit ;;
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive*|outage|permission|terminal|restore|console)
+    archive*|outage|permission|terminal|restore|console|foxie-api|terminal-draft)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -116,6 +129,13 @@ case "$action" in
         ;;
 esac
 case "$action" in
+    terminal-draft) python3 -IBu tests/terminal.py codex-wrap; exit ;;
+    foxie-services) python3 -IB tests/assistant-tunnel.py; exit ;;
+    supervisor-integration)
+        for group in evidence continuation test_work test_assignments; do
+            python3 -IB "tests/$group.py"
+        done
+        exit ;;
     restore) python3 -IBu tests/recovery.py; exit ;;
     console) python3 -IBu tests/console.py; exit ;;
     pictures)
@@ -155,6 +175,10 @@ pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/p
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
+    foxie-api)
+        php tests/access.php --assistant
+        php tests/access.php --agents
+        php tests/account.php ;;
     remote) SOHUB_REMOTE_CYCLES=1 php tests/access.php --browser ;;
     endurance) SOHUB_REMOTE_CYCLES="${SOHUB_ENDURANCE:-20}" php tests/access.php --browser ;;
     inbox)
