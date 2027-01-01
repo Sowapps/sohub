@@ -8,9 +8,9 @@ use PDO;
 use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database};
 
 /**
- * Keep phone messages alive while their session cannot take them.
+ * Keep legacy phone messages and accepted form answers alive during a queue hold.
  *
- * The browser asks for fifteen minutes. A busy agent or an unrecognized terminal can hold the queue
+ * A busy agent or an unrecognized terminal can hold the queue
  * for longer without any decision by the sender. Only messages never handed to a host qualify, and
  * never beyond a day after acceptance or beyond the access of either side. A text the relay has
  * already declined on a free session is not held, so that it cannot block the following ones.
@@ -30,6 +30,9 @@ final readonly class HeldMessages
         JOIN contact_point origin ON origin.id = m.source_id AND origin.ended_at IS NULL
         LEFT JOIN device ON device.id = origin.device_id
         WHERE d.state = 'recorded' AND m.channel IN ('web', 'phone') AND m.expires_at > clock_timestamp()
+            AND isfinite(m.expires_at) AND m.message_expires_at IS NULL
+            AND NOT jsonb_exists(m.content, 'operation')
+            AND NOT EXISTS (SELECT FROM agent_task_notice n WHERE n.message_id=m.id)
             AND device.revoked_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM delivery_attempt a
                 WHERE a.delivery_id = d.id AND a.outcome IS DISTINCT FROM 'deferred')
@@ -53,6 +56,7 @@ final readonly class HeldMessages
             UPDATE message m SET requested_until = coalesce(m.requested_until, m.expires_at),
                 expires_at = date_trunc('second', least(clock_timestamp() + interval '15 minutes', held.ceiling))
             FROM held WHERE held.id = m.id AND m.withdrawn_at IS NULL
+                AND m.expires_at > clock_timestamp()
                 AND date_trunc('second', least(clock_timestamp() + interval '15 minutes', held.ceiling)) > m.expires_at
             SQL)->rowCount();
     }
@@ -77,19 +81,23 @@ final readonly class HeldMessages
             }
             $held = $this->db->run('SELECT * FROM ('.self::eligible().' AND m.target_id = ? FOR UPDATE OF d, m) held',
                 [$contacts[0]])->fetchAll(PDO::FETCH_ASSOC);
+            if ($apply) {
+                foreach ($held as $index => $row) {
+                    $changed = $this->db->run(<<<'SQL'
+                        UPDATE message SET requested_until = coalesce(requested_until, expires_at),
+                            expires_at = greatest(expires_at, date_trunc('second', ?::timestamptz))
+                            WHERE id = ? AND expires_at > clock_timestamp()
+                        SQL, [$row['ceiling'], $row['id']])->rowCount();
+                    if (!$changed) unset($held[$index]);
+                }
+            }
             if (!$held) {
                 return ['messages' => 0, 'until' => null];
             }
             $until = min(array_column($held, 'ceiling'));
             if ($apply) {
-                foreach ($held as $row) {
-                    $this->db->run(<<<'SQL'
-                        UPDATE message SET requested_until = coalesce(requested_until, expires_at),
-                            expires_at = greatest(expires_at, date_trunc('second', ?::timestamptz)) WHERE id = ?
-                        SQL, [$row['ceiling'], $row['id']]);
-                }
                 $this->db->run('INSERT INTO management_receipt (context_id, request_id, operation, intent, result)
-                    VALUES (?, ?, ?, ?, ?)', [$held[0]['host'], $request, 'queue.extend',
+                    VALUES (?, ?, ?, ?, ?)', [reset($held)['host'], $request, 'queue.extend',
                     json_encode(['contact' => $contacts[0]], JSON_THROW_ON_ERROR),
                     json_encode(['messages' => count($held)], JSON_THROW_ON_ERROR)]);
             }

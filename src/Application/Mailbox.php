@@ -8,7 +8,7 @@ use stdClass;
 
 interface Mailbox
 {
-    public function send(Context $caller, stdClass $write): Outcome;
+    public function send(Context $caller, stdClass $write, bool $taskNotice = false): Outcome;
 
     public function reactions(Context $caller, stdClass $lookup): array;
 
