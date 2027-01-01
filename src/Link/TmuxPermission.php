@@ -78,6 +78,11 @@ final readonly class TmuxPermission implements PermissionTarget
             $this->log->verify();
             if (!$this->active() || !$editor->current() || hrtime(true) >= $until) return 'unknown';
             if ($observation === 'editor') {
+                // A later turn can also show the empty editor. Its screen
+                // cannot confirm receipt of a choice for the previous turn.
+                $running = $this->log->running(time()+1);
+                if (($running!==null && $running!==$turn) || !$this->active()
+                    || !$editor->current() || hrtime(true)>=$until) return 'unknown';
                 $trace?->note(PermissionEvent::EditorObserved);
                 return 'answered';
             }

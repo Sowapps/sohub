@@ -78,7 +78,7 @@
             !point.capabilities?.includes('terminal.capture.v1') || !freshActivity(point) ||
             point.activity.state!=='unknown' || document.hidden || blocked || !navigator.onLine) return;
         const epoch=startRead(), visit=chat.visit;
-        const valid=()=>active===chat && chat.visit===visit && !blocked && !document.hidden &&
+        const valid=()=>!live.open() && active===chat && chat.visit===visit && !blocked && !document.hidden &&
             !lateRead(epoch) && chat.authorized && chat.point.id===point.id && !chat.point.archived_at;
         requested.set(chat,hint);
         const signal=AbortSignal.timeout(30000);

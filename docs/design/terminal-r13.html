@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Terminal en pause</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf5f8;color:#122f40;max-width:440px;margin:auto;padding:12px;font:1rem/1.35 system-ui}
+section{padding:14px;border-radius:14px;background:white;margin:10px 0}
+h1,h2{font-size:1.05rem;margin:0}
+p,small{font-size:.875rem;color:#425969;margin:6px 0}
+pre{background:#0b1821;color:#eaf6ff;padding:14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:110px}
+button,label{min-height:44px;display:flex;align-items:center;font:600 .875rem system-ui;gap:8px}
+button{padding:6px 10px;border:none;background:#e1ecf2;color:#075e93;border-radius:10px}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+output{display:block;color:#066659;margin-top:8px;font-size:.875rem}
+</style>
+<section>
+<h1>Journal Codex</h1>
+<small>En pause · 16:42:08 · 10 s</small>
+<pre>Recherche terminée.
+
+Trois résultats dans le dossier Journal.</pre>
+<nav><button aria-label="Reprendre">▶</button><button>Enregistrer</button><button>Télécharger</button></nav>
+<p>Enregistrer garde cette image dans la conversation sur cet appareil. Télécharger crée un fichier.</p>
+</section>
+<section>
+<h2>Autorisation du terminal</h2>
+<p>Consulter les fichiers de Journal ?</p>
+<label><input type="radio" name="choice">Autoriser cette fois</label>
+<label><input type="radio" name="choice">Refuser</label>
+<button id="submit" disabled>Envoyer ma réponse</button>
+<output>Exemple sans connexion réelle</output>
+</section>
+<script>
+const submit=document.querySelector('#submit');
+document.querySelectorAll('input').forEach(input=>input.onchange=()=>submit.disabled=false);
+submit.onclick=()=>{
+    submit.disabled=true;
+    document.querySelectorAll('input').forEach(input=>input.disabled=true);
+    document.querySelector('output').textContent='Signal envoyé. Le client est revenu à la saisie.';
+};
+</script>
+</html>

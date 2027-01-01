@@ -12,6 +12,10 @@ An administrator can opt a specific trusted client profile into **all currently 
 
 Each inventory change needs a separate review. No command here installs a grant or authorizes a future tool.
 
+For a reversible alternative to manual merging, follow the
+[explicit installer procedure](../../docs/assistant-permissions.md).
+Check isolated profiles with `python3 -IB tests/mcp-install.py`.
+
 ## Managed client permissions
 
 The SoHub supervisor [launcher](adp.py) loads the [reviewed tool set](mcp-policy.py) when it starts a client. Joining a live terminal preserves its configuration. Run `python3 -IB tests/mcp-launch.py` after a client or launcher change with both local clients and tmux installed. It exercises disposable clients with a local model and simulated publication. Check a plan, question, explicit restrictions and another server. Never include a real pairing. See [session tools](../../docs/agent.md#session-tools) for existing sessions.

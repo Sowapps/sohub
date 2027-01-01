@@ -27,6 +27,26 @@ See the [adapter substitution checks](../../../tests/cancel.php) and
 [HTTP ticket cases](../../../tests/access/compact.php). Synthetic cases
 do not establish the running client's footer format or response latency.
 
+## Paused frames and terminal decisions
+
+In the [terminal viewer](../../design/terminal-r13.md), pausing a live
+frame keeps the displayed image, time and zoom. Save retains the selected
+frame in the conversation on this device. Download creates a PNG without
+adding it to the conversation. Neither action takes another capture.
+Pausing does not archive a frame. The separate temporary capture for an
+unknown session episode cannot store a live frame.
+
+The [permission relay](../../../src/Link/PermissionRelay.php) distinguishes
+each offered occurrence, including successive identical menus. The person
+selects a native choice on the current request. The client adapter checks
+the exact menu, binding and turn before one signal. Two consistent editor
+observations can show the client returned to input. A different running
+turn cannot confirm the previous signal. An ambiguous response is never
+replayed. The result does not certify completion of the requested task.
+See [permission cases](../../../tests/permission.php),
+[notification checks](../../../tests/access/worker.cjs) and
+[paused playback](../../../tests/access/terminal-live.cjs).
+
 [Current scope](README.md) · [Outstanding differences](../target/sessions.md)
 
 ## SE-006 Terminal zoom
