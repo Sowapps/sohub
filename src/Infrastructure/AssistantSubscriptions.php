@@ -11,12 +11,20 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
 final readonly class AssistantSubscriptions implements AssistantEvents
 {
     // Both queue selection and dispatch use the current incoming messages of subscription s.
+    public const string PERSONAL_EVENTS = <<<'SQL'
+        SELECT m.id AS message_id, m.created_at, d.id AS delivery_id
+        FROM message m JOIN delivery d ON d.message_id=m.id
+        WHERE s.stream='personal' AND m.target_id=ch.contact_id AND m.source_id=r.phone_id
+            AND m.created_at>=s.starts_at AND d.state='recorded' AND NOT m.silent AND m.expires_at>now()
+        SQL;
+
+    // The expiration of a peer request limits retries of the write only.
     public const string PEER_EVENTS = <<<'SQL'
         SELECT n.id, n.created_at, n.dialogue_id
         FROM active_assistant_dialogue p JOIN agent_dialogue_message n
             ON n.dialogue_id=p.dialogue_id AND n.source_id=p.peer_id
         WHERE p.consent_id=s.consent_id AND s.stream='peer'
-            AND n.created_at>=s.starts_at AND n.requested_at IS NULL AND n.expires_at>clock_timestamp()
+            AND n.created_at>=s.starts_at AND n.requested_at IS NULL
         SQL;
 
     public AssistantWakeSettings $settings;
@@ -155,14 +163,25 @@ final readonly class AssistantSubscriptions implements AssistantEvents
             AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=c.source_id)',
             [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
         if (!$stream) return 0;
-        if ($stream==='peer') {
-            try {
-                if (!$this->db->transaction(fn () => $this->accepts(
-                    (new CurrentAccess($this->db))->current($job['context']),$stream,$job))) return 0;
-            } catch (Fault $error) {
-                if (!in_array($error->status,[403,404],true)) throw $error;
-                return 0;
-            }
+        try {
+            if (!$this->db->transaction(function () use ($stream,$job) {
+                $caller = (new CurrentAccess($this->db))->current($job['context']);
+                if (!$this->accepts($caller,$stream,$job)) return false;
+                if ($stream==='peer') return true;
+                // A phone receipt or a changed destination may have won the race
+                // between reserving a callback and starting the HTTP request.
+                $delivery = $this->db->run('SELECT event.delivery_id FROM assistant_subscription s
+                    JOIN assistant_channel ch ON ch.consent_id=s.consent_id
+                    JOIN assistant_registration r ON r.client_id=ch.client_id
+                    JOIN LATERAL ('.self::PERSONAL_EVENTS.') event ON true
+                    WHERE s.id=? AND s.consent_id=? AND s.sealed=? AND s.expires_at>clock_timestamp()
+                        AND event.message_id=?',
+                    [$job['id'],$caller->delegation,$job['sealed'],$job['message_id']])->fetchColumn();
+                return $delivery && (new WebInbox($this->db))->pending($caller,delivery:$delivery)['items'];
+            })) return 0;
+        } catch (Fault $error) {
+            if (!in_array($error->status,[403,404],true)) throw $error;
+            return 0;
         }
         return $this->sender->deliver($job['id'],$this->open($job['id'],$job['sealed']),
             $job['message_id'],$job['occurred']);

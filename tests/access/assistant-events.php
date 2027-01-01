@@ -166,6 +166,8 @@ $f->check($latest()['latest']==='receipt recorded' && count($both)===2,'Deadline
 $record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
 $leased = ['id'=>$accepted['id'],'sealed'=>$record,'context'=>$subject->id,
     'message_id'=>$signal['id'],'occurred'=>$event['timestamp']];
+$f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===6,
+    'A receipt arriving before dispatch cancels the outstanding personal callback');
 $f->sql('UPDATE assistant_channel SET events_allowed=false WHERE consent_id=?',[$subject->delegation]);
 $f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===6,
     'Event withdrawal between claim and dispatch blocks the leased callback');

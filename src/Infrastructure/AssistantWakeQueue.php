@@ -21,10 +21,8 @@ final readonly class AssistantWakeQueue
         JOIN assistant_consent a ON a.id=s.consent_id
         JOIN access_context c ON c.id=a.context_id AND c.revoked_at IS NULL AND c.source_id=ch.contact_id
         JOIN LATERAL (
-            SELECT m.id AS message_id, m.created_at, d.id AS delivery_id
-            FROM message m JOIN delivery d ON d.message_id=m.id
-            WHERE s.stream='personal' AND m.target_id=ch.contact_id AND m.source_id=r.phone_id
-                AND m.created_at>=s.starts_at AND d.state='recorded' AND NOT m.silent AND m.expires_at>now()
+        SQL . AssistantSubscriptions::PERSONAL_EVENTS . <<<'SQL'
+
             UNION ALL
             SELECT n.id, n.created_at, NULL::uuid
             FROM LATERAL (
