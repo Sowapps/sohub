@@ -124,7 +124,9 @@ class Assignments(unittest.TestCase):
         self.assertEqual((row['state'],row['unfinished']),('failed',True))
 
     def test_gate_requires_the_agents_scope(self):
-        with patch.object(sp,'run') as run:
+        # Exercise the authority call without reading a real holder's private plan.
+        watch = {'BUDGET': {'EFFORT': {'record_for': lambda root: {'scope': ['agents']}}}}
+        with patch.object(sp,'run') as run, patch.object(runpy,'run_path',return_value=watch):
             TOOL['gate']()
         self.assertEqual(run.call_args.args[0][-1],'agents')
         self.assertTrue(run.call_args.kwargs['check'])
