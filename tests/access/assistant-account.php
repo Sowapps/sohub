@@ -39,7 +39,7 @@ $deny(fn () => $f->registry->view($oldId));
 $deny(fn () => $f->registry->view($f->id('phone')));
 
 $postChat = static fn ($view,$tools=['chat']) => $site->handle(Request::create('/authorize?'.http_build_query($form),'POST',
-    ['action'=>'allow','account_view'=>$view,'organization'=>$org,'tools'=>$tools],
+    ['action'=>'allow','account_view'=>$view,'organization'=>$org,'tools'=>$tools,'declared_name'=>'Foxie'],
     ['__Host-account'=>$pc],server:['HTTP_ORIGIN'=>$issuer->origin]));
 $f->check($postChat($session)->getStatusCode()===403,'Other login of same person cannot submit the consent form');
 $forged = $postChat($pcSession,['chat','peer']);
@@ -74,13 +74,17 @@ $replaceLogin($session);
 $f->check(!$identify($approved['access_token']),'A grant cannot be moved to another login of the same account');
 $deny(fn () => $refreshChat($approved));
 $replaceLogin($pcSession);
-$logoutTest = $exchangeChat($issuer->authorize($pc,$form,$org,['chat']));
+$logoutTest = $exchangeChat($issuer->authorize($pc,$form,$org,['chat'],declaredName:'Foxie'));
+require __DIR__.'/assistant-identity.php';
 $secondApproval = $issuer->authorize($pc,$form,$org,['chat']);
 $f->sql("UPDATE login_session SET deadline=now()-interval '1 second' WHERE id=?",[$pcSession]);
 $deny(fn () => $exchangeChat($secondApproval));
 $deny(fn () => $issuer->authorize($pc,$form,$org,['chat']));
 $f->sql("UPDATE access_context SET expires_at=now()+interval '1 hour' WHERE id=?",[$authorizedId]);
 $continued = $refreshChat($approved);
+$f->check($contactName($authorized->source)==='ChatGPT · Atlas'
+    && $f->registry->view($identify($continued['access_token']))->source===$authorized->source,
+    'Rotation preserves the same named connection');
 $f->check($identify($continued['access_token'])===$authorizedId
     && $f->sql("SELECT expires_at>now()+interval '29 days' FROM access_context WHERE id=?",[$authorizedId])->fetchColumn(),
     'Rotation extends only the durable connection');
@@ -95,6 +99,9 @@ $f->check(!in_array(Operation::Message,$f->registry->visible($authorizedId),true
 
 // No re-sign-in or refresh may recreate a withdrawn conversation.
 $credentials->withdraw($login,$authorized->delegation);
+$deny(fn () => (new \Sowapps\SoHub\Identity\AssistantLabel($store))->rename($login,$authorized->delegation,'Again'));
+$f->check($identify($logoutTest['access_token'])===$otherAssistant->id,
+    'Withdrawing one connection preserves another for the same person');
 $deny(fn () => $refreshChat($continued));
 $f->check(!$identify($continued['access_token']) && !$boundTo($resume($device)), 'Withdrawal survives phone re-entry');
 $fresh = $redeem(['chat']);

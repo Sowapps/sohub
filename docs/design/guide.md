@@ -1,5 +1,10 @@
 # Interface guide
 
+## [Shared assistant identity](assistant-identity.md)
+
+Keep the provider and access boundary visible beside any personal label.
+Mask every entered secret character and update the mask on deletion.
+
 ## [Interrupted message](message-recovery.md)
 
 Give a missing body a finite wait tied to the message. Keep its place and

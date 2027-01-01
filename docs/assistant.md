@@ -43,13 +43,16 @@ Never paste them into messages, tool arguments, project files or test logs.
 
 ## Dedicated trial registration
 
+Use the [listing and consent worksheet](assistant-identity.md) to check
+the public fields, logo, owner label and shared-access boundary separately.
+
 After confirming the plugin callback and the operator's test endpoint,
 run `php scripts/install.php --assistant-chat CALLBACK ORGANIZATION_ID PHONE_CONTACT_ID TEST_PEER_ID`
 in the configured application environment. Record the returned public
 client identifier in the plugin. Choose a disposable, outbound-enabled
 session of the same phone, never a project by name. Use the same signed-in
-browser as the registered phone for consent. A different login needs its
-own SoHub phone session. The callback must be unique. Do not repurpose a
+account as the registered phone for [consent](assistant-consent.md).
+The callback must be unique. Do not repurpose a
 directory client. No tool may ask for the bearer or the browser cookie.
 
 Review the [consent screen](design/assistant-consent.php). Grant the
@@ -245,8 +248,12 @@ For the latest non-silent incoming message, the diagnostic distinguishes
 one correlated reply after receipt from multiple replies. A follow-up
 can be legitimate but requires inspection before certifying a single answer.
 Never infer receipt from a provider response alone. A new successful code
-exchange clears prior tool observations. The guide expects the complete
-personal operation set in one catalogue and no peer or event selection.
+exchange or token rotation clears prior tool observations. The guide expects
+the complete personal set in one catalogue, plus exactly the two peer tools
+when the account reports a granted peer. Wake permission is independent
+of tool discovery. A current subscription or accepted callback leaves the
+personal conversation stage intact. A lapsed subscription requires a
+[separate recovery check](#renewing-a-wake-subscription).
 
 Run `python3 -IB scripts/dev/assistant.py loopback` on the host after starting
 the bridge. It expects local discovery and machine endpoints with the

@@ -4,6 +4,14 @@
 
 ## Identity and consent
 
+The account owner may [label a shared connection](../../assistant-identity.md)
+at consent or later. [Two grants with the same name](../../../tests/access/assistant-identity.php)
+keep separate contacts and message access. [Rotation and withdrawal](../../../tests/access/assistant-account.php)
+preserve the distinction. A name identifies no verified individual behind a
+shared grant. [Guide checks](../../../tests/assistant-guide.py) distinguish
+wake from discovery. [Terminal checks](../../../tests/assistant-service.py)
+cover masked key entry. Provider listing and physical phone checks remain separate.
+
 A [dedicated chat registration](../../../src/Identity/AssistantRegistration.php)
 binds a new client to one owner, phone, organization and exact registered
 test peer. The [consent view](../../design/assistant-consent.php) reserves

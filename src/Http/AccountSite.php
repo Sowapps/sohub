@@ -197,6 +197,12 @@ final readonly class AccountSite
                 JOIN membership m ON m.organization_id = o.id LEFT JOIN organization_name n ON n.organization_id = o.id
                 WHERE m.actor_id = ? AND m.enabled AND o.enabled ORDER BY name', [$actor])->fetchAll(PDO::FETCH_ASSOC);
             $delegations = new Delegations($this->db);
+            if ($action === 'rename-assistant') {
+                if ($path !== '/home' || !$data->has('declared_name')) throw Fault::denied();
+                (new \Sowapps\SoHub\Identity\AssistantLabel($this->db))->rename(
+                    $login, $data->get('grant',''), $data->get('declared_name'));
+                return new RedirectResponse('/home#assistants', 303);
+            }
             if ($action === 'export') {
                 $data = (new \Sowapps\SoHub\Identity\PersonalData($this->db))->export($login);
                 return new JsonResponse($data, 200, ['Content-Disposition' => 'attachment; filename="sohub.json"']);
@@ -244,7 +250,7 @@ final readonly class AccountSite
                 if ($direct || $action === ($assistant ? 'allow' : 'open')) {
                     $org = $direct ? $organizations[0]['id'] : $data->get('organization', '');
                     $code = $this->issuer->authorize($login, $query, $org, $direct ? [] : $data->all('tools'),
-                        $chat ? $data->get('peer_id') : null);
+                        $chat ? $data->get('peer_id') : null, $chat ? $data->get('declared_name','') : '');
                     $url = $app['redirect_uri'].(str_contains($app['redirect_uri'], '?') ? '&' : '?');
                     return new RedirectResponse($url.http_build_query(['code' => $code, 'state' => $query['state'],
                         'iss' => $this->issuer->origin]), 303);

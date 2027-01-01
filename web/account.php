@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 $e = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $t = static fn ($key) => $e($copy[$key]);
+$assistantName = static function (?string $value = null) use ($e,$t) { ?>
+    <label class="field"><?= $t('assistantDeclaredName') ?>
+        <input name="declared_name" value="<?= $e($value) ?>" autocomplete="off" dir="auto"
+            maxlength="<?= \Sowapps\SoHub\Identity\AssistantLabel::MAX_LENGTH ?>">
+    </label>
+<?php };
 $organization = static function () use (&$organizations, $e, $t) { ?>
     <label class="field"><?= $t('organization') ?><select name="organization" required>
     <?php if (count($organizations) > 1): ?><option value=""><?= $t('chooseOrganization') ?></option><?php endif ?>
@@ -83,6 +89,7 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
             <div><h1><?= $e(str_replace('%s', $app['name'], $copy['grantHeading'])) ?></h1>
             <p class="soft"><?= $t($chat ? 'chatGrantHelp' : 'grantHelp') ?></p></div>
+            <?php if ($chat) $assistantName(); ?>
             <?php $organization() ?>
             <div class="checks">
                 <?php if ($chat): ?>
@@ -100,8 +107,8 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <?php endif ?>
             </div>
             <p class="soft"><?= $t('grantUndo') ?></p>
-            <div class="answers"><button class="quiet" formnovalidate name="action" value="refuse"><?= $t('refuse') ?></button>
-            <button name="action" value="allow"><?= $t('allow') ?></button></div>
+            <div class="answers"><button class="quiet small" formnovalidate name="action" value="refuse"><?= $t('refuse') ?></button>
+            <button class="small" name="action" value="allow"><?= $t('allow') ?></button></div>
         </form>
         <?php elseif ($page === 'setup'): ?>
         <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
@@ -136,7 +143,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <?php if (!$grants): ?><p class="soft"><?= $t('noAssistants') ?></p><?php endif ?>
             <ul class="rows">
             <?php foreach ($grants as $grant): ?>
-                <li><span><?= $e($grant['name']) ?><small><?= $e($grant['organization']) ?> ·
+                <li><span><?= $e($grant['name']) ?><?php if (isset($grant['declared_name'])): ?> · <bdi><?= $e($grant['declared_name']) ?></bdi><?php endif ?>
+                    <?php if ($grant['peer_allowed'] !== null): ?><small><?= $t('assistantShared') ?></small><?php endif ?>
+                    <small><?= $e($grant['organization']) ?> ·
                     <?= $grant['peer_allowed'] === null
                         ? $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']]))
                         : $t($grant['peer_allowed'] ? 'chatWithPeer' : 'chatExisting') ?>
@@ -144,6 +153,15 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
                 </form>
+                <?php if ($grant['peer_allowed'] !== null && $grant['connected']): ?>
+                <form method="post" class="wake" action="/home">
+                    <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
+                    <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                    <?php $assistantName($grant['declared_name']); ?>
+                    <small><?= $t('assistantSharedHelp') ?></small>
+                    <button class="quiet small" name="action" value="rename-assistant"><?= $t('assistantSaveName') ?></button>
+                </form>
+                <?php endif ?>
                 <?php if ($grant['events_allowed'] !== null && ($grant['events_allowed'] || ($eventsAvailable && $grant['connected']))):
                     $enabled = $grant['events_allowed'];
                     $status = !$enabled ? 'wakeOff' : (!$eventsAvailable || !$grant['connected'] ? 'wakeUnavailable'

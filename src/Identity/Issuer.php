@@ -72,14 +72,18 @@ final readonly class Issuer
         return $app;
     }
 
-    public function authorize(string $login, array $form, string $org, array $tools = [], ?string $peer = null): string
+    public function authorize(string $login, array $form, string $org, array $tools = [], ?string $peer = null,
+        string $declaredName = ''): string
     {
-        return $this->db->transaction(function () use ($login, $form, $org, $tools, $peer) {
+        return $this->db->transaction(function () use ($login, $form, $org, $tools, $peer, $declaredName) {
             $app = $this->client($form);
             $user = (new Accounts($this->db))->person($login);
             $consent = null;
             if ($app['kind'] === 'assistant') {
                 $consent = (new Delegations($this->db))->allow($user, $org, $app['id'], $this->resource, $tools, $peer);
+                if ($declaredName !== '') {
+                    (new AssistantLabel($this->db))->assign($user['actor_id'],$consent,$declaredName);
+                }
             } else {
                 $this->check($user['id'], $app['id'], $org);
             }

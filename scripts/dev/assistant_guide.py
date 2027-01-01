@@ -36,7 +36,8 @@ def step(service, account, observed):
     if state not in ('awaiting MCP authentication', 'MCP authenticated'):
         return 'setup'
     listing = observed.get('tools/list', {})
-    if observed.get('authorization_code', {}).get('at',0) > listing.get('at',0):
+    if any(observed.get(stage, {}).get('at',0) > listing.get('at',0)
+           for stage in ('authorization_code','refresh_token')):
         listing = {}
     for stage in ('authorization_code', 'refresh_token', 'tools/list', 'tools/call', 'tool-post'):
         event = observed.get(stage)
@@ -46,8 +47,14 @@ def step(service, account, observed):
         return 'tools'
     if listing.get('tools') == 0:
         return 'empty'
-    if (listing.get('status') != 200 or listing.get('personal') is not True
-            or grant.get('peer') != 'not selected' or grant.get('wake') != 'not selected'):
+    # Events are outside the tools catalogue. Never infer a peer right from a wake.
+    expected = {'not selected':'personal', 'granted':'with_peers'}.get(grant.get('peer'))
+    if not expected or listing.get('status') != 200 or listing.get(expected) is not True:
+        return 'blocked'
+    wake = grant.get('wake')
+    if wake in ('expired','no personal subscription','attempts stopped'):
+        return 'renew'
+    if wake not in ('not selected','subscribed','callback accepted','attempt pending'):
         return 'blocked'
     return {'no incoming message':'exchange','waiting for receipt':'sent',
             'receipt recorded':'receipt','reply recorded':'reply'}.get(grant.get('latest'),'blocked')

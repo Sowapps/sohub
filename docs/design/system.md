@@ -1,5 +1,11 @@
 # Visual system · proposal
 
+## [Provider and account label](assistant-identity.md)
+
+Use the original SH artwork for the listing. Keep the provider name
+visible when the user adds a label. A consent warning belongs beside
+the field and remains visible on narrow screens.
+
 ## Message recovery
 
 Use the incoming bubble and its byline. Replace the missing body with a

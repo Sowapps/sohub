@@ -94,7 +94,7 @@ final readonly class Delegations
     public function listing(string $actor): array
     {
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
-                a.last_used_at, ch.peer_allowed, ch.events_allowed,
+                a.last_used_at, ch.peer_allowed, ch.events_allowed, ch.declared_name,
                 (SELECT s.expires_at>statement_timestamp() FROM assistant_subscription s
                     WHERE s.consent_id=a.id AND s.stream='personal') AS subscribed,
                 EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)
@@ -105,7 +105,7 @@ final readonly class Delegations
             JOIN relying_party r ON c.client_id = r.id JOIN allowed_operation o ON o.context_id = c.id
             LEFT JOIN organization_name n ON n.organization_id = c.organization_id
             WHERE c.represented_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
-            GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed, ch.events_allowed, ch.contact_id
+            GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed, ch.events_allowed, ch.contact_id, ch.declared_name
             ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
     }
 

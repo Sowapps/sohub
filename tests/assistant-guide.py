@@ -40,6 +40,21 @@ class Guide(unittest.TestCase):
             account['grants'][0]['peer']='granted'
             self.assertEqual(step(READY,account,TOOLS),'blocked')
 
+    def test_wake_rotation_and_catalogue(self):
+        grant = dict(PERSONAL,latest='reply recorded')
+        account = dict(registered=True,grants=[grant])
+        for wake in ('subscribed','callback accepted','attempt pending'):
+            grant['wake'] = wake
+            self.assertEqual(step(READY,account,TOOLS),'reply')
+        refreshed = {**TOOLS,'refresh_token':dict(status=200,at=11)}
+        self.assertEqual(step(READY,account,refreshed),'tools')
+        self.assertEqual(step(READY,account,{**refreshed,'tools/list':dict(status=200,personal=True,at=12)}),'reply')
+        grant['wake'] = 'expired'
+        self.assertEqual(step(READY,account,TOOLS),'renew')
+        grant['peer'] = 'granted'
+        self.assertEqual(step(READY,account,TOOLS),'blocked')
+        self.assertEqual(step(READY,account,{'tools/list':dict(status=200,with_peers=True,at=12)}),'renew')
+
     def test_private_status_has_no_identifiers_or_diagnostics(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)

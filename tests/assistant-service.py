@@ -4,6 +4,8 @@ from contextlib import ExitStack, nullcontext
 import hashlib
 import json
 import os
+import pty
+import select
 from pathlib import Path
 import runpy
 import socket
@@ -73,6 +75,39 @@ class Service(unittest.TestCase):
                 patch('getpass.getpass', return_value=key) as prompt:
             service['provision']()
         self.assertEqual(prompt.call_args.kwargs['echo_char'], '*')
+
+    def test_terminal_masks_typing_deletion_and_paste(self):
+        # Exercise the real prompt with an isolated controlling terminal and fake grant.
+        child, master = pty.fork()
+        if not child:
+            try:
+                service['provision']()
+            except BaseException:
+                os._exit(1)
+            os._exit(0)
+        def through(end):
+            output = b''
+            while not output.endswith(end):
+                self.assertTrue(select.select([master],[],[],3)[0])
+                output += os.read(master,1024)
+            return output
+        try:
+            through(b'> ')
+            os.write(master,b'Q')
+            self.assertEqual(through(b'*'),b'*')
+            os.write(master,b'\x7f')
+            self.assertEqual(through(b'\b \b'),b'\b \b')
+            os.write(master,KEY.encode()+b'\n')
+            self.assertEqual(through(b'\n').rstrip(b'\r\n'),b'*'*len(KEY))
+            _, status = os.waitpid(child,0)
+        except BaseException:
+            os.close(master)
+            os.waitpid(child,0)
+            raise
+        else:
+            os.close(master)
+        self.assertEqual(status,0)
+        self.assertEqual(service['credential'](service['authorization']()),KEY)
 
     def test_denied_before_prompt_or_provider(self):
         for changed in (dict(cost='credit-limit'), dict(evidence=''), dict(expires_at=self.now + 1),

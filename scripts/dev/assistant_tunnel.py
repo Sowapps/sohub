@@ -33,6 +33,7 @@ MAX_MCP = 1024 * 1024
 MAX_OAUTH = 8192
 PERSONAL = frozenset(f'sohub_1_messages_{operation}_v1'
                      for operation in ('send', 'list', 'get', 'inbox', 'receive'))
+WITH_PEERS = PERSONAL | {'sohub_1_agents_list_v1','sohub_1_agents_send_v1'}
 
 # Harpoon discovers the local machine routes through the first authorization
 # server. Browser authorization and the returned "iss" remain on the account.
@@ -214,8 +215,7 @@ class Observations:
         with self.lock:
             if event['path'] == '/token' and event['status'] == 200:
                 self.active_bearer = bearer
-            if key == 'authorization_code' and event['status'] == 200:
-                # Never reuse the previous grant's tool results for a new consent.
+                # Discovery and failures on the old access token are stale after rotation.
                 self.results.clear()
             if key == 'tools/list' and self.active_bearer and self.active_bearer != bearer:
                 # Another token's response can finish after the new code exchange.
@@ -240,8 +240,9 @@ def outcome(path, status, stage, body, method=None, grant=None):
             tools = result['tools']
             names = {tool['name'] for tool in tools if isinstance(tool, dict)
                      and isinstance(tool.get('name'), str)}
-            event.update(method='tools/list', tools=len(tools),
-                         personal=len(tools) == len(PERSONAL) and names == PERSONAL and 'nextCursor' not in result)
+            complete = len(tools)==len(names) and 'nextCursor' not in result
+            event.update(method='tools/list', tools=len(tools), personal=complete and names==PERSONAL,
+                         with_peers=complete and names==WITH_PEERS)
         if isinstance(error, dict) and type(error.get('code')) is int:
             event['error'] = error['code']
     return event
