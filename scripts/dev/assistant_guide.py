@@ -93,9 +93,13 @@ def main(args):
         if template.count('data-view="demo"') != 1:
             raise ValueError('Unrecognized template')
         publish('foxie-connexion.html',template.replace('data-view="demo"','data-view="live"'))
-    elif args != ['refresh']:
-        sys.exit('Expected install or refresh')
-    publish('foxie-state.json',json.dumps(dict(stage=current(), at=int(time.time()))))
+    elif args not in (['refresh'], ['watch']):
+        sys.exit('Expected install, refresh or watch')
+    while True:
+        publish('foxie-state.json',json.dumps(dict(stage=current(), at=int(time.time()))))
+        if args != ['watch']:
+            return
+        time.sleep(30)
 
 
 if __name__ == '__main__':

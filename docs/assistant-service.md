@@ -64,6 +64,15 @@ account access control. Only use a revocable credential.
 
 ## Operation
 
+Install the [guide unit](../scripts/dev/assistant_guide.service) beside
+the tunnel unit as `sohub-assistant-guide.service` with the same working
+directory. Publish the [guide](assistant.md#trial-diagnostics) and enable
+the guide unit before starting the tunnel. It runs one read-only inspection
+every 30 seconds while ready. Stopping the tunnel stops the companion.
+Any status older than 90 seconds disables instructions. The only workshop
+output is a fixed stage and timestamp on the signed-in project site. Do not
+deploy it to a public share. Remove the units together when retiring it.
+
 With separate activation authority, install the template as
 `~/.config/systemd/user/sohub-assistant.service` after replacing the working
 directory with the absolute reviewed checkout. Run `systemctl --user daemon-reload`,
