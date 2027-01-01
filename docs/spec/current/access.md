@@ -67,3 +67,7 @@ The latter invalidates the tokens, removes both wake destinations and
 blocks new deliveries, including from an existing phone session. Expiry
 also blocks delivery. [Isolated withdrawal and account erasure](../../../tests/access/assistant-withdrawal.php)
 cover the two paths. A request already transmitted cannot be recalled.
+
+The [console diagnostic](../../assistant.md#trial-diagnostics) reports
+independent grant, peer, personal notification and latest personal exchange
+observations. None identifies an individual assistant or proves a live turn.

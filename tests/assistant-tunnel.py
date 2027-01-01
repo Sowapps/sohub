@@ -112,6 +112,12 @@ class Boundary(unittest.TestCase):
         self.assertEqual(auth['code_challenge_methods_supported'], ['S256'])
         self.assertEqual(auth['scopes_supported'], ['mcp'])
         self.assertNotIn('registration_endpoint', auth)
+        probe = bridge['probe']
+        def observe(host, path):
+            code, headers, body = self.request('GET', path)
+            return probe['Observation'](code, headers.get('WWW-Authenticate', ''), json.loads(body or b'{}'))
+        self.assertTrue(all(ok for _, _, ok in probe['checks'](observe, LOCAL, LOCAL)))
+        self.assertFalse(any(ok for _, _, ok in probe['checks'](observe)))
         self.factory.assert_not_called()
 
     def test_mcp(self):

@@ -15,9 +15,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import UUID
 
 probe = runpy.run_path(str(Path(__file__).with_name('assistant.py')))
-LISTEN = ('127.0.0.1', 18101)
+LISTEN = probe['LISTEN']
 HOST = f'{LISTEN[0]}:{LISTEN[1]}'
-LOCAL = 'http://' + HOST
+LOCAL = probe['LOCAL']
 RESOURCE = probe['RESOURCE']
 ISSUER = probe['ISSUER']
 MCP = urlsplit(RESOURCE).path

@@ -34,6 +34,11 @@ try {
         fwrite(STDOUT, $account.'/recover#'.$secret."\n");
         exit;
     }
+    if ($argc === 3 && $argv[1] === '--assistant-status') {
+        $diagnostic = new Sowapps\SoHub\Infrastructure\AssistantDiagnostic($db);
+        echo json_encode($diagnostic->inspect($argv[2]),JSON_THROW_ON_ERROR)."\n";
+        exit;
+    }
     if ($argc === 6 && $argv[1] === '--assistant-chat') {
         echo (new Sowapps\SoHub\Identity\AssistantRegistration($db))->register(...array_slice($argv, 2))."\n";
         exit;

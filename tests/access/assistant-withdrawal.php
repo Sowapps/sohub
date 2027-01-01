@@ -20,6 +20,8 @@ $f->check($tool($access,Operation::Inbox,['scope'=>'all'])['items']!==[], 'Perso
 $call(Operation::Send,$send($subject->source,'Withdraw before next tick'),202);
 $credentials = new Delegations($store);
 $credentials->withdraw($login,$subject->delegation);
+$f->check($latest()['connection']==='withdrawn' && $latest()['peer']==='withdrawn',
+    'Retired grants do not appear active');
 $queue->tick();
 $f->check(!$exists($personalId) && count($receiver->attempts)===$before,'Withdrawal removes pending wake');
 $rpc($access,Operation::Inbox,[],401);

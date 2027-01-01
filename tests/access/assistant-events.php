@@ -79,6 +79,8 @@ $f->check($headers[3]==='webhook-signature: v1,'.$signature && $event['data']===
     && !str_contains($body,'Private words'),'Signed reference, no content');
 $queue->tick();
 $f->check(count($receiver->attempts)===3,'No duplicate after callback acceptance');
+$f->check($latest()['wake']==='callback accepted' && $latest()['latest']==='waiting for receipt',
+    'Accepted callback does not imply receipt');
 $unread = $tool($access,Operation::Inbox,['scope'=>'all'])['items'][0];
 $f->check($unread['message_id']===$signal['id'], 'Webhook acceptance does not acknowledge the message');
 $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]

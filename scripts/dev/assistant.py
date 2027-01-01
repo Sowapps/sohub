@@ -13,6 +13,8 @@ RESOURCE = 'https://' + MCP + '/mcp'
 ISSUER = 'https://' + ACCOUNT
 METADATA = '/.well-known/oauth-protected-resource/mcp'
 DISCOVERY = '/.well-known/oauth-authorization-server'
+LISTEN = ('127.0.0.1', 18101)
+LOCAL = 'http://%s:%d' % LISTEN
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,10 @@ def supports(info, key, value):
     return isinstance(info.get(key), list) and value in info[key]
 
 
+def loopback(host, path):
+    return read(HTTPConnection(*LISTEN, timeout=5), path, {})
+
+
 def checks(endpoint, issuer=ISSUER, resource_origin='https://' + MCP):
     challenge = endpoint(MCP, '/mcp')
     yield 'challenge', challenge, (challenge.status == 401 and
@@ -63,7 +69,7 @@ def checks(endpoint, issuer=ISSUER, resource_origin='https://' + MCP):
         and info.get('authorization_servers') == [issuer] and supports(info, 'scopes_supported', 'mcp'))
     auth = endpoint(ACCOUNT, DISCOVERY)
     info = auth.document
-    yield 'issuer', auth, (auth.status == 200 and info.get('issuer') == issuer
+    yield 'issuer', auth, (auth.status == 200 and info.get('issuer') == ISSUER
         and info.get('authorization_endpoint') == ISSUER + '/authorize'
         and info.get('token_endpoint') == issuer + '/token'
         and info.get('revocation_endpoint') == issuer + '/revoke'
@@ -74,7 +80,9 @@ def checks(endpoint, issuer=ISSUER, resource_origin='https://' + MCP):
 def inspect(name, endpoint):
     ok = True
     try:
-        for stage, response, ready in checks(endpoint):
+        private = name == 'loopback'
+        observations = checks(endpoint, LOCAL, LOCAL) if private else checks(endpoint)
+        for stage, response, ready in observations:
             outcome = 'matched' if ready else 'unusable for machine access'
             print(f'{name} {stage} HTTP {response.status} · {outcome}')
             ok &= ready
@@ -86,9 +94,10 @@ def inspect(name, endpoint):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('path', choices=['installed', 'ingress'])
+    paths = {'installed': installed, 'ingress': ingress, 'loopback': loopback}
+    parser.add_argument('path', choices=paths)
     name = parser.parse_args().path
-    return 0 if inspect(name, installed if name == 'installed' else ingress) else 1
+    return 0 if inspect(name, paths[name]) else 1
 
 
 if __name__ == '__main__':

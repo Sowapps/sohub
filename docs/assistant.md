@@ -180,3 +180,33 @@ use `sohub_1_agents_list_v1` and `sohub_1_agents_send_v1`. Use the live
 schema. The peer agent's own terminal tools are [different](agent.md).
 Stop at discovery if the selected tools are missing or an unselected
 group appears. Personal-only access must never list the peer tools.
+
+## Trial diagnostics
+
+Run `python3 -IB scripts/dev/assistant.py loopback` on the host after starting
+the bridge. It expects local discovery and machine endpoints with the
+canonical browser issuer. An unavailable listener requires checking the
+bridge first. A match proves neither workspace entitlement nor tunnel health.
+Check the private client's ready state in the target workspace separately.
+
+Use `php scripts/install.php --assistant-status CLIENT_ID` in the installed
+application. Use the public registration UUID only. The output shows up to
+ten newest consent entries, newest first, with fixed labels. Before consent
+there is one placeholder. An unknown registration returns no entries.
+
+| Observation | Next check |
+| --- | --- |
+| Missing client or disabled | Confirm the trial registration. Never reuse an unrelated client. |
+| Awaiting consent or exchange | Check phone login, organization, exact redirect, PKCE and resource. Restart authorization if the code expired. |
+| Awaiting MCP authentication | Check private routing and application authorization for this client. |
+| MCP authenticated | Check the actual tool list. This records a past authentication, not current presence. |
+| Withdrawn or unavailable | Check expiry and the account decision. Never retry a withdrawn grant. |
+| Peer absent or withdrawn | Check separate consent, active dialogue and test agent availability. |
+| No subscription or expired | Check discovery, event consent and destination verification. Use the inbox if unsupported. |
+| Attempt pending or stopped | Check provider status and signing configuration. Never log the destination or headers. |
+| Callback accepted, waiting for receipt | Ask for an explicit inbox read and receipt. Confirm the parent before replying. |
+| Reply recorded | Check the phone independently. The server cannot attest to display. |
+
+Historical receipt labels can survive withdrawal. A peer grant is not
+evidence of delivery. Use the private peer conversation to verify its
+own correlation separately.

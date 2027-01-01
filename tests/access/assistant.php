@@ -41,6 +41,10 @@ $deny(fn () => $registration->register($callback.'.example.org', $org, $phone, $
 $deny(fn () => $registration->register($callback, $org, $f->id('other.point'), $peer));
 $deny(fn () => $registration->register($callback, $f->id('away'), $phone, $peer));
 $client = $registration->register($callback, $org, $phone, $peer);
+$diagnostic = new \Sowapps\SoHub\Infrastructure\AssistantDiagnostic($store);
+$latest = fn () => $diagnostic->inspect($client)['grants'][0];
+$f->check(!$diagnostic->inspect($org)['registered'] && $latest()['connection']==='awaiting consent',
+    'No false grant from a registration or unrelated identifier');
 $deny(fn () => $registration->offer($client, $f->id('second')));
 $resource = 'https://mcp.example.org/mcp';
 openssl_pkey_export(openssl_pkey_new(['private_key_bits'=>2048]), $pem);
@@ -124,6 +128,8 @@ $receipt = ['expected_revision'=>$pending[0]['revision']] + $write('chat.receipt
 $tool($token,Operation::Receive,$receipt);
 $reply = $tool($token,Operation::Send,$answer);
 $f->check($reply['in_reply_to']===$first['id'], 'Exact parent');
+$f->check($latest()===['connection'=>'MCP authenticated','peer'=>'granted','wake'=>'not selected',
+    'latest'=>'reply recorded'],'Report only fixed status labels');
 $f->check($call(Operation::Inbox,['contact_point_id'=>$cloud->source])['items'][0]['text']==='Reply', 'Phone receives answer');
 $f->check($rpc($token,Operation::Send,$write('bypass',$send($peer,'GO')))['isError'], 'No direct send to agent');
 $peerWrite = $write('to.peer',['dialogue_id'=>$dialogue,'text'=>'GO']);
