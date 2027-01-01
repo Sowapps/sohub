@@ -15,11 +15,12 @@ final readonly class AssistantSubscriptions implements AssistantEvents
 
     public static function configured(Database $db): ?self
     {
-        $origin = getenv('SOHUB_EVENT_CALLBACK_ORIGIN');
+        $origin = (string) getenv('SOHUB_EVENT_CALLBACK_ORIGIN');
+        $domains = (string) getenv('SOHUB_EVENT_CALLBACK_DOMAINS');
         $master = base64_decode((string) getenv('SOHUB_PUSH_KEY'), true);
-        if (!$origin || !$master || strlen($master)!==32) return null;
+        if (($origin==='' && $domains==='') || !$master || strlen($master)!==32) return null;
         try {
-            $callback = new AssistantCallback($origin);
+            $callback = new AssistantCallback($origin,$domains);
         } catch (\InvalidArgumentException) {
             // A disabled event destination must not interrupt inbox delivery.
             return null;
@@ -84,8 +85,8 @@ final readonly class AssistantSubscriptions implements AssistantEvents
         $verified = $cached ? $old['verified_at'] : null;
         return $this->db->transaction(function () use ($caller,$stream,$id,$sealed,$verified,$seconds) {
             $current = (new CurrentAccess($this->db))->current($caller->id);
-            if (!in_array($stream,$this->streams($current),true)) throw Fault::denied();
             $this->db->run('SELECT 1 FROM assistant_channel WHERE consent_id=? FOR UPDATE',[$current->delegation]);
+            if (!in_array($stream,$this->streams($current),true)) throw Fault::denied();
             $this->db->run('DELETE FROM assistant_subscription WHERE consent_id=? AND stream=? AND expires_at<=now()',
                 [$current->delegation,$stream]);
             $expiry = $this->db->run(<<<'SQL'
@@ -104,13 +105,13 @@ final readonly class AssistantSubscriptions implements AssistantEvents
 
     public function send(array $job): int
     {
-        // Check the grant and exact destination once more after releasing the queue lease.
+        // unavailable_session applies the grant's lifetime, including the distinction
+        // between a sleeping browser and a withdrawn account or device.
         $valid = $this->db->run('SELECT 1 FROM assistant_subscription s
             JOIN assistant_consent a ON a.id=s.consent_id JOIN access_context c ON c.id=a.context_id
-            JOIN access_context owner ON owner.id=a.owner_id
+            JOIN assistant_channel ch ON ch.consent_id=s.consent_id AND ch.contact_id=c.source_id AND ch.events_allowed
+            JOIN app_grant g ON g.consent_id=s.consent_id AND g.revoked_at IS NULL
             WHERE s.id=? AND s.sealed=? AND s.expires_at>clock_timestamp() AND c.id=?
-            AND c.revoked_at IS NULL AND c.expires_at>clock_timestamp() AND owner.revoked_at IS NULL
-            AND owner.expires_at>clock_timestamp()
             AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=c.source_id)',
             [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
         if (!$valid) return 0;
