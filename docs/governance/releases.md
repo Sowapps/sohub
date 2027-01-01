@@ -6,8 +6,9 @@
 permission on an existing contact and verified provider-supplied
 destinations with account-backed delivery bring implementation to
 36/36 (100%). [Decision](../spec/decisions-2027-01-01.md#event-delivery-on-an-existing-connection).
-Real provider subscription and unattended receipt remain separate
-[field evidence](../spec/target/access.md#ac-008-private-assistant-connection).
+The [first live subscription and reply](../spec/current/access.md#optional-assistant-wake)
+are verified. [Renewal and mobile recovery](../spec/target/access.md#ac-008-private-assistant-connection)
+remain separate from implementation progress.
 No new APK functionality. No production rollout or stable release.
 
 ## v1.3.0-r10 · Durable private assistant

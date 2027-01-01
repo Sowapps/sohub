@@ -70,8 +70,14 @@ With a configured receiver and explicit event consent, the
 supports discovery, verification, refresh and removal per stream.
 The [queue](../../../src/Infrastructure/AssistantWakeQueue.php) sends
 message references. [Local checks](../../../tests/access/assistant-events.php)
-distinguish transport acceptance from actual receipt. Provider installation
-and an external wake are outstanding.
+distinguish transport acceptance from actual receipt. In the first
+[live trial](../../assistant.md#phone-trial-with-the-workstation-off)
+on r11 the provider subscribed to the personal stream and accepted one
+callback. Authenticated inbox and message reads, acknowledgement and
+one matching reply linked to the original message followed. These
+observations establish one working exchange through the connection.
+They cannot identify an individual assistant sharing it, prove renewal
+or establish display on the phone.
 
 ## Assistant withdrawal
 

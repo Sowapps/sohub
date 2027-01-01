@@ -65,13 +65,15 @@ Resolve the actor, represented person, client and organization from verified aut
 ## AC-008 Private assistant connection
 
 - Status: approved
-- Horizon: v1.3.0-r10 connection, v1.3.0-r11 wake
+- Horizon: v1.3.0-r11
 - Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)
 - Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
 
-For [r11 wake](../decisions-2027-01-01.md#event-delivery-on-an-existing-connection),
-use two independent provider configurations in isolation. Verify autonomous
-receipt and refresh on the authorized provider. Confirm natural browser
+For [r11 wake](../decisions-2027-01-01.md#event-delivery-on-an-existing-connection)
+on the r10 connection, retain the two isolated provider configurations.
+After the [first live reply](../current/access.md#optional-assistant-wake),
+verify renewal across the first subscription deadline and a further
+unattended receipt after renewal. Confirm natural browser
 expiry and explicit revocation separately, without revoking a live user's
 access for a test. Another live provider requires separate approval.
 
@@ -89,9 +91,8 @@ the boundary if the provider shares an installation across assistants.
 Leave unrelated service authority, other providers and public hosting out.
 Confirm the [dedicated consent](../current/access.md#identity-and-consent)
 with the actual provider and test both peer choices on the phone.
-Verify the [optional wake](../current/access.md#optional-assistant-wake)
-in the target workspace, including the provider's callback destination.
-Distinguish callback acceptance from a real turn and its answer.
+Confirm the phone's authenticated receipt separately from the reply
+and check recovery when it was unavailable at the time of the reply.
 Repeat [withdrawal](../current/access.md#assistant-withdrawal) on the connected provider and phone.
 
 Record each outcome in the [workstation-off trial](../../assistant.md#phone-trial-with-the-workstation-off).
