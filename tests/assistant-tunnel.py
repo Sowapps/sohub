@@ -206,6 +206,19 @@ class Boundary(unittest.TestCase):
             self.observer = Mock(side_effect=OSError())
             self.assertEqual(self.request('GET','/mcp')[0],401)
 
+    def test_catalogue_proof_belongs_to_one_grant(self):
+        names = [dict(name=name) for name in bridge['PERSONAL']]
+        def proof(tools):
+            body = json.dumps(dict(result=dict(tools=tools))).encode()
+            return bridge['outcome']('/mcp',200,'upstream',body)
+        with TemporaryDirectory() as folder:
+            ledger = bridge['Observations'](Path(folder)/'observations.json')
+            self.assertTrue(proof(names)['personal'])
+            self.assertFalse(proof(names[:-1]+[names[0]])['personal'])
+            ledger(proof(names))
+            ledger(dict(path='/token',grant='authorization_code',stage='upstream',status=200))
+            self.assertNotIn('tools/list',ledger.results)
+
     def test_exchange_refresh_revoke(self):
         for path, form in (('/token', CODE), ('/token', REFRESH), ('/revoke', REVOKE)):
             body = json.dumps(TOKENS).encode() if path == '/token' else b''

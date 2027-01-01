@@ -83,6 +83,8 @@ $expireTrial($first['id']);
 $f->check($latest()['latest']==='reply recorded','Deadline preserves a recorded reply');
 $f->sql('UPDATE message SET expires_at=? WHERE id=?',[$until,$first['id']]);
 $f->check($call(Operation::Inbox,['contact_point_id'=>$cloud->source])['items'][0]['text']==='Reply', 'Phone receives answer');
+$tool($token,Operation::Send,$answer);
+$f->check($latest()['latest']==='reply recorded','Same request still has one correlated reply');
 $f->check($rpc($token,Operation::Send,$write('bypass',$send($peer,'GO')))['isError'], 'No direct send to agent');
 $peerWrite = $write('to.peer',['dialogue_id'=>$dialogue,'text'=>'GO']);
 $note = $tool($token,Operation::PeerSend,$peerWrite);
@@ -98,6 +100,8 @@ $f->check(count($notes)===2 && $notes[1]['in_reply_to']===$note['id'], 'Peer ans
 $f->check($rpc($token,Operation::Send,$write('bad.chat.parent',
     ['content'=>$content('Wrong'),'in_reply_to'=>$agentReply['id']]))['isError'],'No peer parent in phone chat');
 $f->check(count($tool($token,Operation::History)['items'])===2,'No peer entries in personal history');
+$tool($token,Operation::Send,$write('distinct.reply',['content'=>$content('Follow-up'),'in_reply_to'=>$first['id']]));
+$f->check($latest()['latest']==='multiple replies','A separate follow-up cannot count as a unique answer');
 $f->check(count($f->registry->dialogues($f->id('phone'))['items'])===1,'Owner can inspect the grant');
 
 $textSchema = $rpc($token)['tools'][0]['inputSchema']['properties']['input']['properties']['content'];

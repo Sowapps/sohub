@@ -30,6 +30,8 @@ FORM = 'application/x-www-form-urlencoded'
 JSON = 'application/json'
 MAX_MCP = 1024 * 1024
 MAX_OAUTH = 8192
+PERSONAL = frozenset(f'sohub_1_messages_{operation}_v1'
+                     for operation in ('send', 'list', 'get', 'inbox', 'receive'))
 
 # Harpoon discovers the local machine routes through the first authorization
 # server. Browser authorization and the returned "iss" remain on the account.
@@ -208,6 +210,9 @@ class Observations:
     def __call__(self, event):
         key = event.get('method') or event.get('grant') or event['path']
         with self.lock:
+            if key == 'authorization_code' and event['status'] == 200:
+                # Never reuse the previous grant's tool results for a new consent.
+                self.results.clear()
             self.results[key] = dict(event, at=int(time()))
             self.save()
 
@@ -224,7 +229,11 @@ def outcome(path, status, stage, body, method=None, grant=None):
         result = rpc.get('result')
         error = rpc.get('error')
         if isinstance(result, dict) and isinstance(result.get('tools'), list):
-            event.update(method='tools/list', tools=len(result['tools']))
+            tools = result['tools']
+            names = {tool['name'] for tool in tools if isinstance(tool, dict)
+                     and isinstance(tool.get('name'), str)}
+            event.update(method='tools/list', tools=len(tools),
+                         personal=len(tools) == len(PERSONAL) and names == PERSONAL and 'nextCursor' not in result)
         if isinstance(error, dict) and type(error.get('code')) is int:
             event['error'] = error['code']
     return event
@@ -323,7 +332,10 @@ class Bridge(BaseHTTPRequestHandler):
         if observer and self.path in (MCP, '/token', '/revoke'):
             try:
                 method = self.headers.get('Mcp-Method') if self.command == 'POST' else None
-                observer(outcome(self.path, response[0], self.stage, response[2], method, self.grant))
+                event = outcome(self.path, response[0], self.stage, response[2], method, self.grant)
+                if self.path == MCP and self.command == 'POST':
+                    event.setdefault('method', 'tool-post')
+                observer(event)
             except OSError:
                 # Losing diagnostics must never trigger replay of a committed effect.
                 pass

@@ -35,8 +35,9 @@ final readonly class AssistantDiagnostic
                     WHEN n.attempts IS NOT NULL THEN 'attempts stopped'
                     ELSE 'subscribed' END AS wake,
                 CASE WHEN m.id IS NULL THEN 'no incoming message'
-                    WHEN EXISTS (SELECT FROM message reply WHERE reply.in_reply_to=m.id
-                        AND reply.source_id=ch.contact_id AND reply.target_id=r.phone_id) THEN 'reply recorded'
+                    WHEN answers.total>1 THEN 'multiple replies'
+                    WHEN answers.total=1 AND m.state IN ('received','read') THEN 'reply recorded'
+                    WHEN answers.total=1 THEN 'check delivery'
                     WHEN m.state IN ('received','read') THEN 'receipt recorded'
                     WHEN m.expires_at<=now() THEN 'expired'
                     WHEN m.state='recorded' THEN 'waiting for receipt'
@@ -56,6 +57,13 @@ final readonly class AssistantDiagnostic
                 WHERE msg.target_id=ch.contact_id AND msg.source_id=r.phone_id AND NOT msg.silent
                 ORDER BY msg.created_at DESC,msg.id DESC LIMIT 1
             ) m ON true
+            LEFT JOIN LATERAL (
+                SELECT count(*) AS total FROM (
+                    SELECT 1 FROM message reply WHERE reply.in_reply_to=m.id
+                        AND reply.source_id=ch.contact_id AND reply.target_id=r.phone_id
+                        AND NOT reply.silent LIMIT 2
+                ) relevant
+            ) answers ON true
             LEFT JOIN assistant_notification n ON n.subscription_id=s.id AND n.message_id=m.id
             ORDER BY ch.consent_id DESC LIMIT 11
             SQL, [$client])->fetchAll(PDO::FETCH_ASSOC);
