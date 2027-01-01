@@ -25,8 +25,23 @@ final readonly class AssistantWakeSettings
 
     public static function load(): self
     {
-        $raw = file_get_contents(__DIR__.'/assistant-wake.json');
-        return new self(...json_decode($raw, true, flags: JSON_THROW_ON_ERROR));
+        $raw = @file_get_contents(__DIR__.'/assistant-wake.json');
+        return self::parse($raw === false ? '' : $raw);
+    }
+
+    public static function parse(string $raw): self
+    {
+        try {
+            $fields = json_decode($raw, flags: JSON_THROW_ON_ERROR);
+            if (!$fields instanceof \stdClass || array_filter((array) $fields,
+                    static fn ($value,$name) => !is_string($name) || !is_int($value), ARRAY_FILTER_USE_BOTH)) {
+                throw new \InvalidArgumentException('Expected named integer wake settings');
+            }
+            return new self(...(array) $fields);
+        } catch (\JsonException|\Error $error) {
+            // A broken optional wake configuration must not disable the inbox.
+            throw new \InvalidArgumentException('Invalid assistant wake configuration', previous:$error);
+        }
     }
 
     public function retryDelay(int $attempt): int

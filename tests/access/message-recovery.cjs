@@ -2,11 +2,11 @@
 const assert = require('node:assert/strict');
 const {timeoutMs} = require('../../web/read-policy.json');
 
-module.exports = async function messageRecovery(context,base) {
+module.exports = async function messageRecovery(original,base,newContext) {
     for (const language of ['fr','en']) {
         const copy = require('../../web/locales/'+language+'.json');
+        const context = language==='fr' ? original : await newContext('en-US');
         const page = await context.newPage();
-        await page.setExtraHTTPHeaders({'Accept-Language':language});
         page.setDefaultTimeout(timeoutMs+4000);
         const errors = [], writes = [], shots = process.env.SOHUB_TEST_SHOTS;
         const photo = name=>shots && page.screenshot({path:shots+'/message-'+language+'-'+name+'.png'});
@@ -91,6 +91,7 @@ module.exports = async function messageRecovery(context,base) {
         } finally {
             await context.setOffline(false);
             await page.close();
+            if (context!==original) await context.close();
         }
     }
 };

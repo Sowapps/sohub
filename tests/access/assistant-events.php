@@ -62,12 +62,19 @@ foreach (['http://events.example.org/path','https://events.example.org@localhost
         'Invalid destination refused without connection');
 }
 $settings = \Sowapps\SoHub\Infrastructure\AssistantWakeSettings::load();
+foreach (['','{}','[]','{','{"wrong":1}',json_encode(['leaseSeconds'=>'slow']+(array)$settings)] as $badPolicy) {
+    try {
+        \Sowapps\SoHub\Infrastructure\AssistantWakeSettings::parse($badPolicy);
+        throw new RuntimeException('An invalid optional wake policy must fail');
+    } catch (InvalidArgumentException) {}
+}
 $f->check($settings->retryDelay(2)===$settings->retrySeconds*2,'Second retry grows once');
 try {
     new \Sowapps\SoHub\Infrastructure\AssistantWakeSettings(...(['leaseSeconds'=>$settings->callbackSeconds]+(array)$settings));
     throw new RuntimeException('An overlapping callback lease must fail');
 } catch (InvalidArgumentException) {}
-$subscriptions = new AssistantSubscriptions($store,new AssistantNotification($receiver),random_bytes(32));
+$testMaster = random_bytes(32);
+$subscriptions = new AssistantSubscriptions($store,new AssistantNotification($receiver),$testMaster);
 $queue = new AssistantWakeQueue($store,$subscriptions);
 $eventRpc = static function ($access,$method,$params=[],?string $name=null) use ($f,$bearer,$store,$subscriptions) {
     $transport = new Transport($f->registry,$bearer,new McpSessions($store),[],$subscriptions);

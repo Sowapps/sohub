@@ -7,8 +7,8 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 (async () => {
     const browser = await chromium.launch();
     try {
-        const newContext = () => browser.newContext({
-            locale: 'fr-FR', viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
+        const newContext = (locale='fr-FR') => browser.newContext({
+            locale, viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
         const context = await newContext();
@@ -34,17 +34,16 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         parts.push('links','terminal-permission','reception-ui');
         parts.push('device-guides','responsiveness');
         parts.push('chat-documents','message-recovery');
-        if (process.env.SOHUB_BROWSER_ONLY) {
-            assert(parts.includes(process.env.SOHUB_BROWSER_ONLY),'Unknown browser case');
-        }
+        const selected = process.env.SOHUB_BROWSER_ONLY?.split(',');
+        if (selected) assert(selected.every(name=>parts.includes(name)),'Unknown browser case');
         for (const [index, name] of parts.entries()) {
-            if (process.env.SOHUB_BROWSER_ONLY ? process.env.SOHUB_BROWSER_ONLY !== name : of > 1 && index % of !== share-1) continue;
+            if (selected ? !selected.includes(name) : of > 1 && index % of !== share-1) continue;
             const begun = Date.now();
             // Playwright's simulated clock spans all pages in a context. A terminal
             // retry test must not expire the next scenario's approval request.
             const isolated = await newContext();
             try {
-                await require('./'+name+'.cjs')(isolated, base);
+                await require('./'+name+'.cjs')(isolated, base, name==='message-recovery' ? newContext : undefined);
             } finally {
                 await isolated.close();
             }

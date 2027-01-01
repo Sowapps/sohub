@@ -33,13 +33,13 @@ final readonly class AssistantWakeQueue
                 AND n.created_at>=s.starts_at AND n.requested_at IS NULL AND n.expires_at>now()
         ) event ON true
         LEFT JOIN assistant_notification log ON log.subscription_id=s.id AND log.message_id=event.message_id
-        WHERE s.expires_at>now() AND (log.message_id IS NULL OR log.next_at<=now())
+        WHERE s.expires_at>now() AND (log.message_id IS NULL OR (log.next_at<=now() AND log.attempts<?::int))
         ORDER BY event.created_at, event.message_id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
         SQL;
 
     private function claim(): ?array
     {
-        $row = $this->db->run(self::CANDIDATE)->fetch(PDO::FETCH_ASSOC);
+        $row = $this->db->run(self::CANDIDATE,[$this->subscriptions->settings->maxAttempts])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
         $entry = [$row['id'],$row['message_id']];
         try {

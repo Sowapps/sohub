@@ -17,6 +17,13 @@ $receiver->status = 503;
 $missed = $call(Operation::Send,$send($trial->source,'Retry once'),202);
 $queue->tick();
 $firstAttempt = $lastAttempt();
+$retryNow($missed['id']);
+$capped = new \Sowapps\SoHub\Infrastructure\AssistantWakeSettings(...(['maxAttempts'=>1]+(array)$settings));
+$cappedSender = new \Sowapps\SoHub\Infrastructure\AssistantSubscriptions($store,
+    new \Sowapps\SoHub\Application\AssistantNotification($receiver), $testMaster, $capped);
+$previousAttempts = count($receiver->attempts);
+(new \Sowapps\SoHub\Infrastructure\AssistantWakeQueue($store,$cappedSender))->tick();
+$f->check(count($receiver->attempts)===$previousAttempts,'Lowered limit prevents a scheduled retry');
 $f->check($latest()['wake']==='attempt pending','Transient failure schedules a retry');
 $renewed = $issuer->exchange($renewal)['access_token'];
 $receiver->status = 200;
