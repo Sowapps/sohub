@@ -57,6 +57,11 @@ def trace(contracts):
     return reasons
 
 
+def deployable(groups):
+    """A narrowly reviewed code delivery must exercise the live API and release identity."""
+    return {'foxie-api','version-check'} <= groups
+
+
 def patch_id(root, base, head, paths):
     data = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','--binary',
                             '--no-renames',base,head,'--',*sorted(paths)],cwd=root)

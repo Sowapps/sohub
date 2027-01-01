@@ -160,7 +160,13 @@ def run(root, record, mode):
         raise ValueError('Commit before acceptance')
     if mode != 'stable':
         matrix = runpy.run_path(str(DEV/'matrix.py'))
-        selected = matrix['required'](matrix['diff'](root, record['base'], revision))
+        primary = runpy.run_path(str(DEV/'adp.py'))['home']()
+        selected, impact_digest = matrix['selection'](root,primary,record,revision)
+        if impact_digest:
+            memory = runpy.run_path(str(DEV/'memory.py'))
+            intake = memory['history'](primary,record)
+            if not intake or list(memory['gaps'](root,intake,revision)):
+                raise ValueError('Missing decision intake before reviewed execution')
         if not selected:
             if not pinned(root,revision) or METER['record_for'](root) != record:
                 raise ValueError('Changed checkout or scope')
@@ -188,6 +194,10 @@ def run(root, record, mode):
         log = Path(out.name)
     if not data or not pinned(root,revision) or METER['record_for'](root)!=record:
         raise SystemExit('Incomplete, stale or empty run. Inspect local/checks/'+log.name)
+    if mode!='stable' and impact_digest:
+        if expected.split(' · ')[1] != 'reviewed impacts '+impact_digest or set(data['checks'])!=selected:
+            raise ValueError('Impact selection changed or incomplete')
+        data['impact_digest'] = impact_digest
     data.update(revision=revision, mode=mode, base=record['base'], baseline=record.get('baseline'))
     with log.with_suffix('.json').open('x') as receipt:
         json.dump(data,receipt)

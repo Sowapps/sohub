@@ -140,6 +140,60 @@ def required(changes):
     return suites
 
 
+def reviewed(root, directory, record, head, changes):
+    """Use one impact record at selection, launch and delivery. Never expand a stale one."""
+    if not record or record.get('approval') != 'GO' or 'edit' not in record.get('scope', []):
+        return None
+    if not directory or not re.fullmatch('[a-f0-9]{40}',head):
+        raise ValueError('Missing review context')
+    path = EVIDENCE['location'](directory,record['plan'],head+'.impact.json')
+    if not os.path.lexists(path):
+        minimum = required(changes)
+        if minimum & INTEGRATED:
+            raise ValueError('Review contract impacts before broad checks')
+        return None
+    raw = EVIDENCE['read'](path)
+    manifest = json.loads(raw,object_pairs_hook=EVIDENCE['unique'])
+    if not isinstance(manifest,dict) or set(manifest) not in (
+            {'groups','revision','base','baseline'}, {'paths','revision','base','baseline','patch'}):
+        raise ValueError('Ambiguous review')
+    if 'groups' in manifest:
+        # A domain without a focused runner needs explicit reasons for the
+        # exact conservative minimum. Stable publication remains separate.
+        groups = manifest['groups']
+        if (not isinstance(groups,dict) or not groups or set(groups)!=required(changes)
+                or not all(isinstance(reason,str) and reason.strip() for reason in groups.values())
+                or manifest['revision']!=head or manifest['baseline']!=record['baseline']
+                or manifest['base']!=record['base']):
+            raise ValueError('Invalid general impact review')
+    else:
+        groups = IMPACT['select'](root,record,head,changes,documentation,manifest)
+    return set(groups), hashlib.sha256(raw).hexdigest()
+
+
+def selection(root, directory, record, head):
+    changes = diff(root,record['base'],head)
+    reviewed_groups = reviewed(root,directory,record,head,changes)
+    if reviewed_groups:
+        return reviewed_groups
+    return required(changes), None
+
+
+def authorize_group(root, directory, record, name):
+    """Check direct runner calls too, before allocating a database or launching clients."""
+    if record.get('approval') != 'GO' or 'edit' not in record.get('scope',[]):
+        return
+    head = git('rev-parse','HEAD')
+    if git('status','--porcelain'):
+        raise ValueError('Commit before supervised checks')
+    if record.get('review',{}).get('stable_checks') is True:
+        allowed = STABLE | set(CLIENTS)
+    else:
+        allowed, _ = selection(root,directory,record,head)
+    if name not in allowed and not (name=='manifest' and 'endurance' in allowed):
+        raise ValueError('Unjustified group for this revision')
+
+
 def changed(since):
     return diff(ROOT, since, git('rev-parse', 'HEAD'))
 
@@ -382,10 +436,25 @@ def main(args):
     with lock:
         head = git('rev-parse', 'HEAD')
         files = diff(ROOT, since, head)
-        integrated = args[0] == 'stable' or (args[0] == 'release' and 'endurance' in required(files))
+        review = None
+        if os.path.lexists(active):
+            record = json.loads(EVIDENCE['read'](active))
+            directory = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))['home']()
+            if since != record['base']:
+                raise ValueError('Use the approved base for supervised checks')
+            if args[0]=='stable':
+                if record['review'].get('stable_checks') is not True:
+                    raise ValueError('Stable checks require a separate reviewed scope')
+            else:
+                review = reviewed(ROOT,directory,record,head,files)
+        integrated = args[0]=='stable' or (not review and args[0]=='release' and 'endurance' in required(files))
         proof = json.loads(PROOF.read_text()) if integrated and PROOF.is_file() else None
         current = versions() if integrated else {}
-        suites, reason = choose(args[0], since, proof, current, files)
+        if review:
+            suites = sorted(review[0], key=lambda name: (-COST[name],name))
+            reason = 'reviewed impacts '+review[1]
+        else:
+            suites, reason = choose(args[0], since, proof, current, files)
         print(len(suites), 'suites ·', reason, '·', ' '.join(suites), flush=True)
         if dry or not suites:
             return 0
@@ -470,4 +539,13 @@ def verify(mode, suites, current, head, folders, admit=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    try:
+        if sys.argv[1:2] == ['authorize'] and len(sys.argv)==3:
+            directory = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))['home']()
+            if directory:
+                record = json.loads(EVIDENCE['read'](directory/'active.json'))
+                authorize_group(ROOT,directory,record,sys.argv[2])
+        else:
+            sys.exit(main(sys.argv[1:]))
+    except (ValueError,TypeError,KeyError,OSError) as exc:
+        sys.exit('Impact review refused. '+(str(exc) if type(exc)==ValueError else 'Check scope and revision.'))

@@ -113,14 +113,19 @@ def release_checks(root, directory, record, revision, action):
     require(sp.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip() == revision)
     review = record['review']
     require(text(review['impact']))
-    minimum = matrix['required'](matrix['diff'](root, record['base'], revision))
+    stable = review.get('stable_checks') is True
+    minimum, impact_digest = (matrix['STABLE'], None) if stable else matrix['selection'](root,directory,record,revision)
     if not minimum:
         require(action in ('publish', 'suspend', 'close') and review['checks'] == {}
                 and 'matrix' not in review and 'matrix_digest' not in review)
         return
-    if action == 'deploy':
+    if action == 'deploy' and not (impact_digest and matrix['IMPACT']['deployable'](minimum)):
         minimum = minimum.union(matrix['INTEGRATED'])
     receipt = matrix_receipt(directory, record, revision)
+    if impact_digest:
+        require(receipt.get('impact_digest') == impact_digest and set(receipt['checks']) == minimum)
+    if stable:
+        require(receipt['mode']=='stable')
     require(receipt['base'] == record['base'] and receipt['baseline'] == record['baseline'])
     require(minimum <= receipt['checks'].keys())
     if receipt['mode'] == 'stable':

@@ -247,8 +247,10 @@ def main():
         if args.group == 'manifest':
             command = [sys.executable, '-IB', 'tests/version-manifest.py']
         matrix = runpy.run_path(str(DEV/'matrix.py'))
+        if directory:
+            matrix['authorize_group'](DEV.parents[1],directory,record,args.group)
         estimate = matrix['COST'].get(args.group, 1)
-        category = matrix['category'](args.group) if 'category' in matrix else None
+        category = matrix['category'](args.group)
         return run(directory, record, args.group, command, estimate, category)
     sp.run([sys.executable, '-IB', DEV/'authority.py', '--hook', 'verify'], check=True, stdout=sp.DEVNULL)
     sample = snapshot(root, record)

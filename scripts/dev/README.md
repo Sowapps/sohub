@@ -271,10 +271,10 @@ Both supervisors review the complete diff from the approved base through the cle
 | Recognized supervision scripts or their tests | `tooling` runs the offline Python groups and checks the runner syntax. This includes editing the executable checks launcher without changing its mode. |
 | Only the phone browser scenario | `browser-phone` uses the real browser fixture with exactly the phone case. Combine it with tooling for a mixed change. |
 | Web stylesheets | Web and phone archives, plus tooling for a mixed tooling change |
-| Other application changes | Integrated checks including endurance and relevant client, console or restore checks |
+| Other application changes | [Contract review](../../docs/governance/impact.md#before-execution) before running tests. Bind the rationale and affected consumers to the approved revision. |
 | Empty or uncertain scope, including hidden configuration, links and executable modes | Full selection. An invalid base or dirty candidate stops delivery. |
 
-The [selector](matrix.py) accepts ordinary non-executable Markdown under `docs/` and `notes/`, the root README and the two development guides. It excludes hidden paths, instruction files and operational inputs such as `docs/agent.md`. Trace new consumers before classifying a file. Update the selector when a new runtime dependency appears. Documentation never narrows the other changes. The [delivery gate](evidence.py) recalculates the minimum and checks the receipt against the approved base, scope digest and revision. A focused receipt cannot authorize deployment. For an authorized deployment requiring broader checks or a stable candidate use `python3 -IB scripts/dev/work.py stable`. Stable checks retain long endurance and both optional drills. Publication rights remain separate.
+The [selector](matrix.py) accepts ordinary non-executable Markdown under docs and notes, the root README and the two development guides. It excludes hidden paths, agent instructions and operational inputs. The [delivery gate](evidence.py) recalculates the selection and verifies proof identities. A focused application delivery requires the reviewed API and version checks, every other affected contract and separate deployment authority. Stable checks retain the wider policy.
 
 Release and stable runs share an advisory lock on the supervisor checkout, identified by `sohub.supervisorRoot` in isolated clones. A competing run stops before any suite starts. Wait for the first result.
 

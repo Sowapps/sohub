@@ -27,4 +27,6 @@ version = impact['version_only']
 assert version('src/Http/Web.php', ["-private const string VERSION = 'v1.0.0';",
                                    "+private const string VERSION = 'v1.1.0-r1';"])
 assert not version('src/Http/Web.php', ['-host=10.1.2.3','+host=10.1.2.4'])
+assert impact['deployable']({'foxie-api','version-check'})
+assert not impact['deployable']({'version-check','supervisor-unit'})
 print('Impact coverage passed.')

@@ -24,3 +24,27 @@ attempt invalidates reuse. Do not copy a receipt between approvals.
 The graph and path constraints check structure. The reviewer checks meaning.
 A change outside the supported contracts requires its own impact analysis.
 A stable publication always retains the broader release policy.
+
+## Before execution
+
+For a supervised change outside the small deterministic sets in
+[the runner guide](../../scripts/dev/README.md#checks-by-impact), write
+`PLAN.REVISION.impact.json` privately (mode 0600) under the primary
+`local/supervisor`. Use the full revision, approval baseline and base in
+`revision`, `baseline` and `base`. In `paths` map every changed code
+path to an allowed `contract` and a nonempty `reason`. Use
+`impact.py` function `patch_id(root, base, revision, paths)` for `patch`.
+The [classifier](../../scripts/dev/impact.py) lists the accepted paths.
+A missing consumer or invalid path requires analysis before approval
+of that scope. To cover an unsupported domain with the general matrix,
+replace both paths and patch with `groups`, the exact conservative minimum
+mapped to individual rationales. Stable checks require a separate explicit
+review under `review.stable_checks`. Never set it to recover from a refusal.
+
+Check the diff and the mapping in independent review. Preview with
+`python3 -IB scripts/dev/matrix.py plan release`. The selection digest
+travels with the receipt. An extra direct group cannot start through
+the launcher. Valid independent groups remain runnable. An omitted or
+changed result prevents delivery. The checks apply to the managed
+entry points only. Local scripts and Git hooks have the same owner.
+They cannot protect against deliberate edits or raw interpreter calls.

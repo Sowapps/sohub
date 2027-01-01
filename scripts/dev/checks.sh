@@ -64,6 +64,7 @@ if [[ ${SOHUB_CHECK_CHILD:-} != "$PPID" ]]; then
     exec python3 -IB scripts/dev/check_time.py run "$action"
 fi
 unset SOHUB_CHECK_CHILD
+python3 -IB scripts/dev/matrix.py authorize "$action"
 mkdir -p "$results"
 record=$(mktemp --suffix=.log "$results/$short-$action-XXXXXXXX")
 echo "Run $(basename "$record" .log)"
