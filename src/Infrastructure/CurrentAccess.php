@@ -6,6 +6,7 @@ namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
 use Sowapps\SoHub\Application\Access;
+use Sowapps\SoHub\Application\AssistantRights;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
@@ -140,6 +141,7 @@ final readonly class CurrentAccess implements Access
             [$contextId],
         )->fetchColumn();
         $kind = $this->db->run('SELECT kind FROM managed_credential WHERE context_id = ?', [$contextId])->fetchColumn();
+        $chat = $row['channel'] === 'assistant' && $row['source_id'];
         if ($row['channel'] === 'assistant') {
             $owner = $this->db->run('SELECT owner_id FROM assistant_consent a JOIN relying_party r ON r.id = ?
                 WHERE a.context_id = ? AND a.id = ? AND r.enabled FOR SHARE', [$row['client_id'], $contextId, $row['delegation_id']])
@@ -151,17 +153,17 @@ final readonly class CurrentAccess implements Access
             if ($person->actor !== $row['represented_id'] || $person->organization !== $row['organization_id']) {
                 throw Fault::denied();
             }
-            $scope = [Operation::Devices, Operation::Contacts];
-            if ($row['source_id']) {
-                if (!$this->db->run('SELECT 1 FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+            if ($chat) {
+                $binding = $this->db->run('SELECT peer_allowed FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
                     WHERE ch.consent_id=? AND ch.contact_id=? AND ch.client_id=? AND r.owner_id=?
                         AND r.organization_id=? AND r.phone_id=? FOR SHARE',
                     [$row['delegation_id'], $row['source_id'], $row['client_id'], $person->actor,
-                        $person->organization, $person->source])->fetchColumn()) throw Fault::denied();
-                $scope = [Operation::Send, Operation::History, Operation::Message];
+                        $person->organization, $person->source])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
+                $rights = AssistantRights::effective($person, $rights, $binding['peer_allowed']);
+            } else {
+                $rights = array_filter($rights, static fn ($op) => in_array($op, [Operation::Devices, Operation::Contacts], true)
+                    && in_array($op, $person->operations, true));
             }
-            $rights = array_filter($rights, static fn ($op) => in_array($op, $scope, true)
-                && in_array($op, $person->operations, true));
         }
         if ($kind === 'personal') {
             $fixed = (new PersonalTokens($this->db))->permission($contextId);
@@ -184,6 +186,7 @@ final readonly class CurrentAccess implements Access
             && $this->db->run('SELECT 1 FROM launch_access WHERE context_id=? FOR SHARE',[$contextId])->fetchColumn();
         // Derived rights cannot be acquired through a stored grant.
         $permitted = static fn (Operation $op): bool => match (true) {
+            $chat => in_array($op, $rights, true),
             $op === Operation::Original => $host && in_array(Operation::Poll, $rights, true)
                 && in_array(Operation::Dispatch, $rights, true),
             in_array($op, [Operation::React, Operation::Reactions], true) => $reactions,
@@ -195,7 +198,7 @@ final readonly class CurrentAccess implements Access
         };
         $operations = array_values(array_filter(Operation::cases(), static fn ($op) =>
             $op->hostOnly() === $host && $permitted($op)
-            && (!$op->humanOnly() || $human)
+            && (!$op->humanOnly() || $human || ($chat && AssistantRights::supports($op)))
             && ($op !== Operation::PairOffer || $row['source_id'] === null)
             && ($row['source_id'] !== null || !in_array($op,
                 [Operation::PairStart, Operation::PairReview, Operation::PairConfirm], true))

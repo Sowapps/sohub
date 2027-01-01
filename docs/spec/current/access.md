@@ -12,6 +12,13 @@ terminal or project rights. The [isolated check](../../../tests/access/assistant
 rejects another organization, phone, owner, callback and unrelated scope.
 The identity claim covers the installation only.
 
+Redeeming the authorization code opens the contact on the consenting phone.
+The [rights policy](../../../src/Application/AssistantRights.php) limits direct
+messages, history and receipts to that contact pair. A separate opt-in
+opens one attributed test dialogue. Its messages never count as approvals.
+The original [versioned operations](../../../src/Protocol/Operation.php)
+bound the rights of an existing grant even if a future group expands.
+
 [Private assistant discovery](../../assistant.md) checks the resource and issuer
 separately. A [registered assistant can rotate tokens](../../../tests/account/assistant-refresh.php)
 without cookies until the original grant or owner access ends. A private

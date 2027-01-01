@@ -63,7 +63,10 @@ final readonly class Transport
             return new Response('', 401, ['WWW-Authenticate' => 'Bearer']);
         }
         $this->registry->admit($context);
-        $visible = array_values(array_filter($this->registry->visible($context), static fn ($op) => !$op->hostOnly() && !$op->humanOnly()));
+        $caller = $this->registry->view($context);
+        $chat = $caller->channel === 'assistant' && $caller->source;
+        $visible = array_values(array_filter($caller->operations, static fn ($op) => !$op->hostOnly()
+            && (!$op->humanOnly() || ($chat && \Sowapps\SoHub\Application\AssistantRights::supports($op)))));
         $session = $headers->get('Mcp-Session-Id');
         if ($request->getRealMethod() === 'DELETE' && $headers->get('MCP-Protocol-Version') === Metadata::LEGACY) {
             return new Response('', $session !== null && $this->sessions->close($context, $session) ? 204 : 404);
@@ -131,7 +134,7 @@ final readonly class Transport
                     'supportedVersions' => Metadata::VERSIONS, 'capabilities' => ['tools' => new stdClass()],
                 ] : throw new RpcError(-32601, 'Method not found', 200),
                 'ping' => new stdClass(),
-                'tools/list' => $this->tools->listing($visible, $params),
+                'tools/list' => $this->tools->listing($visible, $params, $chat),
                 'tools/call' => $this->tools->call($context, $visible, $params),
                 default => throw new RpcError(-32601, 'Method not found', $modern ? 404 : 200),
             };

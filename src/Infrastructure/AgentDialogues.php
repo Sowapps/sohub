@@ -122,6 +122,14 @@ final readonly class AgentDialogues implements Peers
                 FROM family f
                 JOIN contact_point p ON p.id=f.contact
                 LEFT JOIN session_activity a ON a.contact_id=f.contact AND a.instance_id=f.instance_id
+                UNION ALL
+                SELECT p.id, p.id, p.ended_at IS NOT NULL OR c.revoked_at IS NOT NULL
+                    OR c.expires_at <= statement_timestamp(), p.name, NULL
+                FROM assistant_channel ch JOIN assistant_consent a ON a.id=ch.consent_id
+                JOIN access_context c ON c.id=a.context_id
+                JOIN contact_point p ON p.id=ch.contact_id
+                JOIN assistant_registration r ON r.client_id=ch.client_id
+                WHERE r.owner_id=:actor AND r.phone_id=:source AND r.organization_id=:organization
             )
             SELECT d.id, d.first_id AS first, d.second_id AS second,
                 a.head AS first_head, b.head AS second_head,
@@ -207,12 +215,34 @@ final readonly class AgentDialogues implements Peers
         return $row;
     }
 
-    // Both endpoints are open sessions of this operator, started from this phone, and nothing about them is suspended.
+    // Both endpoints are open sessions of this operator, or one exact
+    // registered session and the separately consented cloud participant.
     private function live(array $grant): bool
     {
         $pair = [$grant['first_id'], $grant['second_id']];
         // A session cannot end between this check and the commit.
         $this->db->run('SELECT 1 FROM contact_point WHERE id IN (?, ?) ORDER BY id FOR SHARE', $pair);
+        $required = 2;
+        if (isset($grant['id'])) {
+            $cloud = $this->db->run('SELECT a.context_id, ch.contact_id, r.peer_id
+                FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+                JOIN assistant_consent a ON a.id=ch.consent_id
+                WHERE ch.dialogue_id=? AND ch.peer_allowed AND r.organization_id=? AND r.owner_id=? AND r.phone_id=?
+                FOR SHARE', [$grant['id'],$grant['organization_id'],$grant['owner_id'],$grant['phone_id']])
+                ->fetch(PDO::FETCH_ASSOC);
+            if ($cloud) {
+                if ($pair !== [$cloud['contact_id'], $cloud['peer_id']]) return false;
+                try {
+                    $caller = $this->access->current($cloud['context_id']);
+                } catch (Fault $error) {
+                    if ($error->status !== 403) throw $error;
+                    return false;
+                }
+                if ($caller->source !== $cloud['contact_id']
+                    || !in_array(\Sowapps\SoHub\Protocol\Operation::Peers, $caller->operations, true)) return false;
+                $required = 1;
+            }
+        }
         return (int) $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
             SELECT count(DISTINCT o.contact) FROM owned o
             JOIN contact_point endpoint ON endpoint.id = o.contact
@@ -223,7 +253,7 @@ final readonly class AgentDialogues implements Peers
                 AND o.closed IS NULL
                 AND NOT EXISTS (SELECT 1 FROM unavailable_session u WHERE u.contact_id = o.contact)
                 AND NOT EXISTS (SELECT 1 FROM person_access p WHERE p.actor_id = o.actor_id AND NOT p.usable)
-            SQL, [$grant['organization_id'], $grant['owner_id'], $grant['phone_id'], ...$pair])->fetchColumn() === 2;
+            SQL, [$grant['organization_id'], $grant['owner_id'], $grant['phone_id'], ...$pair])->fetchColumn() === $required;
     }
 
     private function item(Context $session, array $row): array

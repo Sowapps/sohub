@@ -85,7 +85,8 @@ enum Operation: string
             self::Poll, self::Original, self::Dispatch, self::Acknowledge], true);
     }
 
-    // Reachable only with the credential of a registered session, never granted or delegated.
+    // Default session boundary. Only the two peer operations have an explicit,
+    // separately consented exception in AssistantRights.
     public function sessionOnly(): bool
     {
         return in_array($this, [self::Peers, self::PeerSend, self::Resolve, self::Declare, self::Tasks, self::UpdateTask], true);

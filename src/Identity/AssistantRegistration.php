@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Identity;
 
 use PDO;
-use Sowapps\SoHub\Application\Context;
+use Sowapps\SoHub\Application\{AssistantRights, Context};
 use Sowapps\SoHub\Infrastructure\{Database, SessionWindow};
-use Sowapps\SoHub\Protocol\{Fault, Operation};
+use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class AssistantRegistration
@@ -56,10 +56,28 @@ final readonly class AssistantRegistration
         $this->db->run('INSERT INTO assistant_channel (consent_id,client_id,contact_id,peer_allowed) VALUES (?,?,?,?)',
             [$consent, $offer['client_id'], $contact, $peer ? 'true' : 'false']);
         $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)', [$person->organization, $context, $person->source]);
-        foreach ([Operation::History, Operation::Message, Operation::Send] as $op) {
-            if (!in_array($op, $person->operations, true)) throw Fault::denied();
+        foreach (AssistantRights::select($person, $peer) as $op) {
             $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?)', [$context, $op->operation(), $op->major()]);
         }
+    }
+
+    // Called only inside the first successful code exchange, never during rotation.
+    public function activate(string $consent): void
+    {
+        $row = $this->db->run('SELECT ch.*, a.owner_id AS phone_context, r.organization_id, r.owner_id, r.phone_id, r.peer_id
+            FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+            JOIN assistant_consent a ON a.id=ch.consent_id WHERE ch.consent_id=? FOR UPDATE OF ch',
+            [$consent])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return;
+        $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)',
+            [$row['organization_id'], $row['phone_context'], $row['contact_id']]);
+        if (!$row['peer_allowed']) return;
+        $this->offer($row['client_id'], $row['owner_id']);
+        $dialogue = $this->db->insert('INSERT INTO agent_dialogue
+            (id,organization_id,owner_id,phone_id,first_id,second_id) VALUES (:id,:org,:owner,:phone,:contact,:peer)',
+            ['org'=>$row['organization_id'], 'owner'=>$row['owner_id'], 'phone'=>$row['phone_id'],
+                'contact'=>$row['contact_id'], 'peer'=>$row['peer_id']]);
+        $this->db->run('UPDATE assistant_channel SET dialogue_id=? WHERE consent_id=?', [$dialogue,$consent]);
     }
 
     private function peer(string $organization, string $phone, string $peer): array

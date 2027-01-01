@@ -26,3 +26,8 @@ results distinct. Do not start a polling task without separate authority.
 registered phone. A visible connection label must not assert an individual
 assistant identity. Use independent consent for the exact test peer.
 Recheck account, organization and phone when granting or using access.
+
+**Explicit operator direction.** Allow future groups of assistant rights.
+**Supervisor decision.** Persist the exact operations and major versions
+selected at consent. A new right needs fresh consent. Narrow existing grants
+on withdrawal or loss of owner privileges.

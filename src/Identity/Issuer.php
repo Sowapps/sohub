@@ -133,6 +133,7 @@ final readonly class Issuer
                 }
                 $grant = $this->db->insert('INSERT INTO app_grant (id, login_id, client_id, organization_id, consent_id)
                     VALUES (:id, :session, :client, :org, :consent)', compact('session', 'client', 'org', 'consent'));
+                if ($consent) (new AssistantRegistration($this->db))->activate($consent);
             } elseif ($type === 'refresh_token') {
                 $digest = hash('sha256', $form['refresh_token'] ?? '');
                 $old = $this->db->run("SELECT g.*, t.used_at FROM app_token t JOIN app_grant g ON g.id = t.grant_id

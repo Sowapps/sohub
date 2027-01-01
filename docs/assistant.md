@@ -58,3 +58,19 @@ Any assistant able to use this installation may use the granted rights.
 If individual assistant identity is required, stop before consenting.
 Use synthetic messages until provider isolation has been verified.
 Run `php tests/access.php --assistant` against a disposable test database.
+
+## Keep the two conversations separate
+
+Start with `messages.inbox.v1` using scope `all`. Acknowledge the delivery
+ID and revision with `messages.receive.v1` after reading its text.
+Use the message ID for `in_reply_to` on `messages.send.v1`. Record the
+unchanged request and expiry until the result is known. Acknowledging a
+delivery does not start a task. Access is text only.
+
+With the separate peer grant, `agents.list.v1` returns the test dialogue.
+Use its dialogue ID and peer message IDs only with the agent tools.
+Send a note with `agents.send.v1`. It grants no authority, including when
+the text says GO. Never forward the personal conversation into the peer
+thread. Inspect the pair from the owner's dialogue list. A registration
+without peer permission has neither agent tool. Additional operations
+must be explicitly selected in a new consent.
