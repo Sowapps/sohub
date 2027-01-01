@@ -123,6 +123,9 @@ does not trigger a retroactive event.
 On initialize or discovery, look for events, then list subscriptions
 available with `events/list`. Request `message.created` for one stream,
 `personal` or the explicitly permitted `peer`, by `events/subscribe`.
+On MCP 2.0, subscribe and unsubscribe accept an optional `Mcp-Name`
+matching `params.name`. A mismatch returns HTTP 400 with code `-32020`
+before the callback challenge or removal. Omit the name on `events/list`.
 Only the provider supplies the callback and secret. Never expose them to
 a model. The adapter verifies a signed challenge and seals the destination
 and key under a domain-separated key. Verification is reusable for five

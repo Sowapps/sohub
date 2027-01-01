@@ -52,7 +52,11 @@ final class Metadata
         if (property_exists($meta, self::PREFIX.'clientInfo')) {
             self::client($meta->{self::PREFIX.'clientInfo'});
         }
-        if (in_array($method, ['tools/call', 'resources/read', 'prompts/get'], true)) {
+        // Event clients may mirror params.name. When present it must agree
+        // with the body, just like the mandatory routing fields on tool calls.
+        $mirroredEvent = $headers->has('Mcp-Name')
+            && in_array($method, ['events/subscribe', 'events/unsubscribe'], true);
+        if ($mirroredEvent || in_array($method, ['tools/call', 'resources/read', 'prompts/get'], true)) {
             $field = $method === 'resources/read' ? 'uri' : 'name';
             $header = $headers->get('Mcp-Name');
             if ($header !== null && preg_match('/^=\?base64\?([A-Za-z0-9+\/]+=*)\?=$/D', $header, $match)) {

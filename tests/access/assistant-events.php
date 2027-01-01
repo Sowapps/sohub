@@ -63,7 +63,7 @@ foreach (['http://events.example.org/path','https://events.example.org@localhost
 }
 $subscriptions = new AssistantSubscriptions($store,new AssistantNotification($receiver),random_bytes(32));
 $queue = new AssistantWakeQueue($store,$subscriptions);
-$eventRpc = static function ($access,$method,$params=[]) use ($f,$bearer,$store,$subscriptions) {
+$eventRpc = static function ($access,$method,$params=[],?string $name=null) use ($f,$bearer,$store,$subscriptions) {
     $transport = new Transport($f->registry,$bearer,new McpSessions($store),[],$subscriptions);
     $params['_meta'] = ['io.modelcontextprotocol/protocolVersion'=>'2026-07-28',
         'io.modelcontextprotocol/clientCapabilities'=>(object)[]];
@@ -71,6 +71,7 @@ $eventRpc = static function ($access,$method,$params=[]) use ($f,$bearer,$store,
         'HTTP_AUTHORIZATION'=>'Bearer '.$access,'CONTENT_TYPE'=>'application/json',
         'HTTP_ACCEPT'=>'application/json, text/event-stream','HTTP_MCP_PROTOCOL_VERSION'=>'2026-07-28',
         'HTTP_MCP_METHOD'=>$method,
+        ...($name === null ? [] : ['HTTP_MCP_NAME'=>$name]),
     ],content:json_encode(['jsonrpc'=>'2.0','id'=>12,'method'=>$method,'params'=>$params],JSON_THROW_ON_ERROR)));
     return json_decode($response->getContent() ?: '{}',true,flags:JSON_THROW_ON_ERROR);
 };
@@ -85,12 +86,18 @@ $signing = random_bytes(32);
 $subscription = ['name'=>'message.created','arguments'=>['stream'=>'personal'],'delivery'=>[
     'mode'=>'webhook','url'=>'https://events.example.org/fixture','secret'=>'whsec_'.base64_encode($signing)]];
 $subscribe = fn ($params) => $eventRpc($access,'events/subscribe',$params);
+$f->check($eventRpc($access,'events/list',[],'message.created')['error']['code']===-32020,
+    'Discovery has no event name to mirror');
+$f->check($eventRpc($access,'events/subscribe',$subscription,'other')['error']['code']===-32020
+    && !$receiver->attempts, 'A conflicting event name stops before destination verification');
 $f->check(isset($eventRpc($token,'events/subscribe',$subscription)['error']),'No unapproved subscriptions');
 $f->check(isset($subscribe(['arguments'=>['stream'=>'other']]+$subscription)['error']),'Invalid filter refused');
 $receiver->echo = false;
 $f->check($subscribe($subscription)['error']['code']===-32015,'Invalid verification echo');
 $receiver->echo = true;
-$accepted = $subscribe($subscription)['result'];
+$named = $eventRpc($access,'events/subscribe',$subscription,'message.created');
+$f->check(isset($named['result']['id']), 'Matching event header permits subscription');
+$accepted = $named['result'];
 $f->check($subscribe($subscription)['result']['id']===$accepted['id'] && count($receiver->attempts)===2,
     'Refresh reuses verified destination');
 $record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
@@ -127,7 +134,11 @@ $f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===3,
 $f->sql('UPDATE assistant_channel SET events_allowed=true WHERE consent_id=?',[$subject->delegation]);
 $stop = $subscription;
 unset($stop['delivery']['secret']);
-foreach ([1,2] as $i) $f->check(isset($eventRpc($access,'events/unsubscribe',$stop)['result']),'Idempotent removal');
+$f->check($eventRpc($access,'events/unsubscribe',$stop,'other')['error']['code']===-32020,
+    'A conflicting event name cannot cancel a subscription');
+foreach (['=?base64?'.base64_encode('message.created').'?=',null] as $name) {
+    $f->check(isset($eventRpc($access,'events/unsubscribe',$stop,$name)['result']),'Idempotent removal');
+}
 $call(Operation::Send,$send($subject->source,'Recover later'),202);
 $queue->tick();
 $f->check(count($receiver->attempts)===3 && count($tool($access,Operation::Inbox,['scope'=>'all'])['items'])===1,
