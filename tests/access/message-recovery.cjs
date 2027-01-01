@@ -17,7 +17,8 @@ module.exports = async function messageRecovery(context,base) {
             recoverable:true,expires_at:past,deliveries:[{state:'expired'}]};
         const items = [pending,{...pending,id:crypto.randomUUID(),recoverable:false,message_expires_at:past},
             {...pending,id:crypto.randomUUID(),recoverable:false}];
-        let exact = 0;
+        const history_scope = crypto.randomUUID();
+        let exact = 0, refusal, withheld = false;
         await page.route(base+'/app/v1/**',route=>{
             const request = route.request(), url = new URL(request.url());
             if (request.method()==='POST') writes.push(url.pathname);
@@ -26,10 +27,19 @@ module.exports = async function messageRecovery(context,base) {
             if (url.pathname.includes('messages.list')) {
                 if (url.searchParams.get('message_id')===pending.id) {
                     exact++;
+                    if (refusal) {
+                        withheld = true;
+                        const forbidden = {...pending,content:{text:'Forbidden'}};
+                        const result = refusal==='empty' ? {items:[]} : refusal==='archived'
+                            ? {items:[forbidden],history_scope,archived_at:past}
+                            : {items:[forbidden],history_scope:crypto.randomUUID()};
+                        return route.fulfill({json:{result}});
+                    }
                     pending.content = {text:'Atlas'};
                     pending.deliveries[0].state = 'received';
                 }
-                result = {items};
+                if (withheld) return route.fulfill({status:refusal==='hidden' ? 404 : 500,json:{error:{code:'unavailable'}}});
+                result = {items,history_scope};
             }
             return route.fulfill({json:{result}});
         });
@@ -60,6 +70,22 @@ module.exports = async function messageRecovery(context,base) {
             assert.equal(exact,1);
             assert.equal(await retry.count(),0);
             await photo('recovered');
+            for (refusal of language==='fr' ? ['empty','archived'] : ['scope','hidden']) {
+                withheld = false;
+                delete pending.content;
+                pending.deliveries[0].state = 'expired';
+                await page.evaluate(()=>syncHistory());
+                await retry.waitFor();
+                if (refusal==='hidden') {
+                    withheld = true;
+                    await page.evaluate(()=>syncHistory());
+                    await page.waitForFunction(()=>active.participantHidden);
+                } else await retry.tap();
+                await status(copy.messageReadUnavailable).nth(1).waitFor();
+                await page.evaluate(()=>renderChat());
+                assert.equal(await retry.count(),0);
+                assert.equal(await status('Forbidden').count(),0);
+            }
             assert.deepEqual(writes,[]);
             assert.deepEqual(errors,[]);
         } finally {

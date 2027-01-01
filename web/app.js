@@ -89,7 +89,7 @@ function throttle(response) {
 }
 
 let nextScreenCheck=0;
-async function request(path, write, recent) {
+async function request(path, write, recent, timeout = readTimeout) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
     if (recent) headers['X-SoHub-Recent'] = ['v1',...recent.keys()].join(',');
@@ -101,7 +101,7 @@ async function request(path, write, recent) {
     }
     const response = await fetch('/app/v1/' + path, {
         method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
-        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(readTimeout),
+        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(timeout),
     });
     if (response.ok && response.headers.get('X-SoHub-Saved')==='1')
         document.dispatchEvent(new Event('sohub-screen-request'));
@@ -383,9 +383,9 @@ function historyRows(chat,result,head) {
         }));
 }
 
-function readMessagePage(chat,id) {
+function readMessagePage(chat,id,timeout) {
     const query = new URLSearchParams({contact_point_id:chat.point.id,sessions:'continuous',message_id:id,limit:1});
-    return request('messages.list.v1?'+query);
+    return request('messages.list.v1?'+query,undefined,undefined,timeout);
 }
 
 async function revealMessage(chat, id, direct = false) {
@@ -489,7 +489,7 @@ const missingBodies = (() => {
         const waits = chat.bodyWaits = new Map();
         let next = Infinity;
         for (const item of chat.history) {
-            if (item.text !== undefined || item.direction !== 'incoming' || item.earlier || chat.point.archived_at
+            if (item.text !== undefined || item.direction !== 'incoming' || item.earlier || chat.point.archived_at || chat.participantHidden
                 || !item.id || item.recoverable !== true || !(expires(item)>Date.now())) continue;
             const until = previous?.get(item.id) ?? Date.now()+readTimeout;
             waits.set(item.id,until);
@@ -502,8 +502,19 @@ const missingBodies = (() => {
         }, Math.min(next-Date.now(), 2 ** 31 - 1));
     }
 
+    // Drop the stale evidence, including stamps reusable by the next poll.
+    // Only a new authorized page may make these rows recoverable again.
+    function invalidate(chat,id) {
+        chat.change = (chat.change || 0)+1;
+        chat.recent = null;
+        for (const row of chat.history) {
+            if ((!id || row.id===id) && row.direction==='incoming' && row.text===undefined) row.recoverable=false;
+        }
+    }
+
     function canRetry(chat,item) {
-        return retryInboxRead && chat.authorized && !blocked && !document.hidden && navigator.onLine
+        return retryInboxRead && chat.authorized && !chat.participantHidden && !chat.point.archived_at
+            && item.recoverable===true && !blocked && !document.hidden && navigator.onLine
             && Date.now()>=retryAt && expires(item)>Date.now() && chat.bodyWaits.get(item.id)<=Date.now();
     }
 
@@ -513,21 +524,23 @@ const missingBodies = (() => {
         const until = Date.now()+readTimeout;
         const current = () => active===chat && chat.visit===visit && !blocked && !lateRead(epoch)
             && scope===chat.historyScope && chat.bodyWaits.get(item.id)===until;
-        const pending = () => current() && expires(item)>Date.now()
+        const pending = () => current() && !chat.participantHidden && !chat.point.archived_at && expires(item)>Date.now()
             && chat.history.some(row=>row.id===item.id && row.text===undefined && row.recoverable===true);
         chat.bodyWaits.set(item.id,until);
         renderChat();
         try {
             await retryInboxRead();
-            if (!pending() || Date.now()<retryAt) return;
-            const page = await readMessagePage(chat,item.id);
-            if (!pending() || scope!==page.history_scope || page.archived_at) return;
+            const remaining = until-Date.now();
+            if (remaining<=0 || !pending() || Date.now()<retryAt) return;
+            const page = await readMessagePage(chat,item.id,remaining);
+            if (!pending()) return;
+            if (scope!==page.history_scope || page.archived_at) return invalidate(chat);
             const index = chat.history.findIndex(row=>row.id===item.id);
             const source = historyRows(chat,page).find(row=>row.id===item.id && !row.earlier && row.direction==='incoming');
             if (source) chat.history[index] = source;
-            else chat.history[index].recoverable = false;
+            else invalidate(chat,item.id);
         } catch (error) {
-            if (pending() && error.status===404) chat.history.find(row=>row.id===item.id).recoverable = false;
+            if (pending() && [403,404].includes(error.status)) invalidate(chat,item.id);
         } finally {
             if (current()) {
                 chat.bodyWaits.set(item.id,0);
@@ -557,7 +570,7 @@ const missingBodies = (() => {
     window.addEventListener('offline',refresh);
     window.addEventListener('online',refresh);
     document.addEventListener('visibilitychange',refresh);
-    return {begin,show};
+    return {begin,show,invalidate};
 })();
 
 function renderChat() {
@@ -1092,6 +1105,10 @@ async function syncHistory(older = false, background = false, supplement = false
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (!older && [403,404].includes(error.status)) {
             chat.participantHidden = true;
+            if (chat.bodyWaits?.size) {
+                missingBodies.invalidate(chat);
+                changed = true;
+            }
             chat.ongoing = null;
             holdActivity(chat.point.activity);
             showActivity();
