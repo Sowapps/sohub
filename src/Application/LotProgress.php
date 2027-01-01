@@ -13,7 +13,14 @@ final class LotProgress
     public static function check(stdClass $report, array $prior, ?array $plan): void
     {
         $lot = $report->lot ?? null;
-        if (!isset($lot->position)) return; // Legacy snapshots make no independent lot claim.
+        if (!isset($lot->position)) {
+            // Once measurement starts, a legacy report cannot overwrite its
+            // denominator or close outstanding lots. Emergency stops remain possible.
+            if ($prior && (isset($report->percent) || !in_array($report->state,['failed','cancelled'],true))) {
+                throw Fault::invalid();
+            }
+            return;
+        }
         if ($plan !== null && (count($plan)!==$lot->total
             || $plan[$lot->position-1]['name']!==$lot->name)) throw Fault::invalid();
 

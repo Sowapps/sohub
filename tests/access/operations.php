@@ -155,6 +155,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $simulate($begin,$instance,$key);
     $update = fn ($body,$status=202) => $call(Operation::Send,['in_reply_to'=>$begin['id'],'content'=>$body],$status);
     $update($measured($second,2,'running',0));
+    $update($progress('completed',['percent'=>100]),400);
+    $update($progress('running',['percent'=>95,'lot'=>$second]),400);
     $update($measured($first,1,'completed',100,'completed'),400);
     $update($measured($second,1,'completed',50),400);
     $update($measured($first,1,'completed',50));
