@@ -1,11 +1,12 @@
 <!doctype html>
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
-<html lang="fr"><meta charset="utf-8">
+<html lang="fr" data-view="demo"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Connexion de Foxie · SoHub</title>
 <style>
 :root{color-scheme:light dark;--paper:light-dark(#fff,#182737);--ink:light-dark(#152d41,#eff6ff);--blue:light-dark(#075e93,#93d6ff);--quiet:light-dark(#54677a,#b8cadb);--line:light-dark(#dae4ee,#3a526a);--tint:light-dark(#f0f6fa,#101b28)}
+[hidden],html[data-view=live] #demo{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--tint);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
 main{width:min(46rem,94%);margin:clamp(16px,5vh,60px) auto}
 header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -41,13 +42,21 @@ SoHub · FORGE</header>
 <p id="info"></p>
 <article id="action" hidden><p id="value"></p><button class="primary" id="copy">Copier la consigne</button></article>
 </section>
-<footer><span id="time">Exemple sans connexion réelle</span><button id="refresh" hidden>Actualiser</button></footer>
+<footer><span id="time"></span><button id="refresh" hidden>Actualiser</button></footer>
 <aside>La connexion est partagée avec les assistants autorisés dans ChatGPT. Une réponse seule ne prouve ni l’identité de Foxie ni son réveil automatique.</aside>
 <div id="demo" class="row"><label for="scenario">Maquette</label><select id="scenario"></select></div>
 </main>
 <script>
 const byId=id=>document.getElementById(id)
 const scenarios={
+ unknown:[1,'État à confirmer','Aucune action nécessaire','La dernière vérification est indisponible ou trop ancienne. Attends un nouvel état avant de faire un essai.'],
+ budget:[1,'Activation suspendue','Garantie de coût à confirmer','Aucun démarrage tant que la gratuité en argent réel et les droits de la clé ne sont pas vérifiés. Ne transmets jamais ta clé dans le chat.'],
+ key:[1,'Liaison à préparer','Clé du tunnel indisponible','La clé se saisit une seule fois dans le terminal privé de la FORGE. Elle ne doit jamais être envoyée par message.'],
+ provider:[1,'Liaison à vérifier','Accès à l’espace non confirmé','La FORGE vérifie le tunnel et son association à ton espace ChatGPT. Inutile de modifier ton plugin.'],
+ setup:[2,'À vérifier sur la FORGE','Accord à vérifier','La liaison privée répond. Les droits du compte doivent être vérifiés avant de poursuivre. Ne recrée pas le plugin.'],
+ pending:[2,'Accord transmis','En attente de ChatGPT','La FORGE attend la confirmation de ChatGPT. Inutile de renvoyer le formulaire.'],
+ blocked:[3,'Accès à vérifier','L’appel a été refusé','Je vérifie le dernier refus du relais ou du service. Conserve ton plugin et ne renvoie pas le message.'],
+ sent:[4,'Message enregistré','Demander la réponse à Foxie','Le message est déjà sur SoHub. Dans le chat de Foxie avec SoHub Forge, colle cette consigne.','Retrouve mon dernier message témoin SoHub Forge. Vérifie d’abord les réponses existantes. Accuse réception et réponds une seule fois avec le mot témoin si ce message est encore sans réponse.'],
  offline:[1,'En attente','Le tunnel est arrêté','La FORGE doit rétablir la liaison privée. Garde le plugin existant. Tu peux revenir plus tard.'],
  consent:[2,'À toi de jouer','Renouveler ton accord','Dans ChatGPT, ouvre Plugins → SoHub Forge → Paramètres → Comptes connectés. À côté du compte principal, ouvre ⋯ puis Reconnecter. Si aucun compte ne figure ici, choisis Connecter. Sur la page Sowapps, vérifie l’organisation, coche uniquement la lecture et l’envoi de texte, puis autorise.'],
  tools:[3,'Accord enregistré','Charger les outils','Dans les paramètres de SoHub Forge, descends jusqu’à Gérer l’application puis choisis Actualiser les outils. Une seule fois suffit.'],
@@ -74,7 +83,44 @@ byId('copy').onclick=async()=>{
  catch{window.getSelection().selectAllChildren(node)
  byId('copy').textContent='Texte sélectionné · Copier'}
 }
-for(const [id,data] of Object.entries(scenarios))byId('scenario').add(new Option(data[2],id))
-byId('scenario').onchange=e=>show(e.target.value)
-show('offline')
+if(document.documentElement.dataset.view==='demo'){
+ byId('time').textContent='Exemple sans connexion réelle'
+ for(const [id,data] of Object.entries(scenarios))byId('scenario').add(new Option(data[2],id))
+ byId('scenario').onchange=e=>show(e.target.value)
+ byId('scenario').value='offline'
+ show('offline')
+}else{
+ const refresh=byId('refresh')
+ let previous, timer
+ async function check(){
+  if(refresh.disabled)return
+  clearTimeout(timer)
+  refresh.disabled=true
+  refresh.textContent='Vérification…'
+  let key='unknown',stamp='Vérification indisponible'
+  try{
+   const response=await fetch('foxie-state.json',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+   if(!response.ok)throw Error()
+   const {stage,at}=await response.json()
+   const time=Date.parse(response.headers.get('Date'))||Date.now()
+   if(!Number.isSafeInteger(at)||!Object.hasOwn(scenarios,stage))throw Error()
+   const age=time-at*1000
+   if(age>=-5000&&age<=90000)key=stage
+   stamp='Dernier contrôle · '+new Date(at*1000).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})
+  }catch{}
+  if(key!==previous)show(key)
+  previous=key
+  byId('time').textContent=stamp
+  refresh.disabled=false
+  refresh.textContent='Actualiser'
+  if(!document.hidden)timer=setTimeout(check,15000)
+ }
+ refresh.hidden=false
+ refresh.onclick=check
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){clearTimeout(timer);previous=null;show('unknown')}
+  else check()
+ })
+ check()
+}
 </script></html>
