@@ -93,20 +93,28 @@ final readonly class CurrentAccess implements Access
         return $this->load($phone, 'EXISTS (SELECT FROM assistant_phone WHERE id=a.id FOR SHARE)', []);
     }
 
-    public function sender(string $contextId, string $acceptedAt): Context
+    public function sender(string $contextId, string $acceptedAt, ?string $messageId = null): Context
     {
-        return $this->load($contextId, self::alive('a', '(SELECT CAST(:accepted AS timestamptz) AS created_at)'), ['accepted' => $acceptedAt]);
+        $message = '(SELECT CAST(:accepted AS timestamptz) AS created_at, CAST(:original AS uuid) AS id)';
+        return $this->load($contextId, self::alive('a', $message), ['accepted'=>$acceptedAt, 'original'=>$messageId]);
     }
 
     /**
-     * SQL condition for the sender of an accepted message. A sign-in that ended by itself keeps what it had
-     * sent for a day. Sign-out and withdrawal revoke the context or its login and never qualify.
+     * SQL condition for the sender of an accepted message. Natural sign-in expiry does not cancel an
+     * accepted ordinary message. Longer retention requires the exact audited message and context.
+     * Bounded legacy records keep their previous window. Explicit withdrawal never qualifies.
      */
     public static function alive(string $context, string $message = 'm'): string
     {
         $sent = str_starts_with($message, '(') ? "(SELECT x.created_at FROM $message x)" : "$message.created_at";
+        $id = str_starts_with($message, '(') ? "(SELECT x.id FROM $message x)" : "$message.id";
         return "($context.revoked_at IS NULL AND ($context.expires_at > clock_timestamp()
-            OR ($context.channel IN ('web', 'phone') AND $sent <= $context.expires_at AND $sent > clock_timestamp() - interval '24 hours'
+            OR ($context.channel IN ('web', 'phone') AND $sent <= $context.expires_at AND (
+                $sent > clock_timestamp() - interval '24 hours' OR EXISTS (
+                    SELECT FROM message original JOIN message_audit audit ON audit.message_id=original.id
+                    WHERE original.id=$id AND audit.context_id=$context.id AND original.created_at=$sent
+                        AND (NOT isfinite(original.expires_at) OR original.message_expires_at>clock_timestamp())
+                        AND original.expires_at>clock_timestamp()))
                 AND NOT EXISTS (SELECT 1 FROM web_login w JOIN login_session l ON l.id = w.login_id
                     WHERE w.context_id = $context.id AND l.revoked_at IS NOT NULL))))";
     }
@@ -274,7 +282,7 @@ final readonly class CurrentAccess implements Access
 
     public static function checkSender(Access $access, array $row): void
     {
-        $sender = $access->sender($row['context_id'], $row['created_at']);
+        $sender = $access->sender($row['context_id'], $row['created_at'], $row['message_id'] ?? $row['id'] ?? null);
         if (Operation::resolve($row['operation'], $row['major']) !== Operation::Send
             || !in_array(Operation::Send, $sender->operations, true) || $sender->source !== $row['source_id']
             || $sender->actor !== $row['actor_id'] || $sender->represented !== $row['represented_id']

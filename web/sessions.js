@@ -413,7 +413,7 @@ const sessions = (() => {
     // An answer may be expedited but cannot be withdrawn as a plain message.
     const canForce = item => item.direction === 'outgoing' && item.id && !item.observed && !item.withdrawnAt
         && !item.earlier && !item.startedAt && !item.withheldAt && !item.answered
-        && !(Date.parse(item.expiresAt)<=(Date.now()+clockOffset))
+        && !(Date.parse(item.messageExpiresAt ?? (item.answers ? item.expiresAt : undefined))<=(Date.now()+clockOffset))
         && (item.state === 'recorded' || (item.state === 'transmitted' && !!item.queuedAt));
     // A delayed receipt can appear in the gap before an unchanged last
     // message. Deduplicate only within this visit to the conversation.

@@ -27,9 +27,41 @@ final class PendingReceipt
         AND NOT EXISTS (SELECT FROM person_access WHERE actor_id IN (origin.actor_id, origin.represented_id) AND NOT usable)
         SQL;
 
+    // A history hint only. WebInbox locks the delivery and rechecks both parties on receipt.
+    public static function retryHint(): string
+    {
+        $origin = self::ORIGIN;
+        $available = self::AVAILABLE;
+        $late = self::RECOVERABLE;
+        return <<<SQL
+            m.target_id=s.source AND proof.state IN ('recorded','expired')
+            AND NOT EXISTS (SELECT FROM delivery_attempt t WHERE t.delivery_id=d.id)
+            AND NOT EXISTS (SELECT FROM host_binding b WHERE b.target_id=m.target_id AND b.revoked_at IS NULL)
+            AND EXISTS (
+                SELECT FROM message_audit a
+                $origin
+                JOIN contact_point recipient ON recipient.id=m.target_id AND recipient.instance_id=m.target_instance_id
+                WHERE a.message_id=m.id AND $available AND (
+                    (proof.state='recorded' AND m.expires_at>statement_timestamp()
+                        AND EXISTS (SELECT FROM delivery_work w WHERE w.delivery_id=d.id))
+                    OR (m.expires_at<=statement_timestamp() AND $late)
+                )
+            )
+            SQL;
+    }
+
     public const string RECOVERABLE = <<<'SQL'
-        m.channel = 'session' AND m.content->>'type' = 'text'
-        AND EXISTS (SELECT 1 FROM managed_credential k
-            WHERE k.context_id = a.context_id AND k.kind = 'session' AND k.audience = 'mcp')
+        m.message_expires_at IS NULL AND m.content->>'type' = 'text' AND (
+            (m.channel = 'session' AND EXISTS (SELECT 1 FROM managed_credential k
+                WHERE k.context_id = a.context_id AND k.kind = 'session' AND k.audience = 'mcp'))
+            OR (m.channel = 'assistant' AND NOT m.silent AND EXISTS (
+                SELECT FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+                JOIN assistant_consent consent ON consent.id=ch.consent_id
+                JOIN app_grant g ON g.consent_id=ch.consent_id AND g.revoked_at IS NULL
+                WHERE ch.consent_id=a.delegation_id AND consent.context_id=a.context_id
+                    AND ch.contact_id=m.source_id AND ch.client_id=m.client_id
+                    AND r.organization_id=m.organization_id AND r.phone_id=m.target_id
+            ))
+        )
         SQL;
 }

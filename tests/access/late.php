@@ -15,6 +15,9 @@ $late = function (string $name) use ($tool, $active, $reply, $f) {
         WHERE id=?", [$result['id']]);
     return $result;
 };
+$limited = $late('sender-limit');
+$f->sql('UPDATE message SET message_expires_at=expires_at WHERE id=?',[$limited['id']]);
+$f->check(!$call(Operation::Inbox,$filter)['items'], 'No recovery after sender expiry');
 $stale = $late('missed');
 $summary = fn () => array_column($call(Operation::Contacts, ['sessions'=>'retained'])['items'], null, 'id')
     [$active['contact_point_id']];

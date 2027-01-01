@@ -4,6 +4,10 @@
 
 ## Sending and replying
 
+[Ordinary text](../../protocol/README.md#acceptance-and-delivery) remains pending by default across request expiry and natural sign-in expiry. The sender can set a separate delivery deadline. Dispatch, forms, answers and agent tasks keep bounded windows. A delivery of uncertain outcome is never automatically repeated and ceases to block later items when its technical window ends. Check [lifetime](../../../tests/message-lifetime.php).
+
+A phone may [recover a legacy reply](../../../tests/access/assistant-late.php) after its old deadline only on the same permitted route. The history flag `recoverable` is a hint. Receipt rechecks both parties and the exact delivery revision. Withdrawal or an explicit sender deadline that has passed prevents recovery. No new send or notification is needed.
+
 The [mobile composer](../../design/composer-r5.html) shows icon-only Gallery and Camera shortcuts in both views when image reception is available and the four-image allowance has space. The round Aa formatting control and supported timing selector appear in the expanded row. Active dictation reserves room for Stop. Check [both layouts](../../../tests/access/session-sheet.cjs).
 
 The [outbox](../../../web/outbox.js) retains recoverable sends across interruption within their authorized context. The same send identity reconciles a lost response. Timing, guidance and forced dispatch remain subject to the target adapter. An earlier waiting message can travel before the forced item. A rightward swipe or message menu quotes a message. The sender can also continue an earlier message of their own.

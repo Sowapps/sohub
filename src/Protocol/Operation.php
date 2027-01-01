@@ -316,7 +316,7 @@ enum Operation: string
                 $fields['reply_sources'] = ['type'=>'array','minItems'=>2,'maxItems'=>5,'items'=>$uuid];
                 $fields['superseded'] = ['const'=>true];
                 $fields['received_at'] = $time;
-                $fields['recovered'] = $fields['unopened'] = ['const'=>true];
+                $fields['recoverable'] = $fields['recovered'] = $fields['unopened'] = ['const'=>true];
                 array_push($required, 'contact_point_id', 'direction', 'created_at');
             }
             if ($this === self::Message || $this === self::History) {

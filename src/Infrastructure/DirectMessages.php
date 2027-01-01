@@ -425,6 +425,8 @@ final readonly class DirectMessages implements Mailbox
             $source = 'candidates k JOIN message m ON m.id=k.id';
         }
         $members = SessionActivity::BATCH_MEMBERS;
+        $retry = in_array($caller->channel,['web','phone'],true) && in_array(Operation::Inbox, $caller->operations, true)
+            && in_array(Operation::Receive, $caller->operations, true) ? PendingReceipt::retryHint() : 'false';
         $superseded = InteractionState::SUPERSEDED;
         $sql = <<<SQL
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source) $candidates
@@ -478,7 +480,8 @@ final readonly class DirectMessages implements Mailbox
                 CASE WHEN jsonb_exists(m.content, 'form') THEN
                     (SELECT r.resolution FROM form_resolution r WHERE r.message_id = m.id) END AS resolution,
                 $superseded AS superseded,
-                (m.target_id=s.source AND m.channel='session' AND d.state='received'
+                ($retry) AS recoverable,
+                (m.target_id=s.source AND m.channel IN ('session','assistant') AND d.state='received'
                     AND EXISTS (SELECT 1 FROM delivery actual WHERE actual.id=d.id
                         AND actual.changed_at>=m.expires_at)) AS recovered,
                 (m.target_id=s.source AND proof.unopened) AS unopened,
@@ -577,6 +580,7 @@ final readonly class DirectMessages implements Mailbox
                 if (isset($row[$timestamp])) $item[$timestamp] = $row[$timestamp];
             }
             if ($row['unopened']) $item['unopened'] = true;
+            if ($row['recoverable']) $item['recoverable'] = true;
             if ($row['recovered']) {
                 $item['recovered'] = true;
             }

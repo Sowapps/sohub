@@ -1,5 +1,11 @@
 # Decisions · 1 January 2027
 
+## Replies after an absence
+
+**Operator decision.** A sender may choose expiry. Ordinary messages have no default deadline. Retain the answer until a permitted recipient can collect it. Resolve loading to content or a specific error. Preserve separate consent for an agent conversation and keep sender attribution.
+
+**Supervisor interpretation.** Separate request lifetime from message lifetime. Preserve deadlines for decisions and technical attempts. Recover old personal assistant replies once through the original delivery. A wake, a receipt and display on the phone require separate evidence. See [delivery](current/conversation.md#sending-and-replying) and [peer selection](../assistant-peer.md).
+
 ## Durable connection
 
 **Operator decision.** Replace the time-limited trial with a private service.

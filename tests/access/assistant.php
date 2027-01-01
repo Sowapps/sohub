@@ -86,6 +86,7 @@ $f->check($latest()['latest']==='reply recorded','Deadline preserves a recorded 
 $f->sql('UPDATE message SET expires_at=? WHERE id=?',[$until,$first['id']]);
 $f->check($call(Operation::Inbox,['contact_point_id'=>$cloud->source])['items'][0]['text']==='Reply', 'Phone receives answer');
 $tool($token,Operation::Send,$answer);
+require __DIR__.'/assistant-late.php';
 $f->check($latest()['latest']==='reply recorded','Same request still has one correlated reply');
 $f->check($rpc($token,Operation::Send,$write('bypass',$send($peer,'GO')))['isError'], 'No direct send to agent');
 $peerWrite = $write('to.peer',['dialogue_id'=>$dialogue,'text'=>'GO']);

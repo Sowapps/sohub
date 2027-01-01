@@ -146,6 +146,7 @@ $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]
     + $write('event.accept',['delivery_id'=>$unread['id']]));
 $f->check(!$tool($access,Operation::Inbox,['scope'=>'all'])['items'],'Only explicit receipt consumes the delivery');
 $expireTrial($signal['id']);
+$expireTrial($missed['id']);
 $f->check($latest()['latest']==='receipt recorded' && count($both)===2,'Deadline preserves an explicit receipt');
 $record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
 $leased = ['id'=>$accepted['id'],'sealed'=>$record,'context'=>$subject->id,

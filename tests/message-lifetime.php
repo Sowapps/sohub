@@ -56,9 +56,17 @@ $accepted = $f->api('host','deliveries.dispatch.v1',202,[
 ])['result'];
 $f->check($accepted['message_id']===$plain['id'], 'Only the original ordinary message is handed over');
 
+$f->sql("UPDATE delivery SET state='unknown' WHERE message_id=?",[$plain['id']]);
 $long = $f->write('lifetime.long','A longer delivery window');
 $long['input']['message_expires_at'] = $when(90000);
 $f->api('phone',$send,410,['expires_at'=>$when(-60)]+$long,'expired');
 $chosen = $f->api('phone',$send,202,$long)['result'];
 $f->check($chosen['message_expires_at']===$long['input']['message_expires_at']
     && $chosen['expires_at']===$long['expires_at'], 'A longer delivery window never extends the write window');
+$f->check(array_column($poll(),'id')===[$chosen['deliveries'][0]['id']], 'An old uncertain send cannot block or repeat');
+$f->sql("UPDATE message SET created_at=now()-interval '2 days' WHERE id=?",[$chosen['id']]);
+$f->sql("UPDATE access_context SET expires_at=now()-interval '1 day' WHERE id=?",[$f->id('phone')]);
+$f->check(array_column($poll(),'id')===[$chosen['deliveries'][0]['id']], 'Natural sign-in end preserves accepted text');
+$f->sql("UPDATE access_context SET revoked_at=now() WHERE id=?",[$f->id('phone')]);
+$f->check(!$poll(), 'Explicit revocation still blocks delivery');
+$f->sql('UPDATE access_context SET revoked_at=NULL, expires_at=? WHERE id=?',[$when(3600),$f->id('phone')]);
