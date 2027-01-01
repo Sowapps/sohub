@@ -1,6 +1,6 @@
 # Decisions, forms and actions
 
-## IN-009 Assistant actions and files
+## IN-011 Assistant actions and files
 
 - Status: approved
 - Horizon: v1.3.0-r13
@@ -9,7 +9,7 @@
 
 Deliver a structured question, form and plan. Reject obsolete, replayed and peer decisions. Isolate documents, verify recipient access and revocation and explain client limits.
 
-## IN-010 Lot closure and shared rules
+## IN-012 Lot closure and shared rules
 
 - Status: approved
 - Horizon: v1.3.0-r13
