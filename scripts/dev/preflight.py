@@ -11,11 +11,11 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-# Names and argv are fixed. These strings are INPUT to the policy checker only.
+HOST_SCRIPT = 'scripts/dev/forge.sh'
+OBSERVATIONS = {'session status':'sessions', 'delivery queue':'queue', 'running revision':'revision'}
+# Policy input is never used as executable input.
 CALLS = {
-    'session status': ('bash','scripts/dev/forge.sh','sessions'),
-    'delivery queue': ('bash','scripts/dev/forge.sh','queue'),
-    'running revision': ('bash','scripts/dev/forge.sh','revision'),
+    **{name:('bash',HOST_SCRIPT,action) for name,action in OBSERVATIONS.items()},
     'client status': ('python3','-IB','scripts/dev/agent.py','--mcp','status'),
     'release tests': ('python3','-IB','scripts/dev/work.py','release'),
     'live diagnostics': ('python3','-IB','scripts/dev/preflight.py','--live'),
@@ -85,14 +85,24 @@ def inspect():
     print('Skip optional escalations. Continue independent checks. Verify any required host access before leaving.')
 
 
-def live(run=sp.run):
+def observe(action):
+    script = ROOT/HOST_SCRIPT
+    if action not in OBSERVATIONS.values() or not script.is_file() or script.resolve()!=script:
+        raise ValueError('Expected a fixed Forge observation')
+    isolated = runpy.run_path(str(ROOT/'scripts/dev/check_time.py'))['isolated_process']
+    with isolated(['bash',HOST_SCRIPT,action], cwd=ROOT, stdout=sp.PIPE, stderr=sp.DEVNULL, text=True) as job:
+        output,_ = job.communicate(timeout=6)
+        if job.returncode:
+            raise ValueError('Observation failed')
+        return output
+
+
+def live(probe=observe):
     # A single optional observation must not hold up the others.
     failed = False
-    for name in ('session status','delivery queue','running revision'):
+    for name,action in OBSERVATIONS.items():
         try:
-            job = run(CALLS[name], cwd=ROOT, stdin=sp.DEVNULL, capture_output=True,
-                      timeout=6, check=True, text=True)
-            print(name, job.stdout[:4096].strip(), sep='\n')
+            print(name, probe(action)[:4096].strip(), sep='\n')
         except (OSError,sp.SubprocessError,ValueError):
             failed = True
             print(name, 'unavailable')

@@ -1,6 +1,30 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Test effort and timing
 
+## Script-only tests and diagnostics
+
+The operator requires Codex, Claude and their delegates to run every test
+and diagnostic through a dedicated script, including urgent fixes. Use
+[the project entry points](../../scripts/dev/README.md#unattended-diagnostics)
+or a short, reviewable script in a private `local/` subdirectory for a
+one-off. Never drive a test with direct commands, inline shell snippets
+or input sent to an existing terminal.
+
+Simulate interactive input inside the script using fixtures and isolated
+streams. Keep real credentials and operator sessions out of tests.
+Bound waits for external events. The script owns cleanup of its temporary
+files and child processes on success, failure, timeout and cancellation.
+Missing input or access leaves that observation unverified. Report the
+gap and continue independent work. Never start a real provisioning flow
+as a diagnostic.
+
+The managed runner selects scripts by group. Live preflight selects
+read-only Forge observations. Both isolate stdin and the process group.
+Review the contents of scripts and any invocation outside these entry
+points. These controls cannot intercept an arbitrary shell command.
+
+## Effort accounting
+
 On 1 January 2027 the operator corrected the 31 December runtime ceiling.
 Preparation and writing must take less active effort than development.
 Long runs call for investigation. Never refuse or interrupt a useful

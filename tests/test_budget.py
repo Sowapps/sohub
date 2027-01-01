@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import runpy
 import tempfile
-import sys
+import time
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import unittest
@@ -175,12 +175,28 @@ class CheckTime(unittest.TestCase):
     def test_no_runtime_cutoff(self):
         with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()) as warnings:
             record = dict(plan='P', baseline='A', review=dict(started=1))
-            command = [sys.executable, '-IB', '-c', 'import time; time.sleep(.02); exit(3)']
-            result = clock['run'](Path(folder), record, 'slow', command, 60, 'unit')
+            def slow_failure(group):
+                time.sleep(.02)
+                return 3
+            with patch.dict(clock['run'].__globals__, supervise=slow_failure):
+                result = clock['run'](Path(folder), record, 'slow', 60, 'unit')
             self.assertEqual(result, 3)
             self.assertIn('High runtime', warnings.getvalue())
             with clock['ledger'](Path(folder), record) as state:
                 self.assertGreaterEqual(clock['durations'](state)['unit'], .02)
+
+    def test_script_boundary(self):
+        import subprocess as sp
+        with patch.object(sp, 'Popen') as launch:
+            for name in ('bash -c true', '../provision.py', '-c', ''):
+                self.assertRaises(ValueError, clock['supervise'], name)
+            launch.assert_not_called()
+            child = launch.return_value.__enter__.return_value
+            child.wait.return_value = child.returncode = 0
+            self.assertEqual(clock['supervise']('tooling'), 0)
+            self.assertEqual(launch.call_args.args[0], ['bash','scripts/dev/checks.sh','tooling'])
+            self.assertEqual(launch.call_args.kwargs['stdin'], sp.DEVNULL)
+            self.assertTrue(launch.call_args.kwargs['start_new_session'])
 
     def test_unknown_history(self):
         legacy = dict(spent=16, development=3, running={}, runs=[dict(group='old', seconds=16)])

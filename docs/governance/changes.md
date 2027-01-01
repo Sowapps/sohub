@@ -1,6 +1,15 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 1 January 2027 · Isolated test scripts
+
+An interactive diagnostic waited for operator input. The operator replaced
+direct test commands with [dedicated scripts](test-cost.md#script-only-tests-and-diagnostics)
+for both clients. The [tooling group](../../scripts/dev/README.md#unattended-diagnostics)
+checks fixed script selection, refusal of inline input and interrupted
+process cleanup in [the runner](../../tests/test_budget.py) and
+[preflight](../../tests/preflight.py). Review one-off scripts separately.
+
 ## 1 January 2027 · Private assistant scope
 
 The supervisor extended the transport and chat selections for the

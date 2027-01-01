@@ -162,30 +162,43 @@ def stop_group(process):
     process.wait()
 
 
-def supervise(command):
-    process = sp.Popen(command, start_new_session=True, stdin=sp.DEVNULL,
-                       env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid())))
+@contextmanager
+def isolated_process(command, **options):
+    """Keep cleanup with the script that owns this process group."""
     prior = signal.signal(signal.SIGTERM, interrupted)
     try:
-        return process.wait()
+        with sp.Popen(command, start_new_session=True, stdin=sp.DEVNULL, **options) as process:
+            try:
+                yield process
+            finally:
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                if process.returncode is None:
+                    stop_group(process)
     finally:
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        try:
-            if process.returncode is None:
-                stop_group(process)
-        finally:
-            signal.signal(signal.SIGTERM, prior)
+        signal.signal(signal.SIGTERM, prior)
 
 
-def run(directory, record, name, command, estimate, category):
+def supervise(group):
+    if not re.fullmatch(r'[a-z][a-z0-9-]*', group):
+        raise ValueError('Expected a check group')
+    root = DEV.parents[1]
+    script = 'tests/version-manifest.py' if group == 'manifest' else 'scripts/dev/checks.sh'
+    path = root/script
+    if not path.is_file() or path.resolve()!=path:
+        raise ValueError('Missing or redirected check script')
+    command = [sys.executable,'-IB',script] if group == 'manifest' else ['bash',script,group]
+    with isolated_process(command, cwd=root, env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid()))) as process:
+        return process.wait()
+
+
+def run(directory, record, name, estimate, category):
     if directory is None:
-        return sp.run(command, start_new_session=True, stdin=sp.DEVNULL,
-                      env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid()))).returncode
+        return supervise(name)
     with ledger(directory, record) as state:
         key = begin(state, time.monotonic(), name, estimate, category)
     result = 'interrupted'
     try:
-        result = supervise(command)
+        result = supervise(name)
         return result
     finally:
         with ledger(directory, record) as state:
@@ -243,15 +256,12 @@ def main():
     else:
         record = None
     if args.action == 'run':
-        command = ['bash', 'scripts/dev/checks.sh', args.group]
-        if args.group == 'manifest':
-            command = [sys.executable, '-IB', 'tests/version-manifest.py']
         matrix = runpy.run_path(str(DEV/'matrix.py'))
         if directory:
             matrix['authorize_group'](DEV.parents[1],directory,record,args.group)
         estimate = matrix['COST'].get(args.group, 1)
         category = matrix['category'](args.group)
-        return run(directory, record, args.group, command, estimate, category)
+        return run(directory, record, args.group, estimate, category)
     sp.run([sys.executable, '-IB', DEV/'authority.py', '--hook', 'verify'], check=True, stdout=sp.DEVNULL)
     sample = snapshot(root, record)
     with ledger(directory, record) as state:

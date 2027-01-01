@@ -22,6 +22,10 @@ Record unresolved blockers under `review.blockers` as objects containing nonempt
 
 ## Unattended diagnostics
 
+Apply [script-only tests and diagnostics](../../docs/governance/test-cost.md#script-only-tests-and-diagnostics)
+to all checks. Verify the runner and preflight with `bash scripts/dev/checks.sh tooling`
+when selected. The fixtures simulate interruption without a live terminal.
+
 For private assistant discovery on the Forge use `python3 -IB scripts/dev/assistant.py installed`
 on the host, then `python3 -IB scripts/dev/assistant.py ingress`. Neither
 sends credentials or follows redirects. A nonzero result on ingress is
@@ -37,7 +41,7 @@ inside the configured application. Follow [trial diagnostics](../../docs/assista
 Run `python3 -IB scripts/dev/preflight.py` inside the primary supervisor session. The SoHub MCP line distinguishes a local bridge inventory, options observed in the running process and tools with restrictions. Missing options, an unidentified process or a failed check leave access unverified. Confirm the required tools in that client and follow the [session procedure](../../docs/agent.md#session-tools) before depending on mobile delivery. Keep explicit refusals in force. See [coverage and limitations](../../docs/clients.md#managed-tool-access).
 
 - `python3 -IB scripts/dev/review.py plan` includes `python3 -IB scripts/dev/preflight.py`. It submits fixed argument lists to the installed Codex policy reader. It never executes the listed commands. An explicit local allow is an indication only. Environment rules, access and the active plan still apply. Unknown includes a missing reader or rules, and unmatched arguments. Claude must check its own permissions.
-- Use `python3 -IB scripts/dev/preflight.py --live` in the primary development checkout for the three bounded, read-only host observations. Missing access skips that observation without an interactive retry. A nonzero exit means at least one check was unavailable. For one check use the existing Forge command directly. Session output includes recent cancellation evidence when available. Missing evidence cannot establish delivery.
+- Use `python3 -IB scripts/dev/preflight.py --live` in the primary development checkout for the three bounded, read-only host observations. Missing access skips that observation without an interactive retry. A nonzero exit means at least one check was unavailable. For a single observation use the corresponding read-only subcommand of `bash scripts/dev/forge.sh`. Session output includes recent cancellation evidence when available. Missing evidence cannot establish delivery.
 - Use `bash scripts/dev/checks.sh permission` on a committed tree for isolated Codex and Claude permission journeys. Compare frame display and refusal times with a queued message. Run `php tests/permission.php` in the project runtime to exercise delayed observations during local image rendering. The terminal suite also covers the cancellation path. No operator terminal participates.
 - In the primary private review put source links in `review.decisions`, one object per decision. Use `date` (ISO date), `origin` (operator, observation, implementation or proposal), `source`, `scope`, `interpretation`, `supersedes`, `record` and `check`. The last two name tracked files. `review.py work`, `release` and `close` check the links without printing private text. Missing historical records are reported. This never approves a plan.
 - Offline checks are `python3 -IB tests/preflight.py` and `python3 -IB tests/review.py`. An unverified host check stops only that check. Before unattended work, exercise the needed paths in their intended context. Use the original evidence if sufficient. Avoid requesting a second permission for optional detail.
