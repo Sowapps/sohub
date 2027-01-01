@@ -776,14 +776,14 @@ const threadDrawer = (() => {
         if (!valid(state) || state.loading) return;
         clearTimeout(timer);
         if (document.hidden || !navigator.onLine || Date.now() < retryAt) {
-            status.textContent = navigator.onLine ? t.stillLoading : t.offlineMessage;
+            status.textContent = navigator.onLine ? t.historyReadFailed : t.offlineMessage;
             if (navigator.onLine && !document.hidden) timer = setTimeout(()=>load(state,checking),retryAt-Date.now()+30);
             return;
         }
         state.loading = true;
         if (checking) state.dirty = false;
         more.disabled = true;
-        if (!checking) status.textContent = t.loading;
+        if (!checking && !state.failures) status.textContent = t.loading;
         const params = new URLSearchParams({contact_point_id:state.chat.point.id,sessions:'continuous',limit:12});
         if (state.query) params.set('query',state.query);
         else params.set('category',state.section);
@@ -851,7 +851,7 @@ const threadDrawer = (() => {
                 status.textContent = t.sourceMissing;
                 return;
             }
-            status.textContent = t.stillLoading;
+            status.textContent = navigator.onLine ? t.historyReadFailed : t.offlineMessage;
             timer = setTimeout(()=>load(state,checking),Math.min(30000,1000 * 2 ** state.failures++));
         } finally {
             state.loading = false;

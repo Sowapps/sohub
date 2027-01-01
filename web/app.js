@@ -4,6 +4,7 @@
 const $ = selector => document.querySelector(selector);
 const t = JSON.parse(document.body.dataset.copy);
 const rights = JSON.parse(document.body.dataset.operations);
+const readTimeout = Number(document.body.dataset.readTimeout);
 const scope = document.body.dataset.scope;
 const chats = new Map();
 let view = $('nav button')?.dataset.view;
@@ -88,7 +89,7 @@ function throttle(response) {
 }
 
 let nextScreenCheck=0;
-async function request(path, write, recent) {
+async function request(path, write, recent, timeout = readTimeout) {
     if (blocked || !navigator.onLine) throw new Error('offline');
     const headers = { 'X-SoHub-View': scope };
     if (recent) headers['X-SoHub-Recent'] = ['v1',...recent.keys()].join(',');
@@ -100,7 +101,7 @@ async function request(path, write, recent) {
     }
     const response = await fetch('/app/v1/' + path, {
         method: write ? 'POST' : 'GET', headers, body: write && JSON.stringify(write),
-        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(5000),
+        cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(timeout),
     });
     if (response.ok && response.headers.get('X-SoHub-Saved')==='1')
         document.dispatchEvent(new Event('sohub-screen-request'));
@@ -368,6 +369,7 @@ function historyRows(chat,result,head) {
             acceptedAt:item.created_at, transmittedAt:item.transmitted_at, receivedAt:item.received_at,
             referencedAt:item.referenced_at, retrievedAt:item.retrieved_at, groupReference:item.group_reference,
             recovered: item.recovered, timing: item.content?.timing, images: item.content?.images,
+            recoverable:item.recoverable, messageExpiresAt:item.message_expires_at,
             documents:item.content?.documents,
             dictation:item.content?.dictation,
             operation:item.content?.operation, caption: item.content?.caption, parts: item.content?.parts, replySources: item.reply_sources,
@@ -376,9 +378,14 @@ function historyRows(chat,result,head) {
             tree:item.content?.tree, actions:item.content?.actions, form: item.content?.form, questionUntil: item.question_until, answeredBy: item.answered_by,
             observed: item.observed_as, superseded:item.superseded,
             id: item.id, replyTo: item.in_reply_to, task:item.task,
-            text:item.task && window.SoHubActions ? window.SoHubActions.summary(item.task) : item.content?.text,
+            text:item.task && window.SoHubActions ? window.SoHubActions.summary(item.task) : item.content?.text ?? undefined,
             state: item.deliveries[0].state, direction: item.direction,
         }));
+}
+
+function readMessagePage(chat,id,timeout) {
+    const query = new URLSearchParams({contact_point_id:chat.point.id,sessions:'continuous',message_id:id,limit:1});
+    return request('messages.list.v1?'+query,undefined,undefined,timeout);
 }
 
 async function revealMessage(chat, id, direct = false) {
@@ -400,8 +407,7 @@ async function revealMessage(chat, id, direct = false) {
             if (!current() || chat.syncNotice) return;
         }
         if ((direct || missing()) && current()) {
-            const query = new URLSearchParams({contact_point_id:chat.point.id,sessions:'continuous',message_id:id,limit:1});
-            const page = await request('messages.list.v1?'+query);
+            const page = await readMessagePage(chat,id);
             if (!current()) return;
             const source = historyRows(chat,page,chat.queue[0]).find(item=>item.id===id && item.text !== undefined);
             if (!source) {
@@ -450,7 +456,7 @@ async function revealMessage(chat, id, direct = false) {
     } catch (error) {
         if (current()) {
             if (chat.pendingJump === id && error.message === 'not_found') chat.jumpMissing = true;
-            chat.syncNotice = t.stillLoading;
+            chat.syncNotice = error.message === 'not_found' ? t.sourceMissing : t.historyReadFailed;
             controls();
         }
     } finally {
@@ -470,8 +476,106 @@ function sessionBoundary(bubble,item,index) {
     }
 }
 
+// An inbox receipt can precede the authorized text, including outside the
+// recent window. Preserve the first waiting deadline across equal pages.
+let retryInboxRead;
+const missingBodies = (() => {
+    let timer;
+    const expires = item => item.messageExpiresAt === undefined ? Infinity : Date.parse(item.messageExpiresAt)-clockOffset;
+
+    function begin(chat) {
+        clearTimeout(timer);
+        const previous = chat.bodyWaits;
+        const waits = chat.bodyWaits = new Map();
+        let next = Infinity;
+        for (const item of chat.history) {
+            if (item.text !== undefined || item.direction !== 'incoming' || item.earlier || chat.point.archived_at || chat.participantHidden
+                || !item.id || item.recoverable !== true || !(expires(item)>Date.now())) continue;
+            const until = previous?.get(item.id) ?? Date.now()+readTimeout;
+            waits.set(item.id,until);
+            next = Math.min(next,expires(item));
+            if (until>Date.now()) next = Math.min(next,until);
+            else if (retryAt>Date.now()) next = Math.min(next,retryAt);
+        }
+        if (next!==Infinity) timer = setTimeout(()=>{
+            if (chat===active) renderChat();
+        }, Math.min(next-Date.now(), 2 ** 31 - 1));
+    }
+
+    // Drop the stale evidence, including stamps reusable by the next poll.
+    // Only a new authorized page may make these rows recoverable again.
+    function invalidate(chat,id) {
+        chat.change = (chat.change || 0)+1;
+        chat.recent = null;
+        for (const row of chat.history) {
+            if ((!id || row.id===id) && row.direction==='incoming' && row.text===undefined) row.recoverable=false;
+        }
+    }
+
+    function canRetry(chat,item) {
+        return retryInboxRead && chat.authorized && !chat.participantHidden && !chat.point.archived_at
+            && item.recoverable===true && !blocked && !document.hidden && navigator.onLine
+            && Date.now()>=retryAt && expires(item)>Date.now() && chat.bodyWaits.get(item.id)<=Date.now();
+    }
+
+    async function retry(chat,item) {
+        if (chat!==active || !chat.history.includes(item) || !canRetry(chat,item)) return;
+        const visit = chat.visit, epoch = startRead(), scope = chat.historyScope;
+        const until = Date.now()+readTimeout;
+        const current = () => active===chat && chat.visit===visit && !blocked && !lateRead(epoch)
+            && scope===chat.historyScope && chat.bodyWaits.get(item.id)===until;
+        const pending = () => current() && !chat.participantHidden && !chat.point.archived_at && expires(item)>Date.now()
+            && chat.history.some(row=>row.id===item.id && row.text===undefined && row.recoverable===true);
+        chat.bodyWaits.set(item.id,until);
+        renderChat();
+        try {
+            await retryInboxRead();
+            const remaining = until-Date.now();
+            if (remaining<=0 || !pending() || Date.now()<retryAt) return;
+            const page = await readMessagePage(chat,item.id,remaining);
+            if (!pending()) return;
+            if (scope!==page.history_scope || page.archived_at) return invalidate(chat);
+            const index = chat.history.findIndex(row=>row.id===item.id);
+            const source = historyRows(chat,page).find(row=>row.id===item.id && !row.earlier && row.direction==='incoming');
+            if (source) chat.history[index] = source;
+            else invalidate(chat,item.id);
+        } catch (error) {
+            if (pending() && [403,404].includes(error.status)) invalidate(chat,item.id);
+        } finally {
+            if (current()) {
+                chat.bodyWaits.set(item.id,0);
+                renderChat();
+            }
+        }
+    }
+
+    function show(chat,item,body) {
+        if (expires(item)<=Date.now()) body.textContent = t.messageReadExpired;
+        else if (!chat.bodyWaits.has(item.id)) body.textContent = t.messageReadUnavailable;
+        else if (!navigator.onLine) body.textContent = t.offlineMessage;
+        else if (chat.bodyWaits.get(item.id)>Date.now()) body.textContent = t.recovering;
+        else {
+            body.textContent = t.messageReadFailed;
+            if (!canRetry(chat,item)) return;
+            const button = element('button',t.messageReadRetry,'readRetry');
+            button.type = 'button';
+            button.onclick = () => retry(chat,item);
+            body.after(button);
+        }
+    }
+
+    function refresh() {
+        if (active?.bodyWaits?.size && !document.hidden) renderChat();
+    }
+    window.addEventListener('offline',refresh);
+    window.addEventListener('online',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return {begin,show,invalidate};
+})();
+
 function renderChat() {
     if (!active || blocked) return;
+    missingBodies.begin(active);
     $('#directory').hidden = !$('#sessionDrawer')?.open;
     $('#conversation').hidden = false;
     const recipient = $('#recipient'), name = active.point.name;
@@ -570,9 +674,9 @@ function renderChat() {
         }
         if (item.recovered && !item.observed) bubble.querySelector('small').textContent = t.recovered;
         if (item.text === undefined) {
-            const status = item.direction === 'incoming' && ['recorded','expired'].includes(item.state)
-                ? (navigator.onLine ? (active.receiptFailed ? t.stillLoading : t.recovering) : t.offlineMessage) : t[item.state] || t.unknown;
-            bubble.querySelector(':scope > p').textContent = status;
+            const body = bubble.querySelector(':scope > p');
+            if (item.direction==='incoming') missingBodies.show(active,item,body);
+            else body.textContent = t[item.state] || t.unknown;
             bubble.querySelector('small').hidden = true;
         }
         if (!item.earlier && item.state === 'recorded' && item.direction !== 'incoming' && !item.observed) {
@@ -1001,6 +1105,10 @@ async function syncHistory(older = false, background = false, supplement = false
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
         if (!older && [403,404].includes(error.status)) {
             chat.participantHidden = true;
+            if (chat.bodyWaits?.size) {
+                missingBodies.invalidate(chat);
+                changed = true;
+            }
             chat.ongoing = null;
             holdActivity(chat.point.activity);
             showActivity();
@@ -1020,7 +1128,7 @@ async function syncHistory(older = false, background = false, supplement = false
             chat.refreshAfterRead = true;
         }
         chat.missed = (chat.missed || 0)+1;
-        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : chat.missed < 4 ? '' : t.stillLoading;
+        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : t.historyReadFailed;
     } finally {
         finishRead();
         if (waiting) clearTimeout(waiting);

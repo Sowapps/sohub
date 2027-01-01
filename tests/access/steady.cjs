@@ -15,7 +15,7 @@ module.exports = async function steady(context, base) {
     const older = crypto.randomUUID(), gone = crypto.randomUUID(), delivery = crypto.randomUUID();
     const message = (text,more={}) => ({id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:stamp,
         content:{text},deliveries:[{state:'received'}],...more});
-    const waiting = {...message(),content:undefined,deliveries:[{id:delivery,state:'recorded',revision:1}]};
+    const waiting = {...message(),recoverable:true,content:undefined,deliveries:[{id:delivery,state:'recorded',revision:1}]};
     const items = [message('Réponse à un ancien',{in_reply_to:older}),message('Réponse à un disparu',{in_reply_to:gone})];
     let down = 0, refused = 0, check = 204;
     await page.route(base+'/app/**', route => {

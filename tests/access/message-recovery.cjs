@@ -1,0 +1,96 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {timeoutMs} = require('../../web/read-policy.json');
+
+module.exports = async function messageRecovery(context,base) {
+    for (const language of ['fr','en']) {
+        const copy = require('../../web/locales/'+language+'.json');
+        const page = await context.newPage();
+        await page.setExtraHTTPHeaders({'Accept-Language':language});
+        page.setDefaultTimeout(timeoutMs+4000);
+        const errors = [], writes = [], shots = process.env.SOHUB_TEST_SHOTS;
+        const photo = name=>shots && page.screenshot({path:shots+'/message-'+language+'-'+name+'.png'});
+        page.on('pageerror',error=>errors.push(error.message));
+        const point = {name:'Orion '.repeat(8)+'Codex',id:crypto.randomUUID(),capabilities:['text.receive.v1']};
+        const past = new Date(Date.now()-60000).toISOString();
+        const pending = {id:crypto.randomUUID(),contact_point_id:point.id,direction:'incoming',created_at:past,
+            recoverable:true,expires_at:past,deliveries:[{state:'expired'}]};
+        const items = [pending,{...pending,id:crypto.randomUUID(),recoverable:false,message_expires_at:past},
+            {...pending,id:crypto.randomUUID(),recoverable:false}];
+        const history_scope = crypto.randomUUID();
+        let exact = 0, refusal, withheld = false;
+        await page.route(base+'/app/v1/**',route=>{
+            const request = route.request(), url = new URL(request.url());
+            if (request.method()==='POST') writes.push(url.pathname);
+            let result = {items:[]};
+            if (url.pathname.includes('contacts.list')) result = {items:[point]};
+            if (url.pathname.includes('messages.list')) {
+                if (url.searchParams.get('message_id')===pending.id) {
+                    exact++;
+                    if (refusal) {
+                        withheld = true;
+                        const forbidden = {...pending,content:{text:'Forbidden'}};
+                        const result = refusal==='empty' ? {items:[]} : refusal==='archived'
+                            ? {items:[forbidden],history_scope,archived_at:past}
+                            : {items:[forbidden],history_scope:crypto.randomUUID()};
+                        return route.fulfill({json:{result}});
+                    }
+                    pending.content = {text:'Atlas'};
+                    pending.deliveries[0].state = 'received';
+                }
+                if (withheld) return route.fulfill({status:refusal==='hidden' ? 404 : 500,json:{error:{code:'unavailable'}}});
+                result = {items,history_scope};
+            }
+            return route.fulfill({json:{result}});
+        });
+        try {
+            await page.goto(base+'/app/');
+            await page.evaluate(()=>document.documentElement.style.fontSize='125%');
+            await page.locator('#rows .row').first().tap();
+            const history = page.locator('#history');
+            const status = label=>history.getByText(label,{exact:true});
+            const retry = history.getByRole('button',{name:copy.messageReadRetry,exact:true});
+            await status(copy.recovering).waitFor();
+            await status(copy.messageReadExpired).waitFor();
+            await status(copy.messageReadUnavailable).waitFor();
+            await page.evaluate(()=>renderChat());
+            await status(copy.messageReadFailed).waitFor({timeout:timeoutMs+1500});
+            assert.equal(await retry.count(),1);
+            await retry.focus();
+            assert(await retry.evaluate(node=>document.activeElement===node && node.offsetHeight>=44));
+            assert(await history.evaluate(node=>node.scrollWidth<=node.clientWidth));
+            await photo('interrupted');
+            await context.setOffline(true);
+            await status(copy.offlineMessage).waitFor();
+            assert.equal(await retry.count(),0);
+            await photo('offline');
+            await context.setOffline(false);
+            await retry.tap();
+            await status('Atlas').waitFor();
+            assert.equal(exact,1);
+            assert.equal(await retry.count(),0);
+            await photo('recovered');
+            for (refusal of language==='fr' ? ['empty','archived'] : ['scope','hidden']) {
+                withheld = false;
+                delete pending.content;
+                pending.deliveries[0].state = 'expired';
+                await page.evaluate(()=>syncHistory());
+                await retry.waitFor();
+                if (refusal==='hidden') {
+                    withheld = true;
+                    await page.evaluate(()=>syncHistory());
+                    await page.waitForFunction(()=>active.participantHidden);
+                } else await retry.tap();
+                await status(copy.messageReadUnavailable).nth(1).waitFor();
+                await page.evaluate(()=>renderChat());
+                assert.equal(await retry.count(),0);
+                assert.equal(await status('Forbidden').count(),0);
+            }
+            assert.deepEqual(writes,[]);
+            assert.deepEqual(errors,[]);
+        } finally {
+            await context.setOffline(false);
+            await page.close();
+        }
+    }
+};

@@ -5,6 +5,10 @@ declare(strict_types=1);
 use Sowapps\SoHub\Protocol\Operation;
 
 $symbols = (require __DIR__.'/icons.php')['symbols'];
+$readPolicy = json_decode(file_get_contents(__DIR__.'/read-policy.json'), true, flags: JSON_THROW_ON_ERROR);
+if (!is_int($readPolicy['timeoutMs'] ?? null) || $readPolicy['timeoutMs'] <= 0 || $readPolicy['timeoutMs'] > 2147483647) {
+    throw new UnexpectedValueException('Invalid read timeout');
+}
 
 $escape = static fn (string $text) => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $label = static fn (string $key) => $escape($copy[$key]);
@@ -129,6 +133,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php if ($can(Operation::Enroll) && $viewer->source): ?><script defer src="/app/offer.js"></script><?php endif ?>
 </head>
 <body data-preference-scope="<?= $escape($preferenceScope ?? '') ?>" data-version="<?= self::VERSION ?>" data-scope="<?= $escape($context) ?>" data-owner="<?= $viewer->source ? hash('sha256', 'sohub.pictures.v1/'.$viewer->actor) : '' ?>"
+      data-read-timeout="<?= $readPolicy['timeoutMs'] ?>"
       data-operations="<?= $escape(json_encode($operations, JSON_THROW_ON_ERROR)) ?>">
 <div id="launch" aria-hidden="true">
     <svg viewBox="0 0 100 100"><path d="M41 32C20 20 9 44 31 50S42 81 18 68"/><path d="M59 29V71M82 29V71M59 50H82"/></svg>
