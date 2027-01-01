@@ -64,14 +64,16 @@ Resolve the actor, represented person, client and organization from verified aut
 
 ## AC-008 Private assistant connection
 
-Verify autonomous receipt on two independent live providers. Confirm
-subscription refresh, natural browser expiry, and explicit revocation in
-the field. Local proof alone does not establish a provider turn.
-
 - Status: approved
-- Horizon: v1.3.0-r10
+- Horizon: v1.3.0-r10 connection, v1.3.0-r11 wake
 - Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)
 - Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
+
+For [r11 wake](../decisions-2027-01-01.md#event-delivery-on-an-existing-connection),
+use two independent provider configurations in isolation. Verify autonomous
+receipt and refresh on the authorized provider. Confirm natural browser
+expiry and explicit revocation separately, without revoking a live user's
+access for a test. Another live provider requires separate approval.
 
 Verify service recovery without retyping the key, safe rotation and cost
 enforcement. Keep the existing registration usable for personal consent

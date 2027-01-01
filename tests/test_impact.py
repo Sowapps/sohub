@@ -2,6 +2,7 @@
 """Contract decisions, independent of the delivery environment."""
 from pathlib import Path
 import runpy
+from unittest.mock import patch
 
 impact = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/impact.py'))
 trace = impact['trace']
@@ -30,6 +31,15 @@ for entries in ({},{path:dict(good,reason='')},{path:dict(good,contract='draft')
     else:
         raise AssertionError('Expected refusal')
 version = impact['version_only']
+for name, addition in [
+    ('docker/compose.forge.yaml', '+    SOHUB_EVENT_CALLBACK_DOMAINS: ${SOHUB_EVENT_CALLBACK_DOMAINS:-}'),
+    ('web/account.css', '+.rows .wake { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; }'),
+]:
+    diff = 'diff\nindex\n--- file\n+++ file\n' + addition
+    with patch('subprocess.check_output', return_value=diff):
+        assert impact['guarded_patch']('.', 'base', 'head', name)
+    with patch('subprocess.check_output', return_value=diff+'\n+unrelated change'):
+        assert not impact['guarded_patch']('.', 'base', 'head', name)
 assert version('src/Http/Web.php', ["-private const string VERSION = 'v1.0.0';",
                                    "+private const string VERSION = 'v1.1.0-r1';"])
 assert not version('src/Http/Web.php', ['-host=10.1.2.3','+host=10.1.2.4'])

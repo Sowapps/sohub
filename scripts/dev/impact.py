@@ -87,7 +87,7 @@ def guarded_patch(root, base, head, name):
         return edits in (['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}'],
                          ['+    SOHUB_EVENT_CALLBACK_DOMAINS: ${SOHUB_EVENT_CALLBACK_DOMAINS:-}'])
     if name == 'web/account.css':
-        return len(edits)==1 and edits[0].startswith('+.rows .wake {') and edits[0].count('{')==1 and edits[0].endswith('}')
+        return edits == ['+.rows .wake { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; }']
     return version_only(name, edits)
 
 
