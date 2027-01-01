@@ -21,6 +21,13 @@ or demonstrates a successful token exchange, tool call or wake.
 
 ## Private transport boundary
 
+Follow the [private adapter setup](assistant-tunnel.md) after confirming the internal endpoints.
+Use a dedicated public OAuth client, exact registered redirect and S256.
+Never reuse the hub registration. Check the [callback selected by the provider](https://developers.openai.com/plugins/build/auth#redirect-url)
+in the plugin settings. A tunnel can change which issuer identifier the
+provider sees, so do not assume a particular callback. Match the complete URI
+before requesting consent. No dynamic registration is enabled.
+
 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 requires a tunnel authorized for the target workspace, an outbound client
 on a host that can reach SoHub and access to custom plugins. A Platform

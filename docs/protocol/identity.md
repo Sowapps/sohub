@@ -11,3 +11,16 @@ A separate HTTPS origin hosts the account pages. The hub and other registered ap
 | CIMD and dynamic client registration | Unavailable | No outbound metadata lookup and no implied access. |
 
 The account design uses an independent module in the existing PHP project. The four approved pages were supplied separately. The [preview](../design/account.html#sign-in) preserves their layout. The application opens the account module directly. The host's own login is unrelated.
+
+The issuer advertises [authorization response identification](https://www.rfc-editor.org/rfc/rfc9207).
+Success and refusal both carry its exact HTTPS issuer and the original state.
+The registered assistant sends its canonical resource on authorization, exchange and
+renewal. A supplied scope must remain `mcp`. A refresh requires no browser cookie.
+It preserves the original authority and deadline. It cannot keep the person's
+login alive. A reused refresh token closes the grant. After a lost rotation
+response obtain new consent instead of automatically submitting the old token again.
+See the [private connection](../assistant.md) and [rotation tests](../../tests/account/assistant-refresh.php).
+
+The private adapter sets `X-SoHub-Assistant-Client` to its registered client UUID
+for MCP calls. This restricts an otherwise valid OAuth bearer to that client.
+It is never a credential or a claim about a particular assistant.

@@ -7,6 +7,7 @@ namespace Sowapps\SoHub\Infrastructure;
 use Sowapps\SoHub\Http\IdentityProvider;
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Uid\Uuid;
 
 final readonly class BearerIdentity implements IdentityProvider
 {
@@ -45,16 +46,21 @@ final readonly class BearerIdentity implements IdentityProvider
     {
         $headers = self::headers($request, $audience);
         if (!$headers) return null;
+        // A private connector can further restrict a bearer. The header never establishes identity.
+        $client = $request->headers->all('x-sohub-assistant-client');
+        if ($client && (count($client) !== 1 || !Uuid::isValid($client[0]))) return null;
         if ($this->resource && $audience === 'mcp' && count($headers) === 1
             && preg_match('/^Bearer ([a-zA-Z0-9_-]{43})$/D', $headers[0], $token)) {
             return $this->db->run("UPDATE assistant_consent a SET last_used_at = clock_timestamp()
                 FROM app_token t JOIN app_grant g ON g.id = t.grant_id, access_context c
                 WHERE t.digest = ? AND t.kind = 'access' AND t.deadline > clock_timestamp()
                 AND g.revoked_at IS NULL AND a.id = g.consent_id AND a.resource = ?
+                AND g.client_id = COALESCE(CAST(? AS uuid), g.client_id)
                 AND c.id = a.context_id AND c.client_id = g.client_id AND c.organization_id = g.organization_id
                 AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp() RETURNING a.context_id",
-                [hash('sha256', $token[1]), $this->resource])->fetchColumn() ?: null;
+                [hash('sha256', $token[1]), $this->resource, $client[0] ?? null])->fetchColumn() ?: null;
         }
+        if ($client) return null;
         if (count($headers) !== 1 || !preg_match('/^Bearer (sh_[a-f0-9]{64})$/D', $headers[0], $match)) {
             return null;
         }

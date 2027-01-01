@@ -60,6 +60,8 @@ final readonly class Delegations
             FROM assistant_consent a JOIN access_context c ON c.id = a.context_id AND c.delegation_id = a.id
             JOIN access_context owner ON owner.id = a.owner_id AND owner.actor_id = c.represented_id
             JOIN web_login w ON w.context_id = owner.id
+            JOIN login_session l ON l.id = w.login_id AND l.actor_id = owner.actor_id
+                AND l.revoked_at IS NULL AND l.deadline > clock_timestamp()
             JOIN relying_party r ON r.id = c.client_id AND r.enabled AND r.kind = 'assistant'
             WHERE a.id = ? AND w.login_id = ? AND c.client_id = ? AND c.organization_id = ? AND a.resource = ?
             AND owner.organization_id = c.organization_id AND owner.expires_at > clock_timestamp()

@@ -44,6 +44,7 @@ final readonly class Issuer
             'token_endpoint' => $this->origin.'/token', 'jwks_uri' => $this->origin.'/keys',
             'userinfo_endpoint' => $this->origin.'/userinfo', 'revocation_endpoint' => $this->origin.'/revoke',
             'response_types_supported' => ['code'], 'subject_types_supported' => ['public'],
+            'authorization_response_iss_parameter_supported' => true,
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
             'code_challenge_methods_supported' => ['S256'], 'token_endpoint_auth_methods_supported' => ['none'],
             'scopes_supported' => ['openid','mcp'], 'id_token_signing_alg_values_supported' => ['RS256']];
@@ -126,8 +127,7 @@ final readonly class Issuer
                 $org = $code['organization_id'];
                 $session = $code['login_id'];
                 $consent = $code['consent_id'];
-                $user = $consent ? (new Delegations($this->db))->check($consent, $session, $client, $org, $form['resource'] ?? '')
-                    : $this->check($session, $client, $org);
+                $user = $this->grantOwner($consent, $session, $client, $org, $form);
                 if ($user['redirect_uri'] !== $code['redirect_uri']) {
                     throw Fault::denied();
                 }
@@ -148,8 +148,7 @@ final readonly class Issuer
                 }
                 $org = $old['organization_id'];
                 $consent = $old['consent_id'];
-                $user = $consent ? (new Delegations($this->db))->check($consent, $old['login_id'], $client, $org,
-                    $form['resource'] ?? '') : $this->check($old['login_id'], $client, $org);
+                $user = $this->grantOwner($consent, $old['login_id'], $client, $org, $form);
                 $this->db->run('UPDATE app_token SET used_at = now() WHERE digest = ?', [$digest]);
             } else {
                 throw Fault::invalid();
@@ -189,6 +188,19 @@ final readonly class Issuer
             throw Fault::denied();
         }
         return $row + $this->check($row['login_id'], $row['client_id'], $row['organization_id']);
+    }
+
+    /** The same audience and scope apply after rotation, even without browser cookies. */
+    private function grantOwner(?string $consent, string $login, string $client, string $org, array $form): array
+    {
+        if ($consent === null) {
+            return $this->check($login, $client, $org);
+        }
+        if (!$this->resource || ($form['resource'] ?? null) !== $this->resource
+            || (array_key_exists('scope', $form) && $form['scope'] !== 'mcp')) {
+            throw Fault::denied();
+        }
+        return (new Delegations($this->db))->check($consent, $login, $client, $org, $this->resource);
     }
 
     public function revoke(string $client, string $token): void

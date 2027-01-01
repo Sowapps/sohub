@@ -4,6 +4,12 @@
 
 ## Identity and consent
 
+[Private assistant discovery](../../assistant.md) checks the resource and issuer
+separately. A [registered assistant can rotate tokens](../../../tests/account/assistant-refresh.php)
+without cookies until the original grant or owner access ends. A private
+connector can narrow this to its registered client. This local result does
+not verify provider installation or a real wake. See the [scope decision](../decisions-2027-01-01.md#private-assistant).
+
 The [registered assistant contract](../../protocol/identity.md) limits delegated access to individually selected device and contact listing operations. [Personal assistant dialogue and wake](../target/access.md#ac-006-personal-assistant-without-a-running-workstation) require separate qualification. The presence of message operations in the registry establishes no such grant.
 
 A person signs in, selects an eligible organization and can associate a phone after reviewing a single-use challenge. Installation, device registration and push permission are separate. A person can own several contact points. Membership controls visibility of shared devices. Personal devices stay private. Registration and adding devices have independent installation locks. Membership changes protect the last usable administrator.

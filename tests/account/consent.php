@@ -46,6 +46,7 @@ $deny(fn () => $provider->authorize($login, ['resource' => 'other'] + $authorize
 $sessions = new McpSessions($store);
 $bearer = new BearerIdentity($store, $resource);
 $delegations = new Delegations($store);
+require __DIR__.'/assistant-refresh.php';
 foreach ([$org => 'Office', $otherOrg => 'Other office'] as $organization => $expected) {
     $approval = $allow(['action' => 'allow', 'tools' => ['devices'], 'organization' => $organization]);
     parse_str(parse_url($approval->headers->get('Location'), PHP_URL_QUERY), $answer);

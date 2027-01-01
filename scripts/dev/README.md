@@ -27,6 +27,9 @@ on the host, then `python3 -IB scripts/dev/assistant.py ingress`. Neither
 sends credentials or follows redirects. A nonzero result on ingress is
 expected while browser sign-in protects the public hosts. Never turn off
 that protection. Compare [the setup stages](../../docs/assistant.md).
+The optional [private loopback adapter](../../docs/assistant-tunnel.md)
+has a dedicated, network-free contract check in `python3 -IB tests/assistant-tunnel.py`.
+Use the account group for token rotation and withdrawal.
 
 Run `python3 -IB scripts/dev/preflight.py` inside the primary supervisor session. The SoHub MCP line distinguishes a local bridge inventory, options observed in the running process and tools with restrictions. Missing options, an unidentified process or a failed check leave access unverified. Confirm the required tools in that client and follow the [session procedure](../../docs/agent.md#session-tools) before depending on mobile delivery. Keep explicit refusals in force. See [coverage and limitations](../../docs/clients.md#managed-tool-access).
 
