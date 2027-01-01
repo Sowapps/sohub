@@ -1,0 +1,27 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+use Sowapps\SoHub\Protocol\Operation;
+
+$peerStream = ['arguments'=>['stream'=>'peer']]+$subscription;
+$peerHandle = $subscribe($peerStream)['result']['id'];
+$initial = $tool($access,Operation::Peers)['items'][0]['id'];
+$extra = $call(Operation::Register, ['name'=>'Another peer','valid_until'=>$until,'sharing'=>true,
+    'outbound'=>true,'thread_key'=>hash('sha256','extra'),'instance'=>$f->id('test.extra')],bearer:$key);
+$manage($approval($subject->source,$extra['contact_point_id']));
+$otherThread = array_column($tool($access,Operation::Peers)['items'],'id','peer_id')[$extra['contact_point_id']];
+$pending = $tool($agent['credential'],Operation::PeerSend,
+    $write('event.first',['dialogue_id'=>$initial,'text'=>'First']));
+$claimed = ['id'=>$peerHandle,'context'=>$subject->id,'message_id'=>$pending['id'],'occurred'=>$event['timestamp'],
+    'sealed'=>$f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$peerHandle])->fetchColumn()];
+$beforePeers = count($receiver->attempts);
+$f->registry->dialogues($f->id('phone'),(object)['action'=>'revoke','dialogue_id'=>$initial]);
+$f->check($latest()['peer']==='granted' && $subscriptions->send($claimed)===0
+    && count($receiver->attempts)===$beforePeers,'Another active dialogue cannot validate a withdrawn wake');
+$incoming = $tool($extra['credential'],Operation::PeerSend,
+    $write('event.extra',['dialogue_id'=>$otherThread,'text'=>'Second']));
+$queue->tick();
+$f->check(count($receiver->attempts)===$beforePeers+1
+    && json_decode($receiver->attempts[$beforePeers][1],true)['data']['message_id']===$incoming['id'],
+    'A second explicit pair still wakes its assistant after the first pair is withdrawn');

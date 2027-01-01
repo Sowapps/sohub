@@ -183,3 +183,4 @@ $f->check(count($receiver->attempts)===6 && count($tool($access,Operation::Inbox
     'No subscription required for recovery');
 $expireTrial($call(Operation::Send,$send($subject->source,'No receipt'),202)['id']);
 $f->check($latest()['latest']==='expired','Report an elapsed deadline on an unanswered message');
+require __DIR__.'/assistant-event-peers.php';

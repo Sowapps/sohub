@@ -14,8 +14,9 @@ $f->registry->dialogues($f->id('phone'),(object)['action'=>'revoke','dialogue_id
 $exists = fn ($key) => (bool)$f->sql('SELECT 1 FROM assistant_subscription WHERE id=?',[$key])->fetchColumn();
 $f->check(!$exists($peerId) && $exists($personalId),'Only peer wake retired');
 $f->check(isset($subscribe($peerSub)['error']),'No peer renewal after withdrawal');
-$f->check($rpc($access,Operation::PeerSend,$write('ended.peer',['dialogue_id'=>$peerThread,'text'=>'After']))['isError'],
-    'Peer send denied');
+$f->check(!in_array(Operation::PeerSend->tool(),array_column($rpc($access)['tools'],'name'),true),
+    'Retiring the last pair also withdraws the tool');
+$rpc($access,Operation::PeerSend,$write('ended.peer',['dialogue_id'=>$peerThread,'text'=>'After']),400);
 $f->check($tool($access,Operation::Inbox,['scope'=>'all'])['items']!==[], 'Personal inbox remains available');
 $call(Operation::Send,$send($subject->source,'Withdraw before next tick'),202);
 $credentials = new Delegations($store);

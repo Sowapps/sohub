@@ -22,6 +22,7 @@ module.exports = async function peers(context,base) {
     const text = '<b onclick="window.injected=1">Is there a test device?</b>';
     let grants = [], fault = 0, lose = false, hold = null;
     const writes = [];
+    let assistants=[];
 
     await page.route(base+'/app/v1/**',route=>{
         const url = route.request().url();
@@ -42,7 +43,7 @@ module.exports = async function peers(context,base) {
         if (fault) return route.fulfill({status:fault,json:{}});
         if (input && input.action!=='read') {
             writes.push(input);
-            if (input.action==='allow') grants.push({id:crypto.randomUUID(),first:input.first,second:input.second});
+            if (['allow','allow_assistant'].includes(input.action)) grants.push({id:crypto.randomUUID(),first:input.first,second:input.second});
             else grants = grants.filter(item=>item.id!==input.dialogue_id);
             if (lose) { lose = false; return route.abort(); }
             return route.fulfill({json:{items:grants,messages:[]}});
@@ -55,7 +56,7 @@ module.exports = async function peers(context,base) {
                 {id:studio.id,source_id:hostile.id,text:'**First page**',requested_at:until,created_at:until}
             ]}});
         }
-        return route.fulfill({json:{items,has_more:!!input,messages:input
+        return route.fulfill({json:{items,assistants,has_more:!!input,messages:input
             ? [{id:atlas.id,created_at:until,source_id:grant?.first_head ? grant.first : atlas.id,text}] : []}});
     });
 
@@ -209,6 +210,24 @@ module.exports = async function peers(context,base) {
         assert.equal(await cards.locator('small').innerText(),copy.peerUnavailable);
         assert(!(await cards.innerText()).includes(studio.name));
         await close();
+
+        assistants=[1,2].map(()=>({id:crypto.randomUUID(),name:'Studio',revision:crypto.randomUUID()}));
+        grants=[];
+        await open(atlas);
+        const chosen=assistants[1];
+        await choice.selectOption(chosen.id);
+        await page.locator('#peerShared').waitFor();
+        const labels=await choice.locator('option').allTextContents();
+        assert(labels.some(label=>label.includes(chosen.id.slice(-6))));
+        const before=writes.length;
+        await allow.evaluate(button=>{button.click(); button.click()});
+        await said(copy.peerAllowed);
+        await cards.first().waitFor();
+        assert.equal(writes.length,before+1);
+        assert.deepEqual(writes.at(-1),{action:'allow_assistant',first:chosen.id,second:atlas.id,revision:chosen.revision});
+        assert.equal(await choice.locator('option[value="'+chosen.id+'"]').count(),0);
+        await close();
+        assistants=[];
 
         // An ended session starts nothing and can still withdraw.
         grants = [{id:crypto.randomUUID(),first:ended.id,second:studio.id}];

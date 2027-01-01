@@ -10,6 +10,15 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
 
 final readonly class AssistantSubscriptions implements AssistantEvents
 {
+    // Both queue selection and dispatch use the current incoming messages of subscription s.
+    public const string PEER_EVENTS = <<<'SQL'
+        SELECT n.id, n.created_at, n.dialogue_id
+        FROM active_assistant_dialogue p JOIN agent_dialogue_message n
+            ON n.dialogue_id=p.dialogue_id AND n.source_id=p.peer_id
+        WHERE p.consent_id=s.consent_id AND s.stream='peer'
+            AND n.created_at>=s.starts_at AND n.requested_at IS NULL AND n.expires_at>clock_timestamp()
+        SQL;
+
     public AssistantWakeSettings $settings;
 
     public function __construct(private Database $db, private AssistantNotification $sender,
@@ -37,18 +46,38 @@ final readonly class AssistantSubscriptions implements AssistantEvents
 
     public function streams(Context $caller): array
     {
+        return $this->available($caller,null);
+    }
+
+    public function accepts(Context $caller, string $stream, array $job): bool
+    {
+        $dialogue = null;
+        if ($stream==='peer') {
+            $dialogue = $this->db->run('SELECT event.dialogue_id FROM assistant_subscription s
+                JOIN LATERAL ('.self::PEER_EVENTS.') event ON event.id=?
+                WHERE s.id=? AND s.consent_id=? AND s.sealed=? AND s.expires_at>clock_timestamp()',
+                [$job['message_id'],$job['id'],$caller->delegation,$job['sealed']])->fetchColumn();
+            if (!$dialogue) return false;
+        }
+        return in_array($stream,$this->available($caller,$dialogue),true);
+    }
+
+    private function available(Context $caller, ?string $dialogue): array
+    {
         if ($caller->channel!=='assistant' || !$caller->source || !in_array(Operation::Inbox,$caller->operations,true)
             || !in_array(Operation::Receive,$caller->operations,true)) return [];
-        $channel = $this->db->run('SELECT ch.dialogue_id FROM assistant_channel ch
+        $channels = $this->db->run('SELECT p.dialogue_id FROM assistant_channel ch
             JOIN app_grant g ON g.consent_id=ch.consent_id AND g.revoked_at IS NULL
+            LEFT JOIN active_assistant_dialogue p ON p.consent_id=ch.consent_id
             WHERE ch.consent_id=? AND ch.contact_id=? AND ch.events_allowed', [$caller->delegation,$caller->source])
-            ->fetch(PDO::FETCH_ASSOC);
-        if (!$channel) return [];
+            ->fetchAll(PDO::FETCH_COLUMN);
+        if (!$channels) return [];
         $streams = ['personal'];
-        if ($channel['dialogue_id'] && in_array(Operation::Peers,$caller->operations,true)) {
+        if ($channels[0] && in_array(Operation::Peers,$caller->operations,true)) {
             $peers = new AgentDialogues($this->db, new CurrentAccess($this->db));
-            $allowed = $peers->peers($caller,(object)[])['items'];
-            if (in_array($channel['dialogue_id'],array_column($allowed,'id'),true)) $streams[] = 'peer';
+            $live = array_column($peers->peers($caller,(object)[])['items'],'id');
+            $allowed = array_intersect($channels,$live);
+            if ($dialogue===null ? $allowed : in_array($dialogue,$allowed,true)) $streams[] = 'peer';
         }
         return $streams;
     }
@@ -118,14 +147,23 @@ final readonly class AssistantSubscriptions implements AssistantEvents
     {
         // unavailable_session applies the grant's lifetime, including the distinction
         // between a sleeping browser and a withdrawn account or device.
-        $valid = $this->db->run('SELECT 1 FROM assistant_subscription s
+        $stream = $this->db->run('SELECT s.stream FROM assistant_subscription s
             JOIN assistant_consent a ON a.id=s.consent_id JOIN access_context c ON c.id=a.context_id
             JOIN assistant_channel ch ON ch.consent_id=s.consent_id AND ch.contact_id=c.source_id AND ch.events_allowed
             JOIN app_grant g ON g.consent_id=s.consent_id AND g.revoked_at IS NULL
             WHERE s.id=? AND s.sealed=? AND s.expires_at>clock_timestamp() AND c.id=?
             AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=c.source_id)',
             [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
-        if (!$valid) return 0;
+        if (!$stream) return 0;
+        if ($stream==='peer') {
+            try {
+                if (!$this->db->transaction(fn () => $this->accepts(
+                    (new CurrentAccess($this->db))->current($job['context']),$stream,$job))) return 0;
+            } catch (Fault $error) {
+                if (!in_array($error->status,[403,404],true)) throw $error;
+                return 0;
+            }
+        }
         return $this->sender->deliver($job['id'],$this->open($job['id'],$job['sealed']),
             $job['message_id'],$job['occurred']);
     }

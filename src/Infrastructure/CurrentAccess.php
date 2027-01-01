@@ -177,7 +177,8 @@ final readonly class CurrentAccess implements Access
                 throw Fault::denied();
             }
             if ($chat) {
-                $binding = $this->db->run('SELECT peer_allowed FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+                $binding = $this->db->run('SELECT EXISTS (SELECT FROM active_assistant_dialogue d
+                    WHERE d.consent_id=ch.consent_id) AS peer_allowed FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
                     WHERE ch.consent_id=? AND ch.contact_id=? AND ch.client_id=? AND r.owner_id=?
                         AND r.organization_id=? AND r.phone_id=? FOR SHARE',
                     [$row['delegation_id'], $row['source_id'], $row['client_id'], $person->actor,

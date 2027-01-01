@@ -42,7 +42,7 @@ final readonly class AssistantLabel
             FOR UPDATE OF ch FOR SHARE OF c
             SQL, [$consent,$actor])->fetch(\PDO::FETCH_ASSOC);
         if (!$contact) throw Fault::hidden();
-        $this->db->run('UPDATE assistant_channel SET declared_name=? WHERE consent_id=?',
+        $this->db->run('UPDATE assistant_channel SET declared_name=?, peer_revision=gen_random_uuid() WHERE consent_id=?',
             [$label === '' ? null : $label, $consent]);
         // Keep the registered provider in the projected phone name, including after a rename.
         $name = $contact['provider'].($label === '' ? '' : ' · '.$label);
