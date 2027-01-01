@@ -8,6 +8,17 @@ use Sowapps\SoHub\Infrastructure\{AssistantCallback, AssistantSubscriptions, Ass
 use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 
+$environment = [];
+foreach (['SOHUB_EVENT_CALLBACK_ORIGIN','SOHUB_PUSH_KEY'] as $name) $environment[$name] = getenv($name);
+try {
+    putenv('SOHUB_PUSH_KEY='.base64_encode(random_bytes(32)));
+    foreach ([''=>false,'https://events.example.org/'=>false,'https://events.example.org'=>true] as $origin=>$valid) {
+        putenv('SOHUB_EVENT_CALLBACK_ORIGIN='.$origin);
+        $f->check((AssistantSubscriptions::configured($store)!==null)===$valid,'Isolate optional event configuration');
+    }
+} finally {
+    foreach ($environment as $name=>$value) putenv($value===false ? $name : $name.'='.$value);
+}
 $receiver = new class implements Callback {
     public array $attempts = [];
     public int $status = 200;

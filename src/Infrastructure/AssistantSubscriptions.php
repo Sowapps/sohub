@@ -18,7 +18,13 @@ final readonly class AssistantSubscriptions implements AssistantEvents
         $origin = getenv('SOHUB_EVENT_CALLBACK_ORIGIN');
         $master = base64_decode((string) getenv('SOHUB_PUSH_KEY'), true);
         if (!$origin || !$master || strlen($master)!==32) return null;
-        return new self($db, new AssistantNotification(new AssistantCallback($origin)),
+        try {
+            $callback = new AssistantCallback($origin);
+        } catch (\InvalidArgumentException) {
+            // A disabled event destination must not interrupt inbox delivery.
+            return null;
+        }
+        return new self($db, new AssistantNotification($callback),
             sodium_crypto_generichash('sohub/assistant-events/v1',$master));
     }
 
