@@ -4,6 +4,7 @@
 
 import argparse
 from dataclasses import dataclass
+from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -196,6 +197,7 @@ class Observations:
         self.path = path
         self.lock = Lock()
         self.results = {}
+        self.active_bearer = None
         self.save()
 
     def save(self):
@@ -207,12 +209,18 @@ class Observations:
             finally:
                 Path(out.name).unlink(missing_ok=True)
 
-    def __call__(self, event):
+    def __call__(self, event, *, bearer=None):
         key = event.get('method') or event.get('grant') or event['path']
         with self.lock:
+            if event['path'] == '/token' and event['status'] == 200:
+                self.active_bearer = bearer
             if key == 'authorization_code' and event['status'] == 200:
                 # Never reuse the previous grant's tool results for a new consent.
                 self.results.clear()
+            if key == 'tools/list' and self.active_bearer and self.active_bearer != bearer:
+                # Another token's response can finish after the new code exchange.
+                # Never turn an ambiguous success into a prompt to send a message.
+                event = dict(path=MCP, stage='uncertain', status=event['status'], method=key)
             self.results[key] = dict(event, at=int(time()))
             self.save()
 
@@ -335,7 +343,13 @@ class Bridge(BaseHTTPRequestHandler):
                 event = outcome(self.path, response[0], self.stage, response[2], method, self.grant)
                 if self.path == MCP and self.command == 'POST':
                     event.setdefault('method', 'tool-post')
-                observer(event)
+                bearer = None
+                if self.path == '/token' and response[0] == 200:
+                    bearer = 'Bearer ' + json.loads(response[2])['access_token']
+                elif self.path == MCP:
+                    bearer = self.headers.get('Authorization')
+                # Only a transient fingerprint reaches the observer lock, never the snapshot.
+                observer(event, bearer=sha256(bearer.encode()).digest() if bearer else None)
             except OSError:
                 # Losing diagnostics must never trigger replay of a committed effect.
                 pass

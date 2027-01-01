@@ -216,8 +216,13 @@ class Boundary(unittest.TestCase):
             self.assertTrue(proof(names)['personal'])
             self.assertFalse(proof(names[:-1]+[names[0]])['personal'])
             ledger(proof(names))
-            ledger(dict(path='/token',grant='authorization_code',stage='upstream',status=200))
+            ledger(dict(path='/token',grant='authorization_code',stage='upstream',status=200),bearer=b'new')
             self.assertNotIn('tools/list',ledger.results)
+            ledger(proof(names), bearer=b'old')
+            self.assertNotIn('personal',ledger.results['tools/list'])
+            ledger(proof(names), bearer=b'new')
+            self.assertTrue(ledger.results['tools/list']['personal'])
+            self.assertNotIn('new',ledger.path.read_text())
 
     def test_exchange_refresh_revoke(self):
         for path, form in (('/token', CODE), ('/token', REFRESH), ('/revoke', REVOKE)):
