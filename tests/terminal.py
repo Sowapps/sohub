@@ -253,7 +253,7 @@ def interruptible():
     for number in signals:
         signal.signal(number, stop)
 
-def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False, incoming=False, peer=False):
+def probe(client, browser=False, full=False, left=False, shell=False, latency=False, discovery=False, incoming=False, peer=False, wrap_only=False):
     with tempfile.TemporaryDirectory(prefix='sohub-test-') as name, ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         root=Path(name)
         work=root/'test'
@@ -261,6 +261,8 @@ def probe(client, browser=False, full=False, left=False, shell=False, latency=Fa
         (root/'tmp').mkdir()
         url='http://127.0.0.1:'+str(server.server_port)
         approval = os.getenv('SOHUB_TEST_DIALOG') == '1' and not browser
+        if wrap_only and (client != 'codex' or browser or approval):
+            raise ValueError('The wrap check requires a standalone Codex prompt')
         mobile_cancel = browser and os.getenv('TEST_CANCEL') == '1'
         server.approval = approval or mobile_cancel
         server.sample = str(work/'fixture.txt')
@@ -379,20 +381,33 @@ trust_level = "trusted"
                 literal='X'*117
                 mux('set-buffer','-b','wrapped','--',literal)
                 mux('paste-buffer','-b','wrapped','-p','-d','-t',target)
-                time.sleep(.4)
-                co=mux('display-message','-p','-t',target,'#{cursor_x} #{cursor_y} #{pane_width}')
-                data=sp.check_output(['tmux','-S',name+'/socket','capture-pane','-p','-e','-t',target],text=True)
+                # Under load the cursor and the pasted text can paint separately.
+                # Wait for two matching samples, then exercise the matcher just once.
+                previous=None
+                def wrapped():
+                    nonlocal previous
+                    sample=sp.check_output(['tmux','-S',name+'/socket',
+                        'display-message','-p','-t',target,'#{cursor_x} #{cursor_y} #{pane_width}',
+                        ';','capture-pane','-p','-e','-t',target],text=True,timeout=5)
+                    stable=sample==previous
+                    previous=sample
+                    return stable and sample.startswith('2 ') and literal in sample
+                until(wrapped,'stable wrapped Codex input')
+                co,_,data=previous.partition('\n')
                 probe=r"""require 'vendor/autoload.php';
 [$frame,$literal,$coords]=json_decode(stream_get_contents(STDIN),true);
 [$x,$y,$width]=array_map('intval',explode(' ',$coords));
 $check=fn($expected,$cols)=>Sowapps\SoHub\Link\AgentClient::Codex->matches($frame,$x,$y,$expected,columns:$cols);
 if ($x!==2 || !$check($literal,$width) || $check(null,$width)
+    || $check(substr($literal,0,-1).'!', $width)
     || $check($literal.'!', $width) || $check($literal, $width+1)) exit(1);
 """
                 sp.run(['php','-r',probe],input=json.dumps([data,literal,co]),text=True,check=True)
                 mux('send-keys','-t',target,'C-u')
                 until(ready,'removed exact fixture')
                 print('Exact Codex wrap, changed width, unrelated draft and empty-input refusal passed')
+                if wrap_only:
+                    return
             other=mux('new-window','-P','-F','#{pane_id}','-n','other','exec cat')
             assert mux('display-message','-p','#{pane_id}')==other and other!=target
 
@@ -1214,10 +1229,10 @@ if ($x!==2 || !$check($literal,$width) || $check(null,$width)
                 for fd in children:
                     os.close(fd)
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not all(c in ('codex', 'claude', 'claude-full', 'claude-left', 'claude-shell',
+    if len(sys.argv) < 2 or not all(c in ('codex', 'codex-wrap', 'claude', 'claude-full', 'claude-left', 'claude-shell',
                                         'codex-latency', 'claude-latency', 'codex-discovery', 'claude-discovery',
                                         'codex-peer','claude-peer','codex-wake', 'claude-wake', 'codex-incoming', 'claude-incoming') for c in sys.argv[1:]):
-        sys.exit('Usage: python3 -IB tests/terminal.py codex [claude] [claude-full] [claude-left] [claude-shell] '
+        sys.exit('Usage: python3 -IB tests/terminal.py codex [codex-wrap] [claude] [claude-full] [claude-left] [claude-shell] '
                  '[codex-latency] [claude-latency] [codex-discovery] [claude-discovery] [codex-wake] [claude-wake] '
                  '[codex-incoming] [claude-incoming] [codex-peer] [claude-peer]')
     interruptible()
@@ -1225,4 +1240,5 @@ if __name__ == '__main__':
         probe(client.partition('-')[0], full=client in ('claude-full', 'claude-left'), left=client == 'claude-left',
               incoming=client.endswith('-incoming'), peer=client.endswith('-peer'),
               shell=client == 'claude-shell', latency=client.endswith('-latency'),
+              wrap_only=client == 'codex-wrap',
               discovery=client.partition('-')[2] if client.endswith(('-discovery','-wake')) else False)
