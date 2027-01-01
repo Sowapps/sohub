@@ -200,7 +200,23 @@ schema. The peer agent's own terminal tools are [different](agent.md).
 Stop at discovery if the selected tools are missing or an unselected
 group appears. Personal-only access must never list the peer tools.
 
-### Renewing a wake subscription
+### Wake settings
+
+[Wake policy](../src/Infrastructure/assistant-wake.json) sets the subscription
+cap, verification cache, secret overlap, callback timeout, worker lease and
+retry limits. Durations use seconds. Validate the lease against the callback
+timeout and the cache against the subscription cap. The account deadline
+always wins. An unanswered callback remains distinct from an acknowledgement.
+See [event cases](../tests/access/assistant-events.php).
+
+[Private service timing](../scripts/dev/assistant-service.json) separates provider,
+process and readiness timeouts from the wake policy. Keep the heartbeat shorter
+than the stale interval and the stale interval shorter than the disconnect
+timeout. Check these against the [service watchdog](../scripts/dev/assistant_service.service)
+before restarting a worker. Neither file contains destinations or credentials.
+See [offering an exact replacement peer](assistant-peer.md) for a retired agent.
+
+## Renewing a wake subscription
 
 The provider renews its own subscription. A timely refresh keeps the original
 start and prior receipts. If renewal lapses, the account shows the interruption

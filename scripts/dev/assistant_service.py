@@ -27,6 +27,11 @@ from uuid import UUID
 import warnings
 
 HERE = Path(__file__).resolve()
+TIMEOUTS = json.loads(HERE.with_name('assistant-service.json').read_text())
+if (set(TIMEOUTS) != {'provider','shutdown','probe','stale','disconnect','heartbeat','start'}
+        or not all(type(value) is int and value > 0 for value in TIMEOUTS.values())
+        or not TIMEOUTS['heartbeat'] < TIMEOUTS['stale'] < TIMEOUTS['disconnect']):
+    raise ValueError('Invalid assistant service timing')
 BRIDGE = runpy.run_path(str(HERE.with_name('assistant_tunnel.py')))
 CONFIG = Path(pwd.getpwuid(os.getuid()).pw_dir) / '.config/sohub-assistant'
 RUNTIME = Path('/run/user') / str(os.getuid()) / 'sohub-assistant'
@@ -156,7 +161,7 @@ def credential(grant):
 
 
 def check_workspace(grant, key):
-    connection = HTTPSConnection('api.openai.com', timeout=10)
+    connection = HTTPSConnection('api.openai.com', timeout=TIMEOUTS['provider'])
     try:
         connection.request('GET', '/v1/tunnels/' + grant.tunnel,
                            headers={'Authorization': 'Bearer ' + key, 'Accept': 'application/json'})
@@ -185,7 +190,7 @@ def worker(args, **kwargs):
         finally:
             process.terminate()
             try:
-                process.wait(timeout=3)
+                process.wait(timeout=TIMEOUTS['shutdown'])
             except sp.TimeoutExpired:
                 process.kill()
 
@@ -222,7 +227,7 @@ def start_tunnel(stack, binary, work, grant, key):
 
 def ready(path, pid):
     with socket.socket(socket.AF_UNIX) as sock:
-        sock.settimeout(1)
+        sock.settimeout(TIMEOUTS['probe'])
         try:
             sock.connect(str(path))
             peer = struct.unpack('3i', sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
@@ -239,7 +244,7 @@ def notify(message):
     if address.startswith('@'):
         address = '\0' + address[1:]
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
-        sock.settimeout(1)
+        sock.settimeout(TIMEOUTS['probe'])
         sock.sendto(message, address)
 
 
@@ -253,7 +258,7 @@ def status():
         reason = data['reason']
         if (reason in REASONS and type(data['at']) is int
                 and data == dict(report(reason), at=data['at'])
-                and 0 <= time.time() - data['at'] <= 5):
+                and 0 <= time.time() - data['at'] <= TIMEOUTS['stale']):
             return data
     except Exception:
         pass
@@ -283,11 +288,11 @@ def monitor(state, grant, key, work, relay, process):
             notify(b'WATCHDOG=1' if started else b'READY=1')
             started = True
             save(state, report('ready'))
-        elif time.monotonic() - last_ready >= 20:
+        elif time.monotonic() - last_ready >= TIMEOUTS['disconnect']:
             return 'tunnel'
         else:
             save(state, report('connecting'))
-        time.sleep(1)
+        time.sleep(TIMEOUTS['heartbeat'])
 
 
 def supervise():
@@ -313,7 +318,7 @@ def supervise():
             relay = stack.enter_context(worker(
                 [sys.executable, '-IB', HERE, 'bridge', grant.digest()],
                 env={'PATH': '/usr/bin:/bin'}, stdin=sp.DEVNULL, stdout=sp.PIPE))
-            if not select.select([relay.stdout], [], [], 5)[0] or relay.stdout.readline() != b'READY\n':
+            if not select.select([relay.stdout], [], [], TIMEOUTS['start'])[0] or relay.stdout.readline() != b'READY\n':
                 raise ConnectionError()
             work = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=RUNTIME)))
             reason = 'authorization'

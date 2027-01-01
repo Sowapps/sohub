@@ -38,14 +38,14 @@ final readonly class EventMethods
             $this->events->unsubscribe($caller, $args->stream, $delivery->url);
             return new stdClass();
         }
-        $ttl = $params->ttlMs ?? 3600000;
+        $ttl = $params->ttlMs ?? null;
         $key = $delivery->secret ?? '';
-        if (!is_int($ttl) || $ttl<1000 || !is_string($key) || !str_starts_with($key,'whsec_') || strlen($key)>94) {
+        if ((property_exists($params,'ttlMs') && (!is_int($ttl) || $ttl<1000)) || !is_string($key) || !str_starts_with($key,'whsec_') || strlen($key)>94) {
             throw RpcError::params();
         }
         $raw = base64_decode(substr($key,6), true);
         if (!$raw || strlen($raw)<24 || strlen($raw)>64) throw RpcError::params();
-        $result = $this->events->subscribe($caller,$args->stream,$delivery->url,$raw,min(3600,intdiv($ttl,1000)));
+        $result = $this->events->subscribe($caller,$args->stream,$delivery->url,$raw,$ttl === null ? null : intdiv($ttl,1000));
         if (!$result) throw new RpcError(-32015,'CallbackEndpointError',200,['reason'=>'challenge_failed']);
         return $result;
     }

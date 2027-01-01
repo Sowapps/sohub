@@ -7,6 +7,8 @@ import subprocess as sp
 # A dependency points from changed behavior to affected consumers. A caller of
 # a stable service exercises its own boundary without changing that service.
 CONSUMERS = {
+    'message-storage': {'message-lifetime','recovery'},
+    'message-lifetime': {'assistant-chat','message-recovery'},
     'assistant-storage': {'assistant-rights','recovery'},
     'assistant-rights': {'assistant-chat','assistant-consent'},
     'assistant-chat': {'assistant-callback'},
@@ -15,6 +17,8 @@ CONSUMERS = {
     'supervision': {'supervisor-storage'},
 }
 CHECKS = {
+    'message-storage': {'message-receipts'}, 'message-lifetime': {'message-receipts'},
+    'message-recovery': {'message-phone'},
     'assistant-storage': {'foxie-api'}, 'assistant-rights': {'foxie-api'},
     'assistant-chat': {'foxie-api'}, 'assistant-consent': {'foxie-api'},
     'assistant-callback': {'foxie-api'}, 'assistant-transport': {'foxie-services'},
@@ -23,6 +27,7 @@ CHECKS = {
     'release-version': {'version-check'},
 }
 CATEGORIES = {
+    'message-receipts': 'functional', 'message-phone': 'functional',
     'supervisor-unit': 'unit',
     'supervisor-integration': 'integration', 'foxie-services': 'integration',
     'manifest': 'integration', 'version-check': 'integration', 'restore': 'integration',
@@ -31,12 +36,15 @@ CATEGORIES = {
 # Restrict where a focused contract can apply. A reason documents each
 # reviewed diff, including the scope of edits in a shared implementation.
 ALLOWED = {
+    'message-storage': r'database/[0-9]+_message_lifetime\.sql|scripts/dev/queue\.sql',
+    'message-lifetime': r'(?:src/(?:Application/(?:Access|Actions|Mailbox|MessageLifetime)|Infrastructure/(?:HostLink|DirectMessages|CurrentAccess|PendingReceipt|WebInbox|ConversationDirectory|Queue/HeldMessages)|Protocol/Operation)|tests/(?:run|message-lifetime|access/(?:actions|late|operations)))\.php',
+    'message-recovery': r'web/(?:(?:app|scope|sessions|thread-drawer)\.js|conversation\.css|shell\.php|read-policy\.json)|tests/access/(?:browser|message-recovery|pending-menu|steady)\.cjs|docs/design/message-recovery\.html',
     'assistant-storage': r'database/[0-9]+_assistant_[a-z]+\.sql',
     'assistant-rights': r'(?:src/(?:Identity|Infrastructure)/[A-Za-z]+|src/Application/AssistantRights|src/Protocol/Operation|scripts/install)\.php',
     'assistant-chat': r'(?:src/(?:Http/Mcp|Infrastructure)/[A-Za-z]+|public/index|tests/access(?:/assistant[-a-z]*)?|tests/assistant-journey/(?:setup|fixture))\.php|tests/assistant-journey\.py',
     'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-(?:consent|wake)|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json|web/account\.css',
-    'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|docker/compose\.forge\.yaml',
-    'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|scripts/dev/assistant_(?:guide|service)\.(?:py|service)|tests/assistant-(?:tunnel|service|guide)\.py|docs/design/assistant-link\.html',
+    'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|src/Infrastructure/assistant-wake\.json|docker/compose\.forge\.yaml',
+    'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|scripts/dev/assistant_(?:guide|service)\.(?:py|service)|tests/assistant-(?:tunnel|service|guide)\.py|scripts/dev/assistant-service\.json|docs/design/assistant-link\.html',
     'supervision': r'(?:scripts/dev|tests)/(?:adp|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',
     'draft': r'tests/terminal\.py',
     'release-version': r'src/Http/Web\.php|scripts/remote/(?:\.claude-plugin/plugin\.json|claude-channel\.py)',

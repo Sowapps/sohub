@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 impact = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/impact.py'))
 trace = impact['trace']
+assert set(trace(['message-storage'])) == {'restore','message-receipts','message-phone','foxie-api','foxie-services'}
+assert set(trace(['message-recovery'])) == {'message-phone'}
 assert set(trace(['assistant-rights'])) == {'foxie-api','foxie-services'}
 assert set(trace(['assistant-storage'])) == {'foxie-api','foxie-services','restore'}
 assert set(trace(['assistant-transport'])) == {'foxie-services'}
@@ -14,12 +16,20 @@ assert set(trace(['draft'])) == {'terminal-draft'}
 assert set(trace(['release-version'])) == {'version-check'}
 assert set(trace(impact['ALLOWED'])) == impact['CATEGORIES'].keys() - {'manifest'}
 validate = impact['validate']
-for name, contract in [('scripts/dev/assistant_guide.service','assistant-transport'),
+for name, contract in [('tests/access/message-recovery.cjs','message-recovery'),
+                       ('src/Infrastructure/Queue/HeldMessages.php','message-lifetime'),
+                       ('database/084_message_lifetime.sql','message-storage'),('scripts/dev/assistant_guide.service','assistant-transport'),
                        ('web/account.css','assistant-consent'),
                        ('docs/design/assistant-wake.php','assistant-consent'),
                        ('docs/design/assistant-link.html','assistant-transport'),
                        ('tests/assistant-journey/fixture.php','assistant-chat')]:
     assert validate([name],{name:dict(contract=contract,reason='Private assistant')}) == trace([contract])
+try:
+    validate(['src/Infrastructure/HostLink.php'],{'src/Infrastructure/HostLink.php':dict(contract='message-recovery',reason='Wrong domain')})
+except ValueError:
+    pass
+else:
+    raise AssertionError('A mobile view alone cannot cover the host')
 path = 'src/Infrastructure/AgentDialogues.php'
 good = dict(contract='assistant-chat',reason='assistant consent branch')
 assert validate({path},{path:good}) == trace(['assistant-chat'])

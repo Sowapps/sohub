@@ -10,8 +10,13 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
 
 final readonly class AssistantSubscriptions implements AssistantEvents
 {
+    public AssistantWakeSettings $settings;
+
     public function __construct(private Database $db, private AssistantNotification $sender,
-        #[\SensitiveParameter] private string $key) {}
+        #[\SensitiveParameter] private string $key, ?AssistantWakeSettings $settings = null)
+    {
+        $this->settings = $settings ?? AssistantWakeSettings::load();
+    }
 
     public static function configured(Database $db): ?self
     {
@@ -20,13 +25,14 @@ final readonly class AssistantSubscriptions implements AssistantEvents
         $master = base64_decode((string) getenv('SOHUB_PUSH_KEY'), true);
         if (($origin==='' && $domains==='') || !$master || strlen($master)!==32) return null;
         try {
-            $callback = new AssistantCallback($origin,$domains);
+            $settings = AssistantWakeSettings::load();
+            $callback = new AssistantCallback($origin,$domains,$settings);
         } catch (\InvalidArgumentException) {
             // A disabled event destination must not interrupt inbox delivery.
             return null;
         }
         return new self($db, new AssistantNotification($callback),
-            sodium_crypto_generichash('sohub/assistant-events/v1',$master));
+            sodium_crypto_generichash('sohub/assistant-events/v1',$master),$settings);
     }
 
     public function streams(Context $caller): array
@@ -68,19 +74,21 @@ final readonly class AssistantSubscriptions implements AssistantEvents
     }
 
     public function subscribe(Context $caller, string $stream, #[\SensitiveParameter] string $url,
-        #[\SensitiveParameter] string $secret, int $seconds): array
+        #[\SensitiveParameter] string $secret, ?int $seconds): array
     {
         if (!in_array($stream,$this->streams($caller),true)) throw Fault::denied();
         $id = $this->id($caller,$stream,$url);
+        $limit = $this->settings->subscriptionSeconds;
+        $seconds = min($seconds ?? $limit, $limit);
         $destination = ['url'=>$url,'key'=>base64_encode($secret)];
-        $old = $this->db->run("SELECT sealed, verified_at, verified_at > now()-interval '5 minutes' AS fresh
-            FROM assistant_subscription WHERE id=? AND expires_at>now()", [$id])->fetch(PDO::FETCH_ASSOC);
+        $old = $this->db->run("SELECT sealed, verified_at, verified_at > now()-make_interval(secs=>?) AS fresh
+            FROM assistant_subscription WHERE id=? AND expires_at>now()", [$this->settings->verificationSeconds,$id])->fetch(PDO::FETCH_ASSOC);
         $previous = $old ? $this->open($id,$old['sealed']) : null;
         $same = $previous && hash_equals($previous['key'],$destination['key']);
         $cached = $same && $old['fresh'];
         if (!$cached && !$this->sender->verify($id,$destination)) return [];
         if ($same && ($previous['rotate_until'] ?? 0)>time()) $destination = $previous;
-        if ($previous && !$same) $destination += ['previous'=>$previous['key'],'rotate_until'=>time()+60];
+        if ($previous && !$same) $destination += ['previous'=>$previous['key'],'rotate_until'=>time()+$this->settings->rotationSeconds];
         $sealed = $this->seal($id,$destination);
         $verified = $cached ? $old['verified_at'] : null;
         return $this->db->transaction(function () use ($caller,$stream,$id,$sealed,$verified,$seconds) {

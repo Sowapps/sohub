@@ -55,13 +55,14 @@ final readonly class AssistantWakeQueue
             return null;
         }
         // A crash leaves a bounded lease. Delivery never runs inside a transaction retry.
+        $policy = $this->subscriptions->settings;
         $row['attempts'] = $this->db->run(<<<'SQL'
             INSERT INTO assistant_notification (subscription_id,message_id,attempts,next_at)
-            VALUES (?,?,1,now()+interval '60 seconds')
+            VALUES (?,?,1,CASE WHEN ?::int>1 THEN now()+make_interval(secs=>?) END)
             ON CONFLICT (subscription_id,message_id) DO UPDATE SET attempts=assistant_notification.attempts+1,
-                next_at=CASE WHEN assistant_notification.attempts<4 THEN now()+interval '60 seconds' END
+                next_at=CASE WHEN assistant_notification.attempts+1<?::int THEN now()+make_interval(secs=>?) END
             RETURNING attempts
-            SQL, $entry)->fetchColumn();
+            SQL, [...$entry,$policy->maxAttempts,$policy->leaseSeconds,$policy->maxAttempts,$policy->leaseSeconds])->fetchColumn();
         return $row;
     }
 
@@ -75,12 +76,13 @@ final readonly class AssistantWakeQueue
         if (!$job) return;
         $status = $this->subscriptions->send($job);
         $accepted = $status>=200 && $status<300;
-        $retry = ($status===0 || $status>=500 || in_array($status,[408,429],true)) && $job['attempts']<5;
+        $policy = $this->subscriptions->settings;
+        $retry = ($status===0 || $status>=500 || in_array($status,[408,429],true)) && $job['attempts']<$policy->maxAttempts;
         $this->db->run('UPDATE assistant_notification SET http_status=?,
             accepted_at=CASE WHEN ?::boolean THEN now() END,
             next_at=CASE WHEN ?::boolean THEN now()+make_interval(secs=>?) END
             WHERE subscription_id=? AND message_id=? AND attempts=?',
-            [$status,$accepted?'true':'false',$retry?'true':'false',5*(2**($job['attempts']-1)),
+            [$status,$accepted?'true':'false',$retry?'true':'false',$policy->retryDelay($job['attempts']),
                 $job['id'],$job['message_id'],$job['attempts']]);
         if ($status===410) $this->db->run('DELETE FROM assistant_subscription WHERE id=? AND sealed=?',
             [$job['id'],$job['sealed']]);

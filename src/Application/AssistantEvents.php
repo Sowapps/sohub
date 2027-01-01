@@ -9,6 +9,6 @@ interface AssistantEvents
     /** An unavailable service or absent grant never advertises an event. */
     public function streams(Context $caller): array;
     public function subscribe(Context $caller, string $stream, #[\SensitiveParameter] string $url,
-        #[\SensitiveParameter] string $secret, int $seconds): array;
+        #[\SensitiveParameter] string $secret, ?int $seconds): array;
     public function unsubscribe(Context $caller, string $stream, #[\SensitiveParameter] string $url): void;
 }

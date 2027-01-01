@@ -25,6 +25,18 @@ The graph and path constraints check structure. The reviewer checks meaning.
 A change outside the supported contracts requires its own impact analysis.
 A stable publication always retains the broader release policy.
 
+## Messages after an absence
+
+The operator requires proportional checks. The supervisor split the change to
+ordinary messages across storage, delivery and display. A storage change adds
+restore. Lifetime changes exercise dispatch, queue holds, prior attempts, batch,
+tasks, decisions, delayed receipt, assistant access and the phone view. The
+`message-phone` group exercises interruption, the pending menu and steady
+rendering. The `message-receipts` group exercises the service boundaries.
+See [mapping checks](../../tests/test_impact.py) for the refusal of a phone-only
+review of a host change. General client or transport changes still require
+their own review.
+
 ## Before execution
 
 For a supervised change outside the small deterministic sets in

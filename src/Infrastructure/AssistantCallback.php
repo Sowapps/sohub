@@ -10,8 +10,11 @@ final readonly class AssistantCallback implements Callback
 {
     private array $domains;
 
-    public function __construct(private string $origin, string $domains = '')
+    private AssistantWakeSettings $settings;
+
+    public function __construct(private string $origin, string $domains = '', ?AssistantWakeSettings $settings = null)
     {
+        $this->settings = $settings ?? AssistantWakeSettings::load();
         // An explicit origin always wins. A typo must never widen it to a domain.
         if ($origin !== '') {
             if (!str_starts_with($origin,'https://') || !self::validDomain(substr($origin,8))) {
@@ -58,7 +61,7 @@ final readonly class AssistantCallback implements Callback
         $headers[] = 'Host: '.$host;
         $options = stream_context_create([
             'ssl'=>['peer_name'=>$host,'verify_peer'=>true,'verify_peer_name'=>true,'SNI_enabled'=>true],
-            'http'=>['method'=>'POST','header'=>$headers,'content'=>$body,'timeout'=>3,
+            'http'=>['method'=>'POST','header'=>$headers,'content'=>$body,'timeout'=>$this->settings->callbackSeconds,
                 'follow_location'=>0,'max_redirects'=>0,'ignore_errors'=>true],
         ]);
         $stream = @fopen('https://'.$addresses[0].substr($url,8+strlen($host)), 'rb', false, $options);

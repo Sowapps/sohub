@@ -1,0 +1,9 @@
+{
+    "provider": 10,
+    "shutdown": 3,
+    "probe": 1,
+    "stale": 5,
+    "disconnect": 20,
+    "heartbeat": 1,
+    "start": 5
+}
