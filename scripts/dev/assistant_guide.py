@@ -18,7 +18,7 @@ SHARE = ROOT / 'share'
 def step(service, account, observed):
     """No client prompts without a current service and an unambiguous grant."""
     if service['state'] != 'ready':
-        return {'authorization':'budget', 'credential':'key', 'provider':'provider',
+        return {'stale':'unknown', 'authorization':'budget', 'credential':'key', 'provider':'provider',
                 'workspace':'provider', 'workspace-missing':'provider'}.get(service['reason'], 'offline')
     if not account.get('registered') or account.get('older_omitted') or not account.get('grants'):
         return 'setup'
