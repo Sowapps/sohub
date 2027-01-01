@@ -1,4 +1,8 @@
-# Resume here · 31 December 2026
+# Resume here · 1 January 2027
+
+Read [continuous decision intake](../../docs/governance/decision-memory.md) and [the corrected cost rule](../../docs/governance/changes.md#1-january-2027--retain-decisions-and-target-checks). Run `python3 -IB scripts/dev/memory.py resume` with the active approval. A clean clone contains the rules but no private authority. Check the [assistant scope](../../docs/spec/decisions-2027-01-01.md) before interpreting a local test as provider confirmation.
+
+## Earlier checkpoint · 31 December 2026
 
 After r7, start with the [dated sources](../../docs/spec/decisions-2026-12-31.md) and [open differences](../../docs/governance/releases.md#31-december-intake-after-r7). Check the [scope questions](../../docs/guides/functional.md#frame-the-need-before-choosing-a-solution) before designing a new journey or changing one. Compare the selected target with current evidence. A proposed provider experiment or media trial has no implementation approval. The deployed application and client settings are unchanged by this documentation update.
 

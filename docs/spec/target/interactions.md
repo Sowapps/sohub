@@ -4,6 +4,8 @@
 
 ## IN-002 Operation state and progress requests
 
+On 1 January the operator reported an overloaded plan field. Verify on a phone that the progress field contains percentages only. The supervisor chose to put the target version and deployment context in the accompanying text. This requires no new interface approval or schema change for the sender.
+
 - Status: retained
 - Horizon: unassigned
 - Source: [Release register](../../governance/releases.md) · r29–r34, activity and quota review

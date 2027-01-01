@@ -88,6 +88,8 @@ def main():
         record = check(directory,permission,revision)
         adp['require_owner'](record, native=args[0] not in ('verify','version'))
         if 'edit' in record['scope'] and args[0] in ('publish','deploy','close','suspend'):
+            memory = runpy.run_path(str(ROOT/'scripts/dev/memory.py'))
+            memory['check'](ROOT, adp['home'](), record)
             evidence = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))
             evidence['release_checks'](ROOT, adp['home'](), record, revision, args[0])
             evidence['assess'](adp['home'](), record, revision, args[0], quiet=True)

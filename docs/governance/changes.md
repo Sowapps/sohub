@@ -1,9 +1,18 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
-## 31 December 2026 · Bound acceptance by actual development time
+## 1 January 2027 · Retain decisions and target checks
 
-The operator set a hard cumulative ceiling after repeated integrated runs for a browser test adjustment. This supersedes unrestricted retries and the core archive requirement for isolated supervision changes. Codex and Claude use the [shared clock](../../scripts/dev/README.md#release-check-cost) before testing and [evaluate each development](effort.md#development-retrospective). The holder chose the 80% time warning and a low capacity warning at 20% remaining. The operator approved the time warning. These checks do not authorize omitting evidence.
+The operator required durable source attribution and recovery after context loss.
+Use [continuous decision intake](decision-memory.md) on both clients. This
+replaces relying on a chat summary or an unverified handoff.
+
+Preparation effort must stay below development effort. A slow test requires investigation, never an automatic cutoff.
+Use exactly three categories for both design and reporting. Unit tests isolate one behavior, integration tests exercise collaborators and functional tests cover observed journeys, including end-to-end flows. Report each duration once or mark missing evidence. Follow downstream consequences of changed contracts. For an unchanged service test the new caller's contract. This supersedes the December interpretation that machine time alone should stop checks.
+
+## 31 December 2026 · Original clock decision (superseded)
+
+The supervisor incorrectly implemented the operator's cost constraint as a hard execution deadline. The [shared clock](../../scripts/dev/README.md#release-check-cost) and [development review](effort.md#development-retrospective) now use the January correction. Keep the 80% warning and the low capacity warning at 20% remaining.
 
 Verify clock admission, interruption and warnings with [the budget fixtures](../../tests/test_budget.py). Check phone isolation and mixed changes with [the matrix cases](../../tests/matrix.py) and evidence retention with [the checkout fixtures](../../tests/test_work.py). A phone-only adjustment must leave the native clients idle. A shared relay change must select them. A prose edit needs no test process.
 
