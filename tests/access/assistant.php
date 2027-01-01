@@ -67,6 +67,7 @@ $thread = $tool($token, Operation::Peers)['items'][0];
 $f->check($thread['peer_id']===$peer, 'One exact peer');
 $dialogue = $thread['id'];
 $write = fn ($key,$input)=>['request_id'=>$f->id($key),'expires_at'=>$until,'input'=>$input];
+require __DIR__.'/assistant-projects.php';
 require __DIR__.'/assistant-peer.php';
 $content = fn ($text)=>['type'=>'text','version'=>1,'text'=>$text];
 $send = fn ($to,$text)=>['target'=>['kind'=>'contact_point','id'=>$to],'content'=>$content($text)];

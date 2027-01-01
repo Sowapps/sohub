@@ -37,6 +37,7 @@ final class Services
             new \Sowapps\SoHub\Application\FolderRuns(new RunJournal($db)),
             $reception,
             new DeviceGuides(new PersonalGuides($db)),
+            new \Sowapps\SoHub\Application\Projects(new ProjectOffers($db)),
         );
     }
 }

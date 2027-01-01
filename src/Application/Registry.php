@@ -25,6 +25,7 @@ final readonly class Registry
         private ?FolderRuns $runs = null,
         private ?ReceptionSettings $reception = null,
         private ?DeviceGuides $guides = null,
+        private ?Projects $projects = null,
     ) {}
 
     public function guides(string $contextId, string $device, ?stdClass $change): array
@@ -214,6 +215,8 @@ final readonly class Registry
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
                     Operation::Peers => new Outcome($this->peers->peers($caller, $input)),
                     Operation::PeerSend => $this->peers->send($caller, $input),
+                    Operation::Projects, Operation::ProjectTrial =>
+                        ($this->projects ?? throw Fault::denied())->call($caller,$operation,$input),
                     Operation::Launches, Operation::Launch, Operation::ControlRun =>
                         ($this->runs ?? throw Fault::hidden())->call($caller,$operation,$input),
                     Operation::Declare, Operation::Actions, Operation::Execute, Operation::Tasks,
@@ -225,7 +228,11 @@ final readonly class Registry
                 // A successful self-removal deliberately invalidates its own web context.
                 if (!in_array($operation, [Operation::RemoveDevice, Operation::Membership], true)
                     || !$result->result['disconnected']) {
-                    $this->access->current($contextId);
+                    $current = $this->access->current($contextId);
+                    if ($operation===Operation::Projects || $operation===Operation::ProjectTrial) {
+                        if (!in_array($operation,$current->operations,true)) throw Fault::denied();
+                        $this->projects->confirm($current,$result);
+                    }
                 }
                 return $result;
             });
