@@ -1,3 +1,4 @@
+// @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
 const assert = require('node:assert/strict');
 const {timeoutMs} = require('../../web/read-policy.json');
