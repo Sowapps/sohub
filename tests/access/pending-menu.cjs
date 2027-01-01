@@ -16,7 +16,7 @@ module.exports = async function pendingMenu(context,base) {
     const photo = message('Photo',{content:{text:'Photo',images:[crypto.randomUUID()]}});
     const card = message('Review',{question_until:later,
         content:{text:'Review',form:[{id:'note',kind:'text',required:true,label:'Note'}]}});
-    const pending = message(undefined,{content:undefined,in_reply_to:photo.id,deliveries:[{id:delivery,state:'recorded',revision:1}]});
+    const pending = message(undefined,{content:undefined,recoverable:true,in_reply_to:photo.id,deliveries:[{id:delivery,state:'recorded',revision:1}]});
     let down = true, failures = 0, received = 0;
     await page.route(base+'/app/v1/**',route=>{
         const request = route.request(), url = request.url(), body = request.postDataJSON();
@@ -71,7 +71,7 @@ module.exports = async function pendingMenu(context,base) {
         await press(status);
         await info.tap();
         await menu.getByText(pending.id,{exact:true}).waitFor();
-        await menu.getByText(copy.stillLoading,{exact:true}).waitFor();
+        await menu.getByText(copy.messageReadFailed,{exact:true}).waitFor();
         assert(failures>=4);
         assert.equal(received,0);
         down = false;
@@ -80,7 +80,7 @@ module.exports = async function pendingMenu(context,base) {
         assert.equal(received,1);
         assert(await menu.getByText(pending.id,{exact:true}).isVisible());
         assert(await menu.getByText(copy.confirmedAt,{exact:true}).isVisible());
-        assert(await menu.getByText(copy.stillLoading,{exact:true}).isHidden());
+        assert(await menu.getByText(copy.messageReadFailed,{exact:true}).isHidden());
         await close();
         // A loaded reply, a picture and a question keep the normal message menu.
         for (const row of [reply,page.locator('#history article:has(.imageRail)'),page.locator('#history article:has(.questionCard)')]) {

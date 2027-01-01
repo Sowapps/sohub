@@ -1,5 +1,12 @@
 # Visual system · proposal
 
+## Message recovery
+
+Use the incoming bubble and its byline. Replace the missing body with a
+wrapping status. Put the optional read button below it in the accent color
+on the soft surface, at least 44 px high. Remove both on arrival.
+[Mobile states](message-recovery.html)
+
 ### Assistant wake
 
 Reuse account rows and compact buttons. Group the connection, permission,

@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Interrupted message](message-recovery.md)
+
+Give a missing body a finite wait tied to the message. Keep its place and
+author visible. Only offer a fresh read while recovery is possible. Remove
+the action when offline, on expiration or after receiving the body.
+
 ## [Wake permission](assistant-wake.php)
 
 Put permission and subscription status beside the existing assistant in the account.

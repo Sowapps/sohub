@@ -240,6 +240,7 @@ dialog.sharedText[open] { display:flex; flex-direction:column; gap:10px; width:m
 #history article .byline { font-size: .75rem; color: var(--muted); overflow-wrap: anywhere }
 #history article .byline bdi { font-weight: 600 }
 #history .pendingMessage .byline { display: inline-block; padding-right: 32px }
+#history .readRetry { display:block; margin-top:6px; color:var(--accent); background:var(--soft); max-width:100%; overflow-wrap:anywhere }
 @media (pointer:coarse) { #history .pendingMessage > p { user-select: none } }
 #history article .byline + small { display: inline; margin: 0 }
 #history article .byline + small:not(:empty)::before { content: "\a0· " }

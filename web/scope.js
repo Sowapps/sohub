@@ -227,10 +227,6 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             if (status) status.hidden = true;
             if (managing) return;
             const chat = active;
-            if (chat?.receiptFailed) {
-                chat.receiptFailed = false;
-                renderChat();
-            }
             if (refresh && chat && (!startedRead || moreHere || current!==chat) && !chat.sending
                 && [...result.items,...retry].some(item=>item.contact_point_id===chat.point.id)) {
                 if (chat.syncing) chat.refreshAfterRead = true;
@@ -284,11 +280,6 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             if (status && navigator.onLine && !document.hidden) status.hidden = false;
             // Nobody else brings this message: try again, further apart, until it is here.
             missed = Math.min(missed+1,6);
-            if (visible() && !managing && active && !active.receiptFailed && missed >= 4
-                && active.history.some(row => row.direction === 'incoming' && row.text === undefined)) {
-                active.receiptFailed = true;
-                renderChat();
-            }
         } finally {
             if (receiving !== owner) return;
             receiving = null;
@@ -301,6 +292,10 @@ if (!document.querySelector('.shell.setup') && ['messages.inbox', 'messages.rece
             }
         }
     }
+    if (!managing) retryInboxRead = () => {
+        clearTimeout(timer);
+        return receive();
+    };
     for (const event of ['visibilitychange','resume','sohub-contact','sohub-change','sohub-unopened','sohub-other-read']) {
         document.addEventListener(event, wake);
     }
