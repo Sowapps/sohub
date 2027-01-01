@@ -42,6 +42,7 @@ $f->check((bool)$f->sql('SELECT revoked_at FROM agent_dialogue WHERE id=?',[$dia
 $rpc($token,Operation::History,[],401);
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 second' WHERE id=?",[$id]);
 $call(Operation::Send,$send($context->source,'Expired'),404);
+require __DIR__.'/assistant-account.php';
 $active = $redeem(['chat','events']);
 $last = $eventRpc($active['access_token'],'events/subscribe',$subscription)['result']['id'];
 $f->check($exists($last),'Subscription exists just before account closure');

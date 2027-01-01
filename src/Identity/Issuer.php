@@ -201,7 +201,8 @@ final readonly class Issuer
             || (array_key_exists('scope', $form) && $form['scope'] !== 'mcp')) {
             throw Fault::denied();
         }
-        return (new Delegations($this->db))->check($consent, $login, $client, $org, $this->resource);
+        return (new Delegations($this->db))->check($consent, $login, $client, $org, $this->resource,
+            $form['grant_type'] === 'refresh_token');
     }
 
     public function revoke(string $client, string $token): void

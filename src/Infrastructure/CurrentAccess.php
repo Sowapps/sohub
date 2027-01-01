@@ -81,6 +81,18 @@ final readonly class CurrentAccess implements Access
         return $this->load($contextId, 'a.revoked_at IS NULL AND a.expires_at > clock_timestamp()', []);
     }
 
+    // Only the consent's operation subset can outlive a phone browser.
+    // Never return the expired human context to a caller.
+    public function chatRights(string $phone, bool $peer): array
+    {
+        return AssistantRights::select($this->phoneOwner($phone), $peer);
+    }
+
+    private function phoneOwner(string $phone): Context
+    {
+        return $this->load($phone, 'EXISTS (SELECT FROM assistant_phone WHERE id=a.id FOR SHARE)', []);
+    }
+
     public function sender(string $contextId, string $acceptedAt): Context
     {
         return $this->load($contextId, self::alive('a', '(SELECT CAST(:accepted AS timestamptz) AS created_at)'), ['accepted' => $acceptedAt]);
@@ -143,13 +155,16 @@ final readonly class CurrentAccess implements Access
         $kind = $this->db->run('SELECT kind FROM managed_credential WHERE context_id = ?', [$contextId])->fetchColumn();
         $chat = $row['channel'] === 'assistant' && $row['source_id'];
         if ($row['channel'] === 'assistant') {
-            $owner = $this->db->run('SELECT owner_id FROM assistant_consent a JOIN relying_party r ON r.id = ?
-                WHERE a.context_id = ? AND a.id = ? AND r.enabled FOR SHARE', [$row['client_id'], $contextId, $row['delegation_id']])
-                ->fetchColumn();
-            if (!$owner || $owner === $contextId) {
+            $consent = $this->db->run("SELECT owner_id, account_login_id FROM assistant_consent a JOIN relying_party r ON r.id = ?
+                WHERE a.context_id = ? AND a.id = ? AND r.enabled AND r.kind='assistant'
+                AND (a.account_login_id IS NULL OR EXISTS (SELECT FROM login_session l
+                    WHERE l.id=a.account_login_id AND l.actor_id=? AND l.revoked_at IS NULL FOR SHARE))
+                FOR SHARE", [$row['client_id'], $contextId, $row['delegation_id'], $row['represented_id']])->fetch(PDO::FETCH_ASSOC);
+            if (!$consent || $consent['owner_id'] === $contextId || ($consent['account_login_id'] && !$chat)) {
                 throw Fault::denied();
             }
-            $person = $this->current($owner);
+            $person = $consent['account_login_id']
+                ? $this->phoneOwner($consent['owner_id']) : $this->current($consent['owner_id']);
             if ($person->actor !== $row['represented_id'] || $person->organization !== $row['organization_id']) {
                 throw Fault::denied();
             }

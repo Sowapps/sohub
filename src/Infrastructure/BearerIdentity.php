@@ -55,8 +55,10 @@ final readonly class BearerIdentity implements IdentityProvider
                 FROM app_token t JOIN app_grant g ON g.id = t.grant_id, access_context c
                 WHERE t.digest = ? AND t.kind = 'access' AND t.deadline > clock_timestamp()
                 AND g.revoked_at IS NULL AND a.id = g.consent_id AND a.resource = ?
+                AND (a.account_login_id IS NULL OR a.account_login_id = g.login_id)
                 AND g.client_id = COALESCE(CAST(? AS uuid), g.client_id)
-                AND c.id = a.context_id AND c.client_id = g.client_id AND c.organization_id = g.organization_id
+                AND c.id = a.context_id AND c.delegation_id = a.id
+                AND c.client_id = g.client_id AND c.organization_id = g.organization_id
                 AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp() RETURNING a.context_id",
                 [hash('sha256', $token[1]), $this->resource, $client[0] ?? null])->fetchColumn() ?: null;
         }
