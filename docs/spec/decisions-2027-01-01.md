@@ -1,5 +1,29 @@
 # Decisions · 1 January 2027
 
+## Night review and carried requests
+
+**Operator.** Keep each request and its origin through handover. Restore missing work
+from the day. Include a substantial analysis after delivery, covering older goals,
+the four nightly studies and a complete next proposal. Keep publication separate.
+
+**Approved outcomes.** The following scope includes earlier operator requests and
+the lead's implementation proposals accepted for this candidate. An individual
+permission still needs a verified actor and the owner's actual grant.
+
+- [AC-009](target/access.md#ac-009-provider-attribution-and-recovery) Identify a specific assistant independently of a shared plugin. Verify renaming, withdrawal and a second assistant. Preserve the conversation through renewal. Prepare the existing SoHub logo and reusable form guidance. Check the listing and consent view separately. Mask each character of a password or key, including paste and deletion on terminals.
+- [AC-010](target/access.md#ac-010-independent-peer-choices) Manage several authorized peers from the phone without leaking an unrelated history. Verify migration, handover, cross-organization denial and withdrawal during use.
+- [SE-007](target/sessions.md#se-007-authorized-wake-and-round-trip) Support parallel subjects, long text and paged history. A delegated probe identifies its sender and mandate. Verify one response, recovery beyond a day and phone receipt separately. Evaluate revocable default wake separately from subscription. No blanket activation.
+- [SV-015](target/services.md#sv-015-bounded-project-access) Read only offered projects and dated service state. Prove an authorized change and restoration on a disposable target. Deny unrelated operations and real writes.
+- [IN-009](target/interactions.md#in-009-assistant-actions-and-files) Deliver a structured question, form and plan. Reject obsolete, replayed and peer decisions. Isolate documents, verify recipient access and revocation and explain client limits.
+- [IN-010](target/interactions.md#in-010-lot-closure-and-shared-rules) Separate completion of one lot from completion of the plan. Preserve simultaneous work and flag missing reports. Give adopted versioned plan and night guides to authorized agents. Report lot number, operation type and measured percentage separately from deployment details.
+- [SE-008](target/sessions.md#se-008-agent-context-and-selection) Show context usage next to quota when measured. Request compaction only on a capable client and verify acceptance. Distinguish stale or absent measurements from zero. Clarify host and folder filters, list spacing, action sizes and unavailable state.
+- [SE-009](target/sessions.md#se-009-terminal-actions-and-prompt-recovery) Alert on each distinct permission request and confirm the client received the chosen signal. Preserve the last visible frame for explicit save or download during pause. Verify reversible MCP settings on both clients without changing real grants.
+
+**Lead decision.** Reconcile each incoming request with one precise clause before
+delivery. Recover suspended records in read-only mode. Retain the proof of each
+test group across interruption and examine the actual evidence before closing
+a lot. A timing estimate and the presence of a heading prove no acceptance.
+
 ## Replies after an absence
 
 **Operator decision.** A sender may choose expiry. Ordinary messages have no default deadline. Retain the answer until a permitted recipient can collect it. Resolve loading to content or a specific error. Preserve separate consent for an agent conversation and keep sender attribution.

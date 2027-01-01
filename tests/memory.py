@@ -2,7 +2,10 @@
 """An isolated decision survives resumption. Lost or stale evidence stops delivery."""
 from pathlib import Path
 import tempfile
+import json
 import runpy
+from contextlib import redirect_stdout
+from io import StringIO
 
 memory = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/memory.py'))
 
@@ -39,6 +42,10 @@ with tempfile.TemporaryDirectory() as tmp:
     refused(check,root,root,rec)
     guide.write_text(item['anchor'])
     check(root,root,rec)
+    for text in ('## '+item['anchor'],item['anchor']+'\n'+item['anchor']):
+        guide.write_text(text)
+        refused(check,root,root,rec)
+    guide.write_text(item['anchor'])
     refused(memory['check'],root,root,rec,'a'*40)
     next_item = dict(item,key='updated',replaces='timing',anchor='Keep useful checks running')
     capture(root,rec,next_item)
@@ -46,6 +53,34 @@ with tempfile.TemporaryDirectory() as tmp:
     refused(check,root,root,rec)
     seal()
     check(root,root,rec)
+    def archive_report():
+        output = StringIO()
+        with redirect_stdout(output):
+            memory['previous_intake'](root,root)
+        return output.getvalue()
+    assert 'UNRESOLVED journal VIS' in archive_report()
+    archive = root/'VIS.suspended.json'
+    archive.write_text('{}')
+    archive.chmod(0o600)
+    assert 'UNRESOLVED archive VIS' in archive_report()
+    scope = root/'VIS.scope.json'
+    scope.write_text(json.dumps(dict(go='GO',source='fixture',criteria=[{'x':'check'}],
+                                    card={'lots':[dict(name='Demo',duration='1 min',result='test')]})))
+    scope.chmod(0o600)
+    archived = dict(rec, baseline=memory['digest'](scope.read_bytes()))
+    archive.write_text(json.dumps(archived))
+    assert 'UNRESOLVED archive VIS' in archive_report()  # different baseline
+    valid = dict(archived,plan='OTHER')
+    (root/'OTHER.scope.json').hardlink_to(scope)
+    other = root/'OTHER.closed.json'
+    other.write_text(json.dumps(valid))
+    other.chmod(0o600)
+    capture(root,valid,item)
+    assert 'REVIEW OTHER timing' in archive_report()
+    guide.write_text(item['anchor'])
+    assert 'OTHER closed 1 decisions 0 references' in archive_report()
+    guide.write_text(next_item['anchor'])
+    assert not (root/'active.json').exists()
     log = memory['journal'](root,rec)
     log.write_bytes(log.read_bytes().splitlines(keepends=True)[1])
     refused(check,root,root,rec)

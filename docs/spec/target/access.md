@@ -1,5 +1,23 @@
 # Identity and access
 
+## AC-009 Provider attribution and recovery
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/access.md)
+
+Identify a specific assistant independently of a shared plugin. Verify renaming, withdrawal and a second assistant. Preserve the conversation through renewal. Prepare the existing SoHub logo and reusable form guidance. Check the listing and consent view separately. Mask each character of a password or key, including paste and deletion on terminals.
+
+## AC-010 Independent peer choices
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/access.md)
+
+Manage several authorized peers from the phone without leaking an unrelated history. Verify migration, handover, cross-organization denial and withdrawal during use.
+
 [Outstanding differences](README.md) · [Current behavior](../current/access.md)
 
 ## AC-001 External caller compatibility

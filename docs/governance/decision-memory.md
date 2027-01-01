@@ -3,6 +3,14 @@
 On 1 January 2027 the operator required visible, continuous memory. Both
 supervisors follow this procedure on new work and changes to existing work.
 
+Between plans the holder can run the same resume command to inspect archived
+intake. It lists unresolved archives and decisions whose unique clause cannot
+be found. It never restores an approval. Review suspended evidence separately
+and compare incoming messages with the register, including requests outside
+the current denominator. The check cannot discover an unrecorded message.
+Use a unique phrase in the actual clause. A heading or repeated phrase
+cannot support a new release. Keep old records intact when correcting a gap.
+
 1. At receipt, preserve the original source privately. Run
    `python3 -IB scripts/dev/memory.py capture < PRIVATE_ITEM.json`
    in the primary checkout. Use one immutable key per decision. Input has

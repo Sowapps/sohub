@@ -1,5 +1,17 @@
 # Release scope and deferred work
 
+## v1.3.0-r13 · Approved scope
+
+The [night decisions](../spec/decisions-2027-01-01.md#night-review-and-carried-requests)
+add 18 journeys to the 41 implemented at r12. Baseline 41/59 (69%).
+Count connection recovery, phone access, multiple peers, dialogue, wake,
+personal return, lot tracking, projects and services, structured decisions
+and documents. The next four cover individual identity, filters, alerts and
+capture controls. The final four cover delegated probes, guide retrieval,
+context usage and client setup. Studies, tests and documentation earn no credit.
+Check the physical phone and provider independently before claiming acceptance.
+
+
 ## v1.3.0-r12 · Replies after an absence
 
 1 January 2027. Five approved journeys extend the prior 36 to 41 (88% baseline).

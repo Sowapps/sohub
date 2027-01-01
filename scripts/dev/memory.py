@@ -86,13 +86,22 @@ def capture(directory, record, item):
         os.fsync(out.fileno())
 
 
+def precise_reference(text, anchor):
+    """A heading shared by many requests cannot identify the retained clause."""
+    clause = anchor.strip()
+    return (len(clause) >= 12 and text.count(clause) == 1
+            and any(clause in line and not line.lstrip().startswith('#')
+                    for line in text.splitlines()))
+
+
 def gaps(root, rows, revision=None):
     retired = {row['replaces'] for row in rows}
     for item in rows:
         path = root/item['record']
         if item['key'] in retired:
             continue
-        if path.resolve()!=path or not path.is_file() or item['anchor'] not in path.read_text():
+        if (path.resolve()!=path or not path.is_file()
+                or not precise_reference(path.read_text(),item['anchor'])):
             yield item['key']
         elif revision:
             blob = sp.run(['git','show',revision+':'+item['record']],cwd=root,capture_output=True)
@@ -126,11 +135,46 @@ def report(root, directory, record):
     return bool(missing or not rows)
 
 
+def previous_intake(root, directory):
+    """Report leads, never authorize resumption or reconcile a prior GO."""
+    found = False
+    for path in sorted(directory.glob('*.decisions.jsonl')):
+        plan = path.name.removesuffix('.decisions.jsonl')
+        states = [p for p in ('suspended','closed')
+                  if (directory/f'{plan}.{p}.json').exists()]
+        if not states:
+            print('UNRESOLVED journal', plan)
+            continue
+        try:
+            record = json.loads(LEDGER['read'](directory/f'{plan}.{states[0]}.json'),
+                                object_pairs_hook=LEDGER['unique'])
+            if len(states)!=1 or record['plan']!=plan:
+                raise ValueError('Ambiguous archive')
+            LEDGER['baseline'](directory,record)
+            rows = history(directory,record)
+            if not rows:
+                raise ValueError('Missing intake')
+            missing = set(gaps(root,rows))
+            found = True
+            print(plan,states[0],len(rows),'decisions',len(missing),'references to review')
+            for key in sorted(missing):
+                print('REVIEW',plan,key)
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            print('UNRESOLVED archive',plan)
+    if not found:
+        print('No verified archive. Check the handover and the release register.')
+    print('Read only. Compare with operator messages and outstanding target entries.')
+
+
 def main(args):
     directory = POLICY['home']()
     # Each isolated copy resolves the same primary journal and handover lock.
     primary = runpy.run_path(str(directory.parents[1]/'scripts/dev/adp.py'))
     with primary['locked'](directory):
+        if args == ['resume'] and not os.path.lexists(directory/'active.json'):
+            primary['caller'](directory,primary['holder'](directory))
+            previous_intake(ROOT,directory)
+            return
         record = json.loads(LEDGER['read'](directory/'active.json'))
         POLICY['require_owner'](record)
         if 'edit' not in record['scope']:

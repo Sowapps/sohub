@@ -1,5 +1,12 @@
 # Resume here · 1 January 2027
 
+Start at [r12 and the next scope](../../docs/governance/releases.md).
+The first personal wake and reply succeeded. Recheck the renewed subscription
+and phone receipt separately. Do not replay an old message or activate an old
+trial. Check the [carried requirements](../../docs/spec/decisions-2027-01-01.md#night-review-and-carried-requests)
+and [decision procedure](../../docs/governance/decision-memory.md) even between
+plans. The following installation history applies only to its named revisions.
+
 For r10 use the [service prerequisites](../../docs/assistant-service.md),
 [personal account boundary](../../docs/assistant-consent.md) and
 [trial diagnostics](../../docs/assistant.md#trial-diagnostics). Do not resume

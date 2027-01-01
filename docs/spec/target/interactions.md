@@ -1,5 +1,23 @@
 # Decisions, forms and actions
 
+## IN-009 Assistant actions and files
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/interactions.md)
+
+Deliver a structured question, form and plan. Reject obsolete, replayed and peer decisions. Isolate documents, verify recipient access and revocation and explain client limits.
+
+## IN-010 Lot closure and shared rules
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/interactions.md)
+
+Separate completion of one lot from completion of the plan. Preserve simultaneous work and flag missing reports. Give adopted versioned plan and night guides to authorized agents. Report lot number, operation type and measured percentage separately from deployment details.
+
 [Outstanding differences](README.md) · [Current behavior](../current/interactions.md)
 
 ## IN-002 Operation state and progress requests

@@ -1,5 +1,14 @@
 # Services and distribution
 
+## SV-015 Bounded project access
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/services.md)
+
+Read only offered projects and dated service state. Prove an authorized change and restoration on a disposable target. Deny unrelated operations and real writes.
+
 [Outstanding differences](README.md) · [Current behavior](../current/services.md)
 
 ## SV-001 File inspection for assistants

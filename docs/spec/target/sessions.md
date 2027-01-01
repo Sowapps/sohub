@@ -1,5 +1,32 @@
 # Agents and connections
 
+## SE-007 Authorized wake and round trip
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/sessions.md)
+
+Support parallel subjects, long text and paged history. A delegated probe identifies its sender and mandate. Verify one response, recovery beyond a day and phone receipt separately. Evaluate revocable default wake separately from subscription. No blanket activation.
+
+## SE-008 Agent context and selection
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/sessions.md)
+
+Show context usage next to quota when measured. Request compaction only on a capable client and verify acceptance. Distinguish stale or absent measurements from zero. Clarify host and folder filters, list spacing, action sizes and unavailable state.
+
+## SE-009 Terminal actions and prompt recovery
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Current behavior](../current/sessions.md)
+
+Alert on each distinct permission request and confirm the client received the chosen signal. Preserve the last visible frame for explicit save or download during pause. Verify reversible MCP settings on both clients without changing real grants.
+
 [Outstanding differences](README.md) · [Current behavior](../current/sessions.md)
 
 ## SE-001 Shared daemon and other client adapters

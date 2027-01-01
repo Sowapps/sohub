@@ -1,6 +1,15 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 1 January 2027 · Reconciliation between plans
+
+The operator reported forgotten work after interruption. The lead found
+a logo request linked to a generic title and a missing context request.
+The [decision procedure](decision-memory.md) now distinguishes read-only
+archive discovery from an active review and replaces substring-only evidence
+with a unique clause. [Memory cases](../../tests/memory.py) cover missing
+archives, headings and repeated text. A peer still checks the meaning.
+
 ## 1 January 2027 · Isolated test scripts
 
 An interactive diagnostic waited for operator input. The operator replaced
