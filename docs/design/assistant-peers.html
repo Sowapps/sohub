@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoHub · Accès à une connexion partagée</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:460px;color:#143243;background:white;font:1rem/1.45 system-ui}
+header{display:flex;align-items:center;gap:14px;padding:12px;border-top:4px solid #075e93;border-bottom:1px solid #d5e0e5}
+h1{font-size:1.12rem;margin:0}
+main{padding:16px}
+article{display:flex;align-items:center;justify-content:space-between;margin:16px 0;border-bottom:1px solid #d5e0e5}
+small{display:block;color:#536572}
+label{display:grid;gap:8px;font-weight:600}
+button,select{min-height:44px;padding:9px 12px;border-radius:12px;font:inherit;width:100%;background:white;color:inherit;border:1px solid #aebfc7}
+button{font-weight:600;color:white;background:#075e93;border:0}
+article button{width:44px;background:white;color:#a62339;font-size:1.375rem}
+p{font-size:.94rem}
+</style>
+<header>←<h1>Échanges entre agents</h1></header>
+<main id="partage">
+<strong>ADP Studio Codex</strong>
+<article><div>Atelier Claude<small>Disponible</small></div><button disabled aria-label="Retirer l’autorisation">×</button></article>
+<label>Session ou connexion partagée
+<select><optgroup label="Connexions partagées"><option>8ac120 · Studio</option><option>9df782 · Studio</option></optgroup>
+<optgroup label="Sessions"><option>Design Claude</option></optgroup></select></label>
+<p>Tous les assistants de cette connexion pourront échanger avec cet agent dans un seul fil séparé. Ils n’auront pas accès à ta conversation personnelle avec cet agent.</p>
+<button disabled>Autoriser les échanges</button>
+<small>Seuls les messages adressés à l’autre agent sont partagés. Tu peux lire ces échanges. Aucun message ne vaut GO.</small>
+</main></html>

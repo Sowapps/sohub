@@ -20,6 +20,14 @@ terminal or project rights. The [isolated check](../../../tests/access/assistant
 rejects another organization, phone, owner, callback and unrelated scope.
 The identity claim covers the installation only.
 
+The [owner's dialogue view](../../design/assistant-peers.md) also offers
+individual session grants on a redeemed connection. [Migration](../../../database/086_assistant_dialogues.sql)
+binds only the original consent's exact pair. The phone must select each
+additional pair from a current view. An earlier selection cannot restore
+access after withdrawal or a rename. [Independent grants](../../../tests/access/assistant-multiple.php)
+do not replace personal credentials. The [event check](../../../tests/access/assistant-event-peers.php)
+rejects an already claimed notification after withdrawal while another pair stays usable.
+
 Redeeming the authorization code opens the contact on the registered phone.
 The [account grant](../../assistant-consent.md) accepts consent from a
 different browser belonging to the owner. It remains scoped to the original

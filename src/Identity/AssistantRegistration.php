@@ -116,9 +116,10 @@ final readonly class AssistantRegistration
         if (!$this->db->run('SELECT ?::timestamptz > clock_timestamp()', [$codeDeadline])->fetchColumn()
             || $this->offer($row['client_id'], $row['owner_id'])['peer_name'] === null) throw Fault::denied();
         $dialogue = $this->db->insert('INSERT INTO agent_dialogue
-            (id,organization_id,owner_id,phone_id,first_id,second_id) VALUES (:id,:org,:owner,:phone,:contact,:peer)',
+            (id,organization_id,owner_id,phone_id,first_id,second_id,assistant_id)
+            VALUES (:id,:org,:owner,:phone,:contact,:peer,:assistant)',
             ['org'=>$row['organization_id'], 'owner'=>$row['owner_id'], 'phone'=>$row['phone_id'],
-                'contact'=>$row['contact_id'], 'peer'=>$row['peer_id']]);
+                'contact'=>$row['contact_id'], 'peer'=>$row['peer_id'], 'assistant'=>$consent]);
         $this->db->run('UPDATE assistant_channel SET dialogue_id=? WHERE consent_id=?', [$dialogue,$consent]);
     }
 

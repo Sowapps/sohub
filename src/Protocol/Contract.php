@@ -55,6 +55,7 @@ final class Contract
         $action = $input->action ?? null;
         $ids = match ($action) {
             'allow' => ['first', 'second'],
+            'allow_assistant' => ['first','second','revision'],
             'revoke', 'read' => ['dialogue_id'],
             default => throw Fault::invalid(),
         };

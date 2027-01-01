@@ -185,6 +185,7 @@ declare(strict_types=1);
                     <div id="peerList"></div>
                     <div id="peerForm" hidden>
                         <label><?= $label('peerChoice') ?><select id="peerChoice"></select></label>
+                        <p id="peerShared" hidden><?= $label('peerShared') ?></p>
                         <button id="allowPeer" type="button" disabled><?= $label('peerAllow') ?></button>
                         <p id="peerNone" hidden><?= $label('peerNone') ?></p>
                     </div>

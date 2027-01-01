@@ -11,7 +11,7 @@ use Sowapps\SoHub\Protocol\{Fault, Operation};
 final class AssistantRights
 {
     private const array PERSONAL = [Operation::Send, Operation::History, Operation::Message, Operation::Inbox, Operation::Receive];
-    private const array PEER = [Operation::Peers, Operation::PeerSend];
+    public const array PEER = [Operation::Peers, Operation::PeerSend];
 
     public static function select(Context $owner, bool $peer): array
     {

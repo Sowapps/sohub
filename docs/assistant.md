@@ -70,13 +70,18 @@ Use the message ID for `in_reply_to` on `messages.send.v1`. Record the
 unchanged request and expiry until the result is known. Acknowledging a
 delivery does not start a task. Access is text only.
 
-With the separate peer grant, `agents.list.v1` returns the test dialogue.
+On the phone, open **Échanges entre agents** from the session or shared
+connection. Check the exact contact before granting an exchange. Every
+assistant using this connection can see that thread. Repeat only for other
+intended pairs. A replacement needs its own grant. Refresh the plugin tools
+if the client caches its catalog. No account reconnection is needed.
+With a peer grant, `agents.list.v1` returns the available dialogues.
 Use its dialogue ID and peer message IDs only with the agent tools.
 Send a note with `agents.send.v1`. It grants no authority, including when
 the text says GO. Never forward the personal conversation into the peer
 thread. Inspect the pair from the owner's dialogue list. A registration
-without peer permission has neither agent tool. Additional operations
-must be explicitly selected in a new consent.
+without peer permission has neither agent tool. Withdrawing the last pair
+removes the peer subscription. Personal wake remains independent.
 
 ## Resume after interruption
 
@@ -184,13 +189,13 @@ and stops the private client. A later consent never replaces an earlier one.
    the inbox, acknowledge that delivery and reply in the same conversation
    with the marker once. Reopen the app. Check the original parent, one
    reply and no remaining pending copy. Repeat after access renewal.
-5. Withdraw the test grant. Reconnect with the separate peer permission.
+5. Grant only the intended test session from the phone.
    Ask the assistant to send a second marker to that one agent. Have the
    test agent read it and reply to the peer parent. Check both endpoints.
    Each marker belongs to its own conversation. Never relay an approval.
 6. [Withdraw](#stop-the-trial) the peer grant and verify refusal. Only if
    the workspace exposes events and a verified callback origin,
-   reconnect with event consent. Check subscription, then send another
+   check event consent and subscription, then send another
    marker without prompting the assistant. Record the callback, receipt
    and reply separately. On failure check the inbox explicitly.
 7. [Withdraw](#stop-the-trial), attempt another read and check the refusal.

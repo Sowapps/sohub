@@ -14,6 +14,27 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
     const entryButton = $('#openPeers'), thread = $('#peerThread'), exchange = thread.querySelector('.peerExchange');
     const list = $('#peerList'), status = $('#peerStatus'), form = $('#peerForm');
     const choice = $('#peerChoice'), allow = $('#allowPeer'), none = $('#peerNone');
+    const shared = $('#peerShared');
+    let assistants = new Map(), selectedRevision;
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    function connections(result) {
+        const found = new Map();
+        for (const entry of result.assistants ?? []) {
+            if (!uuid.test(entry.id) || !uuid.test(entry.revision) || typeof entry.name!=='string'
+                || !entry.name.trim() || found.has(entry.id)) throw new Error('dialogue');
+            found.set(entry.id,entry);
+        }
+        return found;
+    }
+
+    // A short suffix distinguishes connections even when the declared names match.
+    function identify(id,label) {
+        const all = new Map([...points,...assistants]);
+        if (!assistants.has(id) && ![...all.values()].some(p=>p.id!==id && p.name===label)) return label;
+        let length = 6;
+        while (length<id.length && [...all.keys()].some(other=>other!==id && other.endsWith(id.slice(-length)))) ++length;
+        return id.slice(-length)+' · '+label;
+    }
 
     // Everything below belongs to one opening of the sheet. A new epoch makes every older reply worthless.
     let epoch = 0, chat = null, items = null, messages = null, opened = null, unreadable = false;
@@ -47,6 +68,9 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         chat = items = messages = opened = null;
         unreadable = loading = busy = false;
         points = new Map();
+        assistants.clear();
+        selectedRevision = undefined;
+        shared.hidden = true;
         named = failures = 0;
         trouble = outcome = drawn = offered = '';
         list.replaceChildren();
@@ -65,7 +89,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
     function name(item,id) {
         const key = id === item.first ? 'first_name' : 'second_name';
         // Explicitly withheld names override even the last successful directory read.
-        if (key in item) return item[key] || t.peerGone;
+        if (key in item) return item[key] ? identify(id,item[key]) : t.peerGone;
+        if (assistants.has(id)) return identify(id,assistants.get(id).name);
         // Older servers only supplied IDs. Never borrow a replacement's name.
         if (id === chat.point.id) return chat.point.name;
         return points.get(id)?.name ?? (named ? t.peerGone : t.peerLoading);
@@ -206,9 +231,10 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
 
     function draw() {
         if (!chat) return;
-        const creatable = dialogueEndpoint(chat.point);
+        const own = assistants.get(chat.point.id);
+        const creatable = dialogueEndpoint(chat.point) || !!own;
         // An ended session cannot start a dialogue. What it was allowed can still be withdrawn.
-        $('#peerOwner').textContent = chat.point.name;
+        $('#peerOwner').textContent = identify(chat.point.id,own?.name ?? chat.point.name);
         showHistory();
         const text = trouble || outcome || (items ? '' : t.peerLoading);
         if (status.textContent !== text) status.textContent = text;
@@ -228,20 +254,32 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         }
 
         form.hidden = !creatable || !items || !named;
-        const others = [...points.values()].filter(point => point.id !== chat.point.id && dialogueEndpoint(point)
-            && !items?.some(item => involves(item, chat.point.id) && involves(item, point.id)));
-        const options = JSON.stringify(others.map(point => [point.id, point.name]));
+        const free = point=>point.id!==chat.point.id
+            && !items?.some(item=>involves(item,chat.point.id) && involves(item,point.id));
+        const sessions = [...points.values()].filter(point=>free(point) && !assistants.has(point.id) && dialogueEndpoint(point));
+        const connections = own ? [] : [...assistants.values()].filter(free);
+        const others = [...sessions,...connections];
+        const options = JSON.stringify([own?.revision,others.map(point=>[point.id,identify(point.id,point.name),point.revision])]);
         if (options !== offered) {
             offered = options;
             const chosen = choice.value;
-            choice.replaceChildren(new Option(t.questionChoose, ''), ...others.map(point => new Option(point.name, point.id)));
+            choice.replaceChildren(new Option(t.questionChoose, ''));
+            for (const [label,entries] of [[t.peerSessions,sessions],[t.peerAssistants,connections]]) {
+                if (!entries.length) continue;
+                const group = document.createElement('optgroup');
+                group.label = label;
+                group.append(...entries.map(point=>new Option(identify(point.id,point.name),point.id)));
+                choice.append(group);
+            }
             // A session that left is never replaced by another one behind the person's back.
-            choice.value = others.some(point => point.id === chosen) ? chosen : '';
+            const revision = (own || assistants.get(chosen))?.revision;
+            choice.value = revision===selectedRevision && others.some(point=>point.id===chosen) ? chosen : '';
         }
         choice.closest('label').hidden = allow.hidden = !others.length;
         none.hidden = !!others.length;
         choice.disabled = busy;
-        allow.disabled = busy || !choice.value;
+        shared.hidden = !(own || assistants.has(choice.value));
+        allow.disabled = busy || !choice.value || !!trouble;
     }
 
     // Every valid session of the owner, page by page.
@@ -285,6 +323,7 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
             const result = await call();
             await touch.still();
             if (!current(n)) return;
+            assistants = connections(result);
             items = result.items.filter(item => involves(item, chat.point.id)
                 || item.first_head === chat.point.id || item.second_head === chat.point.id);
             if (!items.some(item => item.id === opened)) {
@@ -319,6 +358,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         } catch (error) {
             if (!current(n)) return;
             ++failures;
+            assistants.clear();
+            choice.value = '';
             delay = error.status === 429 ? 1000 * Math.min(60, error.delay || 30) : Math.min(30000, 2000 * 2 ** failures);
             if (error.message === 'dialogue' && [403, 404].includes(error.status)) {
                 items = messages = opened = null;
@@ -346,6 +387,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         clearTimeout(timer);
         loading = false;
         busy = true;
+        choice.value = '';
+        selectedRevision = undefined;
         outcome = '';
         draw();
         try {
@@ -368,13 +411,23 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
 
     function available() {
         return !blocked && dialog.open && active &&
-            (active.point.archived_at || active.point.capabilities.includes('sync.session.v1'));
+            (active.point.archived_at || active.point.capabilities.includes('sync.session.v1') || assistants.has(active.point.id));
     }
     function offer() {
         reset();
         entryButton.hidden = !available();
     }
-    $('#details').addEventListener('click',offer);
+    $('#details').addEventListener('click',async ()=>{
+        offer();
+        const n = epoch, contact = active;
+        if (available() || !contact || blocked || !navigator.onLine) return;
+        try {
+            const offered = connections(await call());
+            if (n!==epoch || active!==contact || blocked || !dialog.open || !offered.has(contact.point.id)) return;
+            assistants = offered;
+            entryButton.hidden = false;
+        } catch { /* No verified assistant on this contact. */ }
+    });
     entryButton.onclick = () => {
         if (!available() || panel.open) return;
         chat = active;
@@ -389,8 +442,23 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         if (thread.open || !panel.open || !opened) return;
         selectDialogue(null);
     });
-    choice.addEventListener('change', () => { outcome = ''; draw(); });
+    choice.addEventListener('change', () => {
+        selectedRevision = (assistants.get(chat?.point.id) || assistants.get(choice.value))?.revision;
+        outcome = '';
+        draw();
+    });
     allow.addEventListener('click', () => {
+        if (!chat || busy || allow.disabled || !items || !choice.value || trouble) return;
+        const own = assistants.get(chat.point.id);
+        const connection = own || assistants.get(choice.value);
+        if (connection) {
+            const session = own ? points.get(choice.value) : chat.point;
+            if (!dialogueEndpoint(session) || assistants.has(session.id) || connection.revision!==selectedRevision
+                || items.some(item=>involves(item,session.id) && involves(item,connection.id))) return draw();
+            void change({action:'allow_assistant',first:connection.id,second:session.id,revision:selectedRevision},
+                ()=>{outcome=t.peerAllowed;});
+            return;
+        }
         if (!chat || !dialogueEndpoint(chat.point) || !dialogueEndpoint(points.get(choice.value))) return draw();
         void change({action: 'allow', first: chat.point.id, second: choice.value}, () => {
             outcome = t.peerAllowed;

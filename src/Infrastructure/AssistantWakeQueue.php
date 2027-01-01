@@ -11,8 +11,7 @@ final readonly class AssistantWakeQueue
 {
     public function __construct(private Database $db, private AssistantSubscriptions $subscriptions) {}
 
-    // Select live incoming references only. The subscription itself carries
-    // the exact endpoints, so outgoing notes can never wake their author.
+    // Select incoming references from the live pairs of this consent only.
     private const string CANDIDATE = <<<'SQL'
         SELECT s.id, s.stream, s.sealed, c.id AS context, event.message_id,
             to_char(event.created_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS occurred, event.delivery_id
@@ -28,9 +27,9 @@ final readonly class AssistantWakeQueue
                 AND m.created_at>=s.starts_at AND d.state='recorded' AND NOT m.silent AND m.expires_at>now()
             UNION ALL
             SELECT n.id, n.created_at, NULL::uuid
-            FROM agent_dialogue_message n JOIN agent_dialogue g ON g.id=n.dialogue_id AND g.revoked_at IS NULL
-            WHERE s.stream='peer' AND n.dialogue_id=ch.dialogue_id AND n.source_id=r.peer_id
-                AND n.created_at>=s.starts_at AND n.requested_at IS NULL AND n.expires_at>now()
+            FROM LATERAL (
+        SQL . AssistantSubscriptions::PEER_EVENTS . <<<'SQL'
+            ) n
         ) event ON true
         LEFT JOIN assistant_notification log ON log.subscription_id=s.id AND log.message_id=event.message_id
         WHERE s.expires_at>now() AND (log.message_id IS NULL OR (log.next_at<=now() AND log.attempts<?::int))
@@ -44,7 +43,7 @@ final readonly class AssistantWakeQueue
         $entry = [$row['id'],$row['message_id']];
         try {
             $caller = (new CurrentAccess($this->db))->current($row['context']);
-            if (!in_array($row['stream'],$this->subscriptions->streams($caller),true)) throw Fault::denied();
+            if (!$this->subscriptions->accepts($caller,$row['stream'],$row)) throw Fault::denied();
             if ($row['delivery_id'] && !(new WebInbox($this->db))->pending($caller,delivery:$row['delivery_id'])['items']) {
                 throw Fault::denied();
             }

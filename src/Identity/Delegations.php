@@ -94,7 +94,9 @@ final readonly class Delegations
     public function listing(string $actor): array
     {
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
-                a.last_used_at, ch.peer_allowed, ch.events_allowed, ch.declared_name,
+                a.last_used_at, CASE WHEN ch.contact_id IS NOT NULL THEN EXISTS
+                    (SELECT FROM active_assistant_dialogue d WHERE d.consent_id=a.id) END AS peer_allowed,
+                ch.events_allowed, ch.declared_name,
                 (SELECT s.expires_at>statement_timestamp() FROM assistant_subscription s
                     WHERE s.consent_id=a.id AND s.stream='personal') AS subscribed,
                 EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)

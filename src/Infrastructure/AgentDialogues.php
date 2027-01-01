@@ -98,6 +98,7 @@ final readonly class AgentDialogues implements Peers
         return match ($input?->action) {
             null => $this->granted($owner),
             'allow' => $this->allow($owner, $input->first, $input->second),
+            'allow_assistant' => $this->allow($owner, $input->first, $input->second, $input->revision),
             'revoke' => $this->revoke($owner, $input->dialogue_id),
             'read' => $this->read($owner, $input),
         };
@@ -143,10 +144,11 @@ final readonly class AgentDialogues implements Peers
                 AND revoked_at IS NULL ORDER BY d.id
             SQL, ['context' => $owner->id, 'actor' => $owner->actor, 'organization' => $owner->organization,
                 'source' => $owner->source])->fetchAll(PDO::FETCH_ASSOC);
-        return ['items' => $items, 'messages' => []];
+        $assistants = (new AssistantPeers($this->db,$this->access))->choices($owner);
+        return ['items' => $items, 'messages' => []] + ($assistants ? ['assistants'=>$assistants] : []);
     }
 
-    private function allow(Context $owner, string $first, string $second): array
+    private function allow(Context $owner, string $first, string $second, ?string $revision=null): array
     {
         if ($first === $second) {
             throw Fault::invalid();
@@ -161,7 +163,10 @@ final readonly class AgentDialogues implements Peers
             'organization_id' => $owner->organization, 'owner_id' => $owner->actor, 'phone_id' => $owner->source,
             'first_id' => $first, 'second_id' => $second,
         ];
-        if (!$this->live($grant)) {
+        if ($revision !== null) {
+            $grant['assistant_id'] = (new AssistantPeers($this->db,$this->access))->authorize($owner,$first,$revision);
+        }
+        if (!$this->live($grant, $revision !== null)) {
             throw Fault::hidden();
         }
         // An active grant of this exact pair is kept. A revoked one is left closed.
@@ -170,9 +175,9 @@ final readonly class AgentDialogues implements Peers
                 AND revoked_at IS NULL
             SQL, $pair)->fetchColumn()) {
             $this->db->insert(<<<'SQL'
-                INSERT INTO agent_dialogue (id, organization_id, owner_id, phone_id, first_id, second_id)
-                VALUES (:id, :organization_id, :owner_id, :phone_id, :first_id, :second_id)
-                SQL, $grant);
+                INSERT INTO agent_dialogue (id, organization_id, owner_id, phone_id, first_id, second_id, assistant_id)
+                VALUES (:id, :organization_id, :owner_id, :phone_id, :first_id, :second_id, :assistant_id)
+                SQL, $grant + ['assistant_id'=>null]);
         }
         return $this->granted($owner);
     }
@@ -217,31 +222,28 @@ final readonly class AgentDialogues implements Peers
 
     // Both endpoints are open sessions of this operator, or one exact
     // registered session and the separately consented cloud participant.
-    private function live(array $grant): bool
+    private function live(array $grant, bool $authorizing=false): bool
     {
         $pair = [$grant['first_id'], $grant['second_id']];
         // A session cannot end between this check and the commit.
         $this->db->run('SELECT 1 FROM contact_point WHERE id IN (?, ?) ORDER BY id FOR SHARE', $pair);
-        $required = 2;
-        if (isset($grant['id'])) {
-            $cloud = $this->db->run('SELECT a.context_id, ch.contact_id, r.peer_id
-                FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
+        $required = isset($grant['assistant_id']) ? 1 : 2;
+        if ($required===1 && !$authorizing) {
+            $cloud = $this->db->run('SELECT a.context_id, ch.contact_id, d.peer_id
+                FROM active_assistant_dialogue d JOIN assistant_channel ch USING (consent_id)
                 JOIN assistant_consent a ON a.id=ch.consent_id
-                WHERE ch.dialogue_id=? AND ch.peer_allowed AND r.organization_id=? AND r.owner_id=? AND r.phone_id=?
-                FOR SHARE', [$grant['id'],$grant['organization_id'],$grant['owner_id'],$grant['phone_id']])
+                JOIN app_grant g ON g.consent_id=a.id AND g.revoked_at IS NULL
+                WHERE d.dialogue_id=? FOR SHARE', [$grant['id']])
                 ->fetch(PDO::FETCH_ASSOC);
-            if ($cloud) {
-                if ($pair !== [$cloud['contact_id'], $cloud['peer_id']]) return false;
-                try {
-                    $caller = $this->access->current($cloud['context_id']);
-                } catch (Fault $error) {
-                    if ($error->status !== 403) throw $error;
-                    return false;
-                }
-                if ($caller->source !== $cloud['contact_id']
-                    || !in_array(\Sowapps\SoHub\Protocol\Operation::Peers, $caller->operations, true)) return false;
-                $required = 1;
+            if (!$cloud || $pair !== [$cloud['contact_id'], $cloud['peer_id']]) return false;
+            try {
+                $caller = $this->access->current($cloud['context_id']);
+            } catch (Fault $error) {
+                if ($error->status !== 403) throw $error;
+                return false;
             }
+            if ($caller->source !== $cloud['contact_id']
+                || !in_array(\Sowapps\SoHub\Protocol\Operation::Peers, $caller->operations, true)) return false;
         }
         return (int) $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
             SELECT count(DISTINCT o.contact) FROM owned o
