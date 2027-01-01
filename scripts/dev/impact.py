@@ -37,7 +37,7 @@ ALLOWED = {
     'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-consent|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json',
     'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|docker/compose\.forge\.yaml',
     'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|tests/assistant-tunnel\.py',
-    'supervision': r'(?:scripts/dev|tests)/(?:memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',
+    'supervision': r'(?:scripts/dev|tests)/(?:adp|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|budget|watch|review|work|test_(?:assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh',
     'draft': r'tests/terminal\.py',
     'release-version': r'src/Http/Web\.php|scripts/remote/(?:\.claude-plugin/plugin\.json|claude-channel\.py)',
 }

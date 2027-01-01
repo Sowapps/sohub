@@ -2,6 +2,14 @@
 """Replay scheduling decisions from an approved scope. No storage or external actions."""
 
 
+def validate_new_scope(data, window=None):
+    """Check new development baselines only. Preserve existing immutable approvals."""
+    if len(data['criteria']) >= 3 and 'dependencies' not in data:
+        raise ValueError('Declare independent lots with [] or provide justified dependencies')
+    if 'dependencies' in data:
+        Schedule(data, window)
+
+
 class Schedule:
     def __init__(self, data, window):
         self.groups = data['criteria']

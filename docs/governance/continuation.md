@@ -2,11 +2,11 @@
 # Continuing approved work
 
 On 1 January 2027 the operator requested automatic selection of available work
-after interruption. This adds an optional mode to the
+after interruption. New editing plans with at least three lots require a dependency declaration in the
 [acceptance journal](../../scripts/dev/README.md#acceptance-ledger) for both
 supervisors. Earlier approvals keep their original sequence and scope.
 
-Before GO, for a plan ending in delivery and opening, the holder can add
+At activation the holder must include the approved dependencies for development plans ending in delivery and opening. Supply
 `dependencies` at the root of the private scope. An empty list means all
 regular lots are independent. Each prerequisite must be an earlier regular
 lot, numbered from one. Give a separate reason for each phase.

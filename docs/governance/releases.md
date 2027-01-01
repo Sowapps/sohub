@@ -10,6 +10,8 @@ wake observations separate from implementation. No stable publication.
 The [wider assistant request](../spec/target/access.md#ac-006-personal-assistant-without-a-running-workstation)
 remains unassigned outside this experiment.
 
+The candidate implements all three journeys locally (30 of 30). [Live qualification](../spec/target/access.md#ac-008-private-assistant-connection) still requires a workspace and phone. [Decision recovery](decision-memory.md), [continuation](continuation.md), [monitoring](monitor.md) and [test selection](impact.md) change the workflow without adding product journeys.
+
 Implementation reaches 30 of 30 (100%) for the SoHub side. The
 [qualification cases](acceptance.md#private-assistant) cover isolated
 credentials and a simulated destination. Access from the intended workspace,

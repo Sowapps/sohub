@@ -244,7 +244,8 @@ def activate(directory, plan):
                 or not record['scope'] or record['base'] != git('rev-parse','HEAD')):
             raise ValueError('Unverified plan')
         if 'edit' in record['scope']:
-            runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['baseline'](directory, record)
+            data = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['baseline'](directory, record)
+            runpy.run_path(str(ROOT/'scripts/dev/continuation.py'))['validate_new_scope'](data)
         intent = card_intent(record)
         if intent:
             record['card_receipt_request'] = intent
