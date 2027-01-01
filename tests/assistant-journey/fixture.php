@@ -62,7 +62,7 @@ while (($line = fgets(STDIN)) !== false) {
     $command = json_decode($line, true, flags:JSON_THROW_ON_ERROR);
     switch ($command['action']) {
         case 'consent':
-            fixtureReply($issuer->authorize($login, $form, $org, $command['groups']));
+            fixtureReply($issuer->authorize($login, $form, $org, $command['groups'], $peer));
             break;
         case 'post':
             $transport = new Transport($f->registry, $bearer, new McpSessions($store), []);

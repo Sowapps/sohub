@@ -72,14 +72,14 @@ final readonly class Issuer
         return $app;
     }
 
-    public function authorize(string $login, array $form, string $org, array $tools = []): string
+    public function authorize(string $login, array $form, string $org, array $tools = [], ?string $peer = null): string
     {
-        return $this->db->transaction(function () use ($login, $form, $org, $tools) {
+        return $this->db->transaction(function () use ($login, $form, $org, $tools, $peer) {
             $app = $this->client($form);
             $user = (new Accounts($this->db))->person($login);
             $consent = null;
             if ($app['kind'] === 'assistant') {
-                $consent = (new Delegations($this->db))->allow($user, $org, $app['id'], $this->resource, $tools);
+                $consent = (new Delegations($this->db))->allow($user, $org, $app['id'], $this->resource, $tools, $peer);
             } else {
                 $this->check($user['id'], $app['id'], $org);
             }
@@ -133,7 +133,7 @@ final readonly class Issuer
                 }
                 $grant = $this->db->insert('INSERT INTO app_grant (id, login_id, client_id, organization_id, consent_id)
                     VALUES (:id, :session, :client, :org, :consent)', compact('session', 'client', 'org', 'consent'));
-                if ($consent) (new AssistantRegistration($this->db))->activate($consent);
+                if ($consent) (new AssistantRegistration($this->db))->activate($consent, $code['deadline']);
             } elseif ($type === 'refresh_token') {
                 $digest = hash('sha256', $form['refresh_token'] ?? '');
                 $old = $this->db->run("SELECT g.*, t.used_at FROM app_token t JOIN app_grant g ON g.id = t.grant_id

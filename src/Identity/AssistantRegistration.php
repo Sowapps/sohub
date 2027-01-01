@@ -30,6 +30,40 @@ final readonly class AssistantRegistration
         });
     }
 
+    /** Installation-only observation. A missing heartbeat does not mean the session ended. */
+    public function peerStatus(string $client): array
+    {
+        if (!Uuid::isValid($client)) throw Fault::invalid();
+        return $this->db->run('SELECT r.peer_id, p.ended_at IS NOT NULL AS ended
+            FROM assistant_registration r JOIN contact_point p ON p.id=r.peer_id
+            WHERE r.client_id=?', [$client])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
+    }
+
+    /** Change only the offer for future consents. No existing pair follows a replacement. */
+    public function replacePeer(string $client, string $retired, string $candidate): void
+    {
+        if (!Uuid::isValid($client) || !Uuid::isValid($retired) || !Uuid::isValid($candidate)) {
+            throw Fault::invalid();
+        }
+        $this->db->transaction(function () use ($client, $retired, $candidate) {
+            $row = $this->db->run('SELECT r.* FROM assistant_registration r
+                JOIN relying_party app ON app.id=r.client_id AND app.enabled
+                JOIN contact_point p ON p.id=r.peer_id AND p.ended_at IS NOT NULL
+                WHERE r.client_id=? AND r.peer_id=? FOR UPDATE OF r FOR SHARE OF p, app',
+                [$client, $retired])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
+            // Read after locking the registration, shared by consent and code redemption.
+            $blocked = $this->db->run('SELECT 1 FROM assistant_channel ch
+                LEFT JOIN authorization_code code ON code.consent_id=ch.consent_id
+                LEFT JOIN agent_dialogue d ON d.id=ch.dialogue_id
+                WHERE ch.client_id=? AND ch.peer_allowed AND (code.deadline>clock_timestamp()
+                    OR (d.id IS NOT NULL AND d.revoked_at IS NULL))', [$client])->fetchColumn();
+            if ($blocked) throw Fault::denied();
+            $peer = $this->peer($row['organization_id'], $row['phone_id'], $candidate);
+            if (($peer['actor_id'] ?? null) !== $row['owner_id']) throw Fault::denied();
+            $this->db->run('UPDATE assistant_registration SET peer_id=? WHERE client_id=?', [$candidate,$client]);
+        });
+    }
+
     /** A reserved client must never fall back to ordinary directory consent. */
     public function offer(string $client, string $actor): ?array
     {
@@ -67,18 +101,20 @@ final readonly class AssistantRegistration
     }
 
     // Called only inside the first successful code exchange, never during rotation.
-    public function activate(string $consent): void
+    public function activate(string $consent, string $codeDeadline): void
     {
         $row = $this->db->run('SELECT ch.*, a.owner_id AS phone_context, r.organization_id, r.owner_id, r.phone_id, r.peer_id
             FROM assistant_channel ch JOIN assistant_registration r USING (client_id)
-            JOIN assistant_consent a ON a.id=ch.consent_id WHERE ch.consent_id=? FOR UPDATE OF ch',
+            JOIN assistant_consent a ON a.id=ch.consent_id WHERE ch.consent_id=? FOR UPDATE OF ch FOR SHARE OF r',
             [$consent])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return;
         $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)',
             [$row['organization_id'], $row['phone_context'], $row['contact_id']]);
         $this->share('a.id=? AND a.account_login_id IS NOT NULL', $consent);
         if (!$row['peer_allowed']) return;
-        if ($this->offer($row['client_id'], $row['owner_id'])['peer_name'] === null) throw Fault::denied();
+        // A code that expired waiting for the registration lock must never bind a new peer.
+        if (!$this->db->run('SELECT ?::timestamptz > clock_timestamp()', [$codeDeadline])->fetchColumn()
+            || $this->offer($row['client_id'], $row['owner_id'])['peer_name'] === null) throw Fault::denied();
         $dialogue = $this->db->insert('INSERT INTO agent_dialogue
             (id,organization_id,owner_id,phone_id,first_id,second_id) VALUES (:id,:org,:owner,:phone,:contact,:peer)',
             ['org'=>$row['organization_id'], 'owner'=>$row['owner_id'], 'phone'=>$row['phone_id'],
