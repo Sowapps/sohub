@@ -109,7 +109,9 @@ async function terminalExchange(control,path,body) {
         show();
         if (!chat) return;
         const last=results.get(chat);
-        if (last?.id===chat.point.id && Date.now()<last.until) show(last.text,last.confirmed);
+        if (last?.id===chat.point.id && (Date.now()<last.until || last.text===t.compactUnknown)) {
+            show(last.text,last.confirmed);
+        }
         reflect(chat.point.id);
         if (workstationChannel(chat.point) || manual.disabled || blocked || !navigator.onLine || chat.point.archived_at) return;
         try {
