@@ -245,6 +245,10 @@ Inspect the printed code and configuration changes even if the command succeeds.
 
 ## Repeatable checks
 
+The `foxie-api` group runs the [private conversation journey](../../tests/assistant-journey.py)
+against disposable PostgreSQL data through both HTTP handlers. It uses no
+provider or network account. Reuse its lost-response case before live qualification.
+
 Use `bash scripts/dev/checks.sh interactions` for the working copy's form schemas, launch behavior, draft continuation, uploads, agent actions and receipts against disposable PostgreSQL. `bash scripts/dev/checks.sh browser` includes the corresponding rendered flows. For a narrow observation set `SOHUB_BROWSER_ONLY` to an entry from `tests/access/browser.cjs`. Archive checks use the committed revision.
 
 After GO, run one command per step. See [model use](../../docs/governance/effort.md) for private settings, authorized mobile alerts and reconciliation.

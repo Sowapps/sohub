@@ -178,6 +178,7 @@ export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
     foxie-api)
         php tests/access.php --assistant
+        python3 -IB tests/assistant-journey.py
         php tests/access.php --agents
         php tests/account.php ;;
     remote) SOHUB_REMOTE_CYCLES=1 php tests/access.php --browser ;;
