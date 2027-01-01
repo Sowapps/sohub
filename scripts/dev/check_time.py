@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @author Florent HAZARD <f.hazard@sowapps.com>
-"""One elapsed acceptance allowance per approved development, shared by its checkouts."""
+"""Track active effort and machine time separately across the plan's checkouts."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -17,20 +17,39 @@ import time
 import uuid
 
 DEV = Path(__file__).resolve().parent
+CATEGORIES = {'unit': 'tests unitaires', 'integration': 'tests d’intégration',
+              'functional': 'tests fonctionnels'}
 
 
 def notice(message):
     print('Acceptance:', message, file=sys.stderr, flush=True)
 
 
-def allowance(state, now):
-    # Overlapping groups use the same deadline. Charge the union of their intervals.
-    used = state['spent']
-    if state['running']:
-        if now < state['since']:
-            raise ValueError('Interrupted clock. Reconcile the previous run.')
-        used += now - state['since']
-    return state['development'] - used
+def effort(state, elapsed, worker, development, preparation):
+    # Older clocks contain a single cumulative declaration and no preparation.
+    legacy = {'lead': dict(development=state['development'])} if state['development'] else {}
+    workers = state.setdefault('workers', legacy)
+    prior = workers.get(worker, {})
+    if (development < prior.get('development', 0)
+            or preparation is not None and preparation < prior.get('preparation', 0)
+            or development + (preparation or prior.get('preparation', 0)) > elapsed):
+        raise ValueError('Use cumulative active effort per contributor, excluding execution and waits')
+    workers[worker] = dict(development=development, known=preparation is not None,
+                           preparation=prior.get('preparation', 0) if preparation is None else preparation)
+    state['development'] = sum(row['development'] for row in workers.values())
+
+
+def preparation_total(state):
+    workers = state.get('workers', {})
+    if workers and all(row.get('known') for row in workers.values()):
+        return sum(row['preparation'] for row in workers.values())
+
+
+def machine_total(state, now):
+    # A legacy clock may have external time outside the recorded attempts.
+    seconds = sum(row['seconds'] for row in state['runs'])
+    seconds += sum(now-row['start'] for row in state['running'].values())
+    return max(seconds, state['spent'])
 
 
 def projected(state, name, estimate):
@@ -39,11 +58,9 @@ def projected(state, name, estimate):
 
 
 def forecast(state, now, groups, costs):
-    left = allowance(state, now)
     expected = sum(projected(state, name, costs[name]) for name in groups)
-    if expected > left:
-        raise ValueError(f'Forecast {expected:.1f}s exceeds remaining {left:.1f}s. Evidence incomplete.')
-    return left
+    if expected + machine_total(state, now) >= state['development']:
+        notice('High projected runtime or missing development effort. Check selection and reuse evidence.')
 
 
 def admit(groups, costs):
@@ -57,13 +74,13 @@ def admit(groups, costs):
             raise SystemExit('Acceptance: '+str(error)) from None
 
 
-def begin(state, now, name, estimate):
-    left = forecast(state, now, [name], {name:estimate})
+def begin(state, now, name, estimate, category):
+    forecast(state, now, [name], {name:estimate})
     if not state['running']:
         state['since'] = now
     key = uuid.uuid4().hex
-    state['running'][key] = dict(group=name, start=now)
-    return key, now + left, state['development']
+    state['running'][key] = dict(group=name, start=now, category=category)
+    return key
 
 
 def finish(state, now, key, result):
@@ -71,6 +88,44 @@ def finish(state, now, key, result):
     state['runs'].append(dict(run, seconds=now-run['start'], result=result))
     if not state['running']:
         state['spent'] += now-state.pop('since')
+    analyze(state, now)
+
+
+def analyze(state, now):
+    preparation = preparation_total(state)
+    development = state['development']
+    if preparation is None:
+        notice('Missing test preparation effort. Record it for each contributor.')
+    elif preparation >= development:
+        notice('Preparation must stay below development. Review setup and test-writing effort.')
+    if machine_total(state, now) >= development and state['runs']:
+        attempts = [row['group'] for row in state['runs']]
+        longest = max(state['runs'], key=lambda row: row['seconds'])
+        retries = len(attempts) - len(set(attempts))
+        notice(f'High runtime or missing development effort. Longest attempt {longest["group"]}. '
+               f'Repeated groups {retries}. Review selection, repeats and slow scenarios.')
+
+
+def durations(state):
+    totals = dict.fromkeys(CATEGORIES, 0)
+    if state['running'] or state.get('unclassified') or not state['runs']:
+        return None
+    for row in state['runs']:
+        category = row.get('category')
+        if category not in totals:
+            return None
+        totals[category] += row['seconds']
+    return totals
+
+
+def report(state, now):
+    totals = durations(state)
+    if totals is None:
+        notice('Incomplete timing or active group. Do not infer the split.')
+    for category, label in CATEGORIES.items():
+        value = 'indisponible' if totals is None else f'{totals[category]:.2f} s'
+        print(f'{label} · {value}')
+    analyze(state, now)
 
 
 @contextmanager
@@ -83,6 +138,9 @@ def ledger(directory, record):
                  dict(scope=identity, development=0, spent=0, running={}, runs=[]))
         if state['scope'] != identity:
             raise ValueError('Different plan baseline')
+        # An old --spent increment left no attempt. Preserve the gap on later runs.
+        if state['spent'] and not state['runs']:
+            state['unclassified'] = True
         yield state
         with tempfile.NamedTemporaryFile(dir=directory, mode='w', delete=False) as out:
             json.dump(state, out)
@@ -104,21 +162,12 @@ def stop_group(process):
     process.wait()
 
 
-def supervise(command, deadline, development):
+def supervise(command):
     process = sp.Popen(command, start_new_session=True, stdin=sp.DEVNULL,
                        env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid())))
     prior = signal.signal(signal.SIGTERM, interrupted)
     try:
-        warning = deadline - development * .2
-        try:
-            return process.wait(timeout=max(0, warning-time.monotonic()))
-        except sp.TimeoutExpired:
-            notice('80% of development time used. No speculative reruns.')
-        try:
-            return process.wait(timeout=max(0, deadline-time.monotonic()))
-        except sp.TimeoutExpired:
-            notice('Time cap reached. Stopped, evidence incomplete.')
-            return 124
+        return process.wait()
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         try:
@@ -128,15 +177,15 @@ def supervise(command, deadline, development):
             signal.signal(signal.SIGTERM, prior)
 
 
-def run(directory, record, name, command, estimate):
+def run(directory, record, name, command, estimate, category):
     if directory is None:
         return sp.run(command, start_new_session=True, stdin=sp.DEVNULL,
                       env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid()))).returncode
     with ledger(directory, record) as state:
-        key, deadline, development = begin(state, time.monotonic(), name, estimate)
+        key = begin(state, time.monotonic(), name, estimate, category)
     result = 'interrupted'
     try:
-        result = supervise(command, deadline, development)
+        result = supervise(command)
         return result
     finally:
         with ledger(directory, record) as state:
@@ -177,7 +226,10 @@ def main():
     commands = parser.add_subparsers(dest='action', required=True)
     setup = commands.add_parser('set')
     setup.add_argument('seconds', type=int)
-    setup.add_argument('--spent', type=int, default=0, help='Additional external test seconds')
+    setup.add_argument('--worker', default='lead', help='Stable private contributor name')
+    setup.add_argument('--preparation', type=int, help='Cumulative setup and test-writing effort')
+    setup.add_argument('--spent', type=float, default=0, help='Additional external test seconds')
+    setup.add_argument('--category', choices=CATEGORIES)
     commands.add_parser('report')
     commands.add_parser('run').add_argument('group')
     args = parser.parse_args()
@@ -194,28 +246,24 @@ def main():
         command = ['bash', 'scripts/dev/checks.sh', args.group]
         if args.group == 'manifest':
             command = [sys.executable, '-IB', 'tests/version-manifest.py']
-        estimate = runpy.run_path(str(DEV/'matrix.py'))['COST'].get(args.group, 1)
-        return run(directory, record, args.group, command, estimate)
+        matrix = runpy.run_path(str(DEV/'matrix.py'))
+        estimate = matrix['COST'].get(args.group, 1)
+        category = matrix['category'](args.group) if 'category' in matrix else None
+        return run(directory, record, args.group, command, estimate, category)
     sp.run([sys.executable, '-IB', DEV/'authority.py', '--hook', 'verify'], check=True, stdout=sp.DEVNULL)
     sample = snapshot(root, record)
     with ledger(directory, record) as state:
         if args.action == 'set':
             elapsed = time.time()-record['review']['started']
-            if (state['running'] or args.seconds < max(1,state['development']) or args.spent < 0
-                    or args.seconds+args.spent+state['spent'] > elapsed):
-                raise ValueError('Use cumulative active development seconds, excluding checks and waits')
-            state['development'] = args.seconds
-            state['spent'] += args.spent
+            effort(state, elapsed, args.worker, args.seconds, args.preparation)
+            if not 0 <= args.spent <= elapsed:
+                raise ValueError('Invalid external duration')
+            if args.spent:
+                state['runs'].append(dict(group='external', seconds=args.spent,
+                                          category=args.category, result='unreported'))
+                state['spent'] += args.spent
         state.setdefault('samples', []).append(sample)
-        left = allowance(state, time.monotonic())
-        dev = state['development']
-        failed = sum(item['result'] != 0 for item in state['runs'])
-        print(f'Development {dev}s. Checks {dev-left:.2f}s. Remaining {left:.2f}s. '
-              f'Attempts {len(state["runs"])}. Failures {failed}. Active {len(state["running"])}.')
-        if left <= .2*dev:
-            notice('80% threshold reached or budget unavailable')
-        if left < 0:
-            return 1
+        report(state, time.monotonic())
 
 
 if __name__ == '__main__':

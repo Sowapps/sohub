@@ -5,9 +5,8 @@ from pathlib import Path
 import runpy
 import tempfile
 import sys
-import time
 import io
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 import unittest
 from unittest.mock import patch
 import uuid
@@ -132,30 +131,65 @@ clock = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/chec
 
 
 class CheckTime(unittest.TestCase):
+    def test_effort_per_contributor(self):
+        state = dict(spent=0, development=0, running={}, runs=[])
+        effort = clock['effort']
+        effort(state, 20, 'lead', 8, 6)
+        effort(state, 20, 'peer', 7, 9)
+        self.assertEqual(state['development'], 15)
+        self.assertEqual(clock['preparation_total'](state), 15)
+        with redirect_stderr(io.StringIO()) as warnings:
+            clock['analyze'](state, 20)
+        self.assertIn('Preparation must stay below', warnings.getvalue())
+        effort(state, 20, 'lead', 9, 6)
+        with redirect_stderr(io.StringIO()) as warnings:
+            clock['analyze'](state, 20)
+        self.assertEqual(warnings.getvalue(), '')
+        for dev, prep in [(8, 6), (9, 5), (15, 6)]:
+            self.assertRaises(ValueError, effort, state, 20, 'lead', dev, prep)
+        effort(state, 20, 'lead', 10, None)
+        self.assertIsNone(clock['preparation_total'](state))
+
     def test_overlap_failure_and_retry(self):
         state = dict(spent=0, development=30, running={}, runs=[])
+        clock['effort'](state, 40, 'lead', 30, 2)
         begin, finish = clock['begin'], clock['finish']
-        one, deadline, _ = begin(state, 10, 'first', 1)
-        two, other, _ = begin(state, 13, 'second', 1)
-        self.assertEqual(deadline, other)
+        one = begin(state, 10, 'first', 1, 'unit')
+        two = begin(state, 13, 'second', 1, 'integration')
+        self.assertIsNone(clock['durations'](state))
         finish(state, 18, one, 1)
         finish(state, 22, two, 0)
         self.assertEqual(state['spent'], 12)
-        self.assertRaises(ValueError, clock['forecast'], state, 23, ['a','b'], dict(a=10,b=10))
-        retry, end, _ = begin(state, 55, 'first', 2)
-        self.assertEqual(end, 73)
-        finish(state, 68, retry, 1)
-        self.assertRaises(ValueError, begin, state, 81, 'first', 1)
-        self.assertEqual(state['spent'], 25)
+        with redirect_stderr(io.StringIO()) as warnings, redirect_stdout(io.StringIO()) as out:
+            clock['forecast'](state, 23, ['a','b'], dict(a=10,b=10))
+            retry = begin(state, 55, 'first', 2, 'unit')
+            finish(state, 68, retry, 0)
+            extra = begin(state, 70, 'third', 7, 'functional')
+            finish(state, 76, extra, 0)
+            clock['report'](state, 77)
+        self.assertIn('High projected runtime', warnings.getvalue())
+        self.assertIn('Repeated groups 1', warnings.getvalue())
+        self.assertEqual(out.getvalue().splitlines(), [
+            'tests unitaires · 21.00 s', 'tests d’intégration · 9.00 s', 'tests fonctionnels · 6.00 s'])
 
-    def test_real_stop(self):
-        messages = io.StringIO()
-        with redirect_stderr(messages):
-            result = clock['supervise']([sys.executable,'-IB','-c','import time; time.sleep(30)'],
-                                        time.monotonic()+.2, .2)
-        self.assertEqual(result, 124)
-        self.assertIn('80%', messages.getvalue())
-        self.assertIn('incomplete', messages.getvalue())
+    def test_no_runtime_cutoff(self):
+        with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()) as warnings:
+            record = dict(plan='P', baseline='A', review=dict(started=1))
+            command = [sys.executable, '-IB', '-c', 'import time; time.sleep(.02); exit(3)']
+            result = clock['run'](Path(folder), record, 'slow', command, 60, 'unit')
+            self.assertEqual(result, 3)
+            self.assertIn('High runtime', warnings.getvalue())
+            with clock['ledger'](Path(folder), record) as state:
+                self.assertGreaterEqual(clock['durations'](state)['unit'], .02)
+
+    def test_unknown_history(self):
+        legacy = dict(spent=16, development=3, running={}, runs=[dict(group='old', seconds=16)])
+        self.assertIsNone(clock['preparation_total'](legacy))
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as out:
+            key = clock['begin'](legacy, 1, 'new', 1, 'functional')
+            clock['finish'](legacy, 2, key, 0)
+            clock['report'](legacy, 2)
+        self.assertEqual(out.getvalue().count('indisponible'), 3)
 
     def test_ledger(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -163,8 +197,11 @@ class CheckTime(unittest.TestCase):
             record = dict(plan='P', baseline='A', review=dict(started=1))
             with clock['ledger'](path, record) as state:
                 state['development'] = 2
+                state['spent'] = 1
             with clock['ledger'](path, record) as state:
                 self.assertEqual(state['development'], 2)
+                state['runs'].append(dict(seconds=3, category='unit'))
+                self.assertIsNone(clock['durations'](state))
             with self.assertRaises(ValueError), clock['ledger'](path, dict(record,baseline='B')):
                 pass
 
