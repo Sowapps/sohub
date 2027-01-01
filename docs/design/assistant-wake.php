@@ -7,7 +7,6 @@ declare(strict_types=1);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Réveil des assistants · Maquette</title>
 <style><?= file_get_contents(__DIR__.'/../../web/account.css') ?>
-.rows .wake { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; }
 </style>
 <main><section class="sheet" id="page-home">
 <div class="side"><div class="brand">Sowapps <span>Compte</span></div>
