@@ -130,6 +130,10 @@ $reply = $tool($token,Operation::Send,$answer);
 $f->check($reply['in_reply_to']===$first['id'], 'Exact parent');
 $f->check($latest()===['connection'=>'MCP authenticated','peer'=>'granted','wake'=>'not selected',
     'latest'=>'reply recorded'],'Report only fixed status labels');
+$expireTrial = fn ($key) => $f->sql("UPDATE message SET expires_at=now()-interval '1 second' WHERE id=?",[$key]);
+$expireTrial($first['id']);
+$f->check($latest()['latest']==='reply recorded','Deadline preserves a recorded reply');
+$f->sql('UPDATE message SET expires_at=? WHERE id=?',[$until,$first['id']]);
 $f->check($call(Operation::Inbox,['contact_point_id'=>$cloud->source])['items'][0]['text']==='Reply', 'Phone receives answer');
 $f->check($rpc($token,Operation::Send,$write('bypass',$send($peer,'GO')))['isError'], 'No direct send to agent');
 $peerWrite = $write('to.peer',['dialogue_id'=>$dialogue,'text'=>'GO']);

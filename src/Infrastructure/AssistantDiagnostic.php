@@ -35,10 +35,10 @@ final readonly class AssistantDiagnostic
                     WHEN n.attempts IS NOT NULL THEN 'attempts stopped'
                     ELSE 'subscribed' END AS wake,
                 CASE WHEN m.id IS NULL THEN 'no incoming message'
-                    WHEN m.expires_at<=now() THEN 'expired'
                     WHEN EXISTS (SELECT FROM message reply WHERE reply.in_reply_to=m.id
                         AND reply.source_id=ch.contact_id AND reply.target_id=r.phone_id) THEN 'reply recorded'
                     WHEN m.state IN ('received','read') THEN 'receipt recorded'
+                    WHEN m.expires_at<=now() THEN 'expired'
                     WHEN m.state='recorded' THEN 'waiting for receipt'
                     ELSE 'check delivery' END AS latest
             FROM (SELECT reg.*, rp.enabled FROM assistant_registration reg

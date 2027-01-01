@@ -86,6 +86,8 @@ $f->check($unread['message_id']===$signal['id'], 'Webhook acceptance does not ac
 $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]
     + $write('event.accept',['delivery_id'=>$unread['id']]));
 $f->check(!$tool($access,Operation::Inbox,['scope'=>'all'])['items'],'Only explicit receipt consumes the delivery');
+$expireTrial($signal['id']);
+$f->check($latest()['latest']==='receipt recorded','Deadline preserves an explicit receipt');
 $stop = $subscription;
 unset($stop['delivery']['secret']);
 foreach ([1,2] as $i) $f->check(isset($eventRpc($access,'events/unsubscribe',$stop)['result']),'Idempotent removal');
@@ -93,3 +95,5 @@ $call(Operation::Send,$send($subject->source,'Recover later'),202);
 $queue->tick();
 $f->check(count($receiver->attempts)===3 && count($tool($access,Operation::Inbox,['scope'=>'all'])['items'])===1,
     'No subscription required for recovery');
+$expireTrial($call(Operation::Send,$send($subject->source,'No receipt'),202)['id']);
+$f->check($latest()['latest']==='expired','Report an elapsed deadline on an unanswered message');
