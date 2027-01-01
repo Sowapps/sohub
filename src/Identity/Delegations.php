@@ -14,6 +14,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class Delegations
 {
     public const array TOOLS = ['devices' => Operation::Devices, 'contacts' => Operation::Contacts];
+    private const string CHAT_LIFETIME = "clock_timestamp() + interval '30 days'";
 
     public function __construct(private Database $db) {}
 
@@ -25,57 +26,66 @@ final readonly class Delegations
             || ($chat && ($chat['organization_id'] !== $org || !in_array('chat', $tools, true)))) {
             throw Fault::invalid();
         }
-        $owner = $this->db->run('SELECT c.* FROM web_login w JOIN access_context c ON c.id = w.context_id
-            WHERE w.login_id = ? AND c.actor_id = ? AND c.organization_id = ? AND c.revoked_at IS NULL
-            AND c.expires_at > clock_timestamp() AND c.source_id = coalesce(?::uuid, c.source_id)
-            ORDER BY c.expires_at DESC LIMIT 1 FOR SHARE',
-            [$user['id'], $user['actor_id'], $org, $chat['phone_id'] ?? null])->fetch(PDO::FETCH_ASSOC);
-        if (!$owner) {
-            throw Fault::denied();
+        if ($chat) {
+            $owner = ['id'=>$chat['phone_context'], 'budget_id'=>$chat['budget_id'],
+                'expires_at'=>$this->db->run('SELECT '.self::CHAT_LIFETIME)->fetchColumn()];
+        } else {
+            $owner = $this->db->run('SELECT c.* FROM web_login w JOIN access_context c ON c.id = w.context_id
+                WHERE w.login_id = ? AND c.actor_id = ? AND c.organization_id = ? AND c.revoked_at IS NULL
+                AND c.expires_at > clock_timestamp() AND c.source_id IS NOT NULL
+                ORDER BY c.expires_at DESC LIMIT 1 FOR SHARE',
+                [$user['id'], $user['actor_id'], $org])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
         }
-        $person = (new CurrentAccess($this->db))->current($owner['id']);
         $actor = (string) Uuid::v7();
         $id = (string) Uuid::v7();
         $this->db->run('INSERT INTO membership (organization_id, actor_id) VALUES (?,?)', [$org,$actor]);
         $context = $this->db->insert("INSERT INTO access_context (id, organization_id, actor_id, represented_id,
             client_id, session_id, delegation_id, channel, expires_at, budget_id)
             VALUES (:id,:org,:actor,:person,:client,:session,:consent,'assistant',:deadline,:budget)",
-            compact('org','actor','client') + ['person' => $person->actor, 'session' => (string) Uuid::v7(),
+            compact('org','actor','client') + ['person' => $user['actor_id'], 'session' => (string) Uuid::v7(),
                 'consent' => $id, 'deadline' => $owner['expires_at'], 'budget' => $owner['budget_id']]);
-        $this->db->run('INSERT INTO assistant_consent (id, owner_id, context_id, resource) VALUES (?,?,?,?)',
-            [$id, $person->id, $context, $resource]);
+        $this->db->run('INSERT INTO assistant_consent (id, owner_id, context_id, resource, account_login_id) VALUES (?,?,?,?,?)',
+            [$id, $owner['id'], $context, $resource, $chat ? $user['id'] : null]);
         if ($chat) {
-            $registration->reserve($chat, $person, $id, $context, $actor,
+            $registration->reserve($chat, $id, $context, $actor,
                 in_array('peer', $tools, true), in_array('events', $tools, true));
-        }
-        foreach ($chat ? [] : array_unique($tools) as $tool) {
-            $op = self::TOOLS[$tool];
-            if (!in_array($op, $person->operations, true)) {
-                throw Fault::denied();
+        } else {
+            $person = (new CurrentAccess($this->db))->current($owner['id']);
+            foreach (array_unique($tools) as $tool) {
+                $op = self::TOOLS[$tool];
+                if (!in_array($op, $person->operations, true)) {
+                    throw Fault::denied();
+                }
+                $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?)', [$context, $op->operation(), $op->major()]);
+                [$table,$field] = $op === Operation::Devices ? ['allowed_device','device_id'] : ['allowed_contact','contact_id'];
+                $this->db->run("INSERT INTO $table SELECT organization_id, ?, $field FROM $table WHERE context_id = ?",
+                    [$context, $person->id]);
             }
-            $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?)', [$context, $op->operation(), $op->major()]);
-            [$table,$field] = $op === Operation::Devices ? ['allowed_device','device_id'] : ['allowed_contact','contact_id'];
-            $this->db->run("INSERT INTO $table SELECT organization_id, ?, $field FROM $table WHERE context_id = ?",
-                [$context, $person->id]);
         }
-        (new Accounts($this->db))->event($person->actor, 'assistant_allowed', $id);
+        (new Accounts($this->db))->event($user['actor_id'], 'assistant_allowed', $id);
         return $id;
     }
 
-    public function check(string $id, string $session, string $client, string $org, string $resource): array
+    public function check(string $id, string $session, string $client, string $org, string $resource, bool $refresh = false): array
     {
-        $row = $this->db->run("SELECT c.id, c.expires_at AS deadline, r.redirect_uri, r.kind
+        $row = $this->db->run("SELECT c.id, c.expires_at AS deadline, r.redirect_uri, r.kind, a.account_login_id
             FROM assistant_consent a JOIN access_context c ON c.id = a.context_id AND c.delegation_id = a.id
             JOIN access_context owner ON owner.id = a.owner_id AND owner.actor_id = c.represented_id
             JOIN web_login w ON w.context_id = owner.id
-            JOIN login_session l ON l.id = w.login_id AND l.actor_id = owner.actor_id
-                AND l.revoked_at IS NULL AND l.deadline > clock_timestamp()
+            JOIN login_session l ON l.id = coalesce(a.account_login_id,w.login_id) AND l.actor_id = owner.actor_id
+                AND l.revoked_at IS NULL AND (l.deadline > clock_timestamp() OR (a.account_login_id IS NOT NULL AND ?::boolean))
             JOIN relying_party r ON r.id = c.client_id AND r.enabled AND r.kind = 'assistant'
-            WHERE a.id = ? AND w.login_id = ? AND c.client_id = ? AND c.organization_id = ? AND a.resource = ?
-            AND owner.organization_id = c.organization_id AND owner.expires_at > clock_timestamp()
-            AND owner.revoked_at IS NULL FOR SHARE", [$id, $session, $client, $org, $resource])->fetch(PDO::FETCH_ASSOC);
+            WHERE a.id = ? AND l.id = ? AND c.client_id = ? AND c.organization_id = ? AND a.resource = ?
+            AND owner.organization_id = c.organization_id AND (a.account_login_id IS NOT NULL OR owner.expires_at > clock_timestamp())
+            AND owner.revoked_at IS NULL FOR SHARE",
+            [$refresh ? 'true' : 'false', $id, $session, $client, $org, $resource])->fetch(PDO::FETCH_ASSOC);
         if (!$row || !(new CurrentAccess($this->db))->current($row['id'])->operations) {
             throw Fault::denied();
+        }
+        if ($refresh && $row['account_login_id']) {
+            $row['deadline'] = $this->db->run('UPDATE access_context SET expires_at='.self::CHAT_LIFETIME.'
+                WHERE id=? AND revoked_at IS NULL AND expires_at>clock_timestamp() RETURNING expires_at',
+                [$row['id']])->fetchColumn() ?: throw Fault::denied();
         }
         return $row;
     }

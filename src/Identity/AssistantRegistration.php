@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Identity;
 
 use PDO;
-use Sowapps\SoHub\Application\{AssistantRights, Context};
-use Sowapps\SoHub\Infrastructure\{Database, SessionWindow};
+use Sowapps\SoHub\Infrastructure\{CurrentAccess, Database, SessionWindow};
 use Sowapps\SoHub\Protocol\Fault;
 use Symfony\Component\Uid\Uuid;
 
@@ -22,7 +21,7 @@ final readonly class AssistantRegistration
             throw Fault::invalid();
         }
         return $this->db->transaction(function () use ($callback, $organization, $phone, $peer) {
-            $owner = $this->peer($organization, $phone, $peer)['actor_id'];
+            $owner = $this->peer($organization, $phone, $peer)['actor_id'] ?? throw Fault::denied();
             $client = $this->db->insert("INSERT INTO relying_party (id,name,redirect_uri,kind)
                 VALUES (:id,'ChatGPT',:callback,'assistant')", ['callback' => $callback]);
             $this->db->run('INSERT INTO assistant_registration VALUES (?,?,?,?,?)',
@@ -38,26 +37,31 @@ final readonly class AssistantRegistration
             ->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
         if ($row['owner_id'] !== $actor) throw Fault::denied();
+        $phone = $this->db->run('SELECT id, budget_id FROM assistant_phone
+            WHERE organization_id=? AND actor_id=? AND source_id=?
+            ORDER BY expires_at DESC, id DESC LIMIT 1 FOR SHARE',
+            [$row['organization_id'], $actor, $row['phone_id']])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
         $peer = $this->peer($row['organization_id'], $row['phone_id'], $row['peer_id']);
-        if ($peer['actor_id'] !== $actor) throw Fault::denied();
-        return $row + ['peer_name' => $peer['name']];
+        return $row + ['phone_context'=>$phone['id'], 'budget_id'=>$phone['budget_id'],
+            'peer_name'=>($peer['actor_id'] ?? null) === $actor ? $peer['name'] : null];
     }
 
     // Reserve an isolated principal at consent. Do not expose it on the phone
     // until the registered client has successfully redeemed the one-use code.
-    public function reserve(array $offer, Context $person, string $consent, string $context, string $actor,
+    public function reserve(array $offer, string $consent, string $context, string $actor,
         bool $peer, bool $events): void
     {
-        if (!$person->canChooseTiming() || $person->source !== $offer['phone_id']) throw Fault::denied();
+        if ($peer && $offer['peer_name'] === null) throw Fault::denied();
+        $rights = (new CurrentAccess($this->db))->chatRights($offer['phone_context'], $peer);
         $contact = $this->db->insert(<<<'SQL'
             INSERT INTO contact_point (id, organization_id, actor_id, instance_id, name, capabilities)
             VALUES (:id,:org,:actor,:instance,'ChatGPT','["text.receive.v1","text.reply.v1"]')
-            SQL, ['org'=>$person->organization, 'actor'=>$actor, 'instance'=>(string) Uuid::v7()]);
+            SQL, ['org'=>$offer['organization_id'], 'actor'=>$actor, 'instance'=>(string) Uuid::v7()]);
         $this->db->run('UPDATE access_context SET source_id=? WHERE id=?', [$contact, $context]);
         $this->db->run('INSERT INTO assistant_channel (consent_id,client_id,contact_id,peer_allowed,events_allowed)
             VALUES (?,?,?,?,?)', [$consent, $offer['client_id'], $contact, $peer ? 'true' : 'false', $events ? 'true' : 'false']);
-        $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)', [$person->organization, $context, $person->source]);
-        foreach (AssistantRights::select($person, $peer) as $op) {
+        $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)', [$offer['organization_id'], $context, $offer['phone_id']]);
+        foreach ($rights as $op) {
             $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?)', [$context, $op->operation(), $op->major()]);
         }
     }
@@ -72,8 +76,9 @@ final readonly class AssistantRegistration
         if (!$row) return;
         $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)',
             [$row['organization_id'], $row['phone_context'], $row['contact_id']]);
+        $this->share('a.id=? AND a.account_login_id IS NOT NULL', $consent);
         if (!$row['peer_allowed']) return;
-        $this->offer($row['client_id'], $row['owner_id']);
+        if ($this->offer($row['client_id'], $row['owner_id'])['peer_name'] === null) throw Fault::denied();
         $dialogue = $this->db->insert('INSERT INTO agent_dialogue
             (id,organization_id,owner_id,phone_id,first_id,second_id) VALUES (:id,:org,:owner,:phone,:contact,:peer)',
             ['org'=>$row['organization_id'], 'owner'=>$row['owner_id'], 'phone'=>$row['phone_id'],
@@ -81,32 +86,39 @@ final readonly class AssistantRegistration
         $this->db->run('UPDATE assistant_channel SET dialogue_id=? WHERE consent_id=?', [$dialogue,$consent]);
     }
 
-    // A cloud contact has no device of its own. Restore only a still-live
-    // grant issued from this same browser and phone, never by actor alone.
+    // A new view still needs the exact registered phone, account and hub.
+    // Older consents remain limited to the browser that issued them.
     public function restore(string $context): void
     {
-        $this->db->run(<<<'SQL'
+        $this->share('c.id=?', $context);
+    }
+
+    private function share(string $filter, string $id): void
+    {
+        $this->db->run(<<<SQL
             INSERT INTO allowed_contact
-            SELECT c.organization_id, c.id, ch.contact_id FROM access_context c
-            JOIN web_login current_login ON current_login.context_id=c.id
+            SELECT c.organization_id, c.id, ch.contact_id FROM assistant_phone c
             JOIN assistant_registration r ON r.organization_id=c.organization_id
                 AND r.phone_id=c.source_id AND r.owner_id=c.actor_id
             JOIN assistant_channel ch ON ch.client_id=r.client_id
             JOIN assistant_consent a ON a.id=ch.consent_id
-            JOIN access_context origin ON origin.id=a.owner_id AND origin.revoked_at IS NULL
-                AND origin.expires_at>clock_timestamp() AND origin.client_id=c.client_id
-            JOIN web_login original_login ON original_login.context_id=origin.id
-                AND original_login.device_hash=current_login.device_hash
+            JOIN assistant_phone origin ON origin.id=a.owner_id AND origin.client_id=c.client_id
+                AND origin.source_id=c.source_id AND origin.actor_id=c.actor_id AND origin.organization_id=c.organization_id
+                AND (a.account_login_id IS NOT NULL OR (origin.expires_at>clock_timestamp() AND origin.device_hash=c.device_hash))
+            JOIN app_grant g ON g.consent_id=a.id AND g.revoked_at IS NULL AND g.client_id=r.client_id
+                AND g.organization_id=r.organization_id AND g.login_id=coalesce(a.account_login_id,origin.phone_login)
             JOIN allowed_contact prior ON prior.context_id=origin.id AND prior.contact_id=ch.contact_id
             JOIN access_context cloud ON cloud.id=a.context_id AND cloud.revoked_at IS NULL
                 AND cloud.expires_at>clock_timestamp() AND cloud.source_id=ch.contact_id
+                AND cloud.delegation_id=a.id AND cloud.client_id=r.client_id AND cloud.represented_id=c.actor_id
             JOIN contact_point point ON point.id=ch.contact_id AND point.ended_at IS NULL
             JOIN relying_party client ON client.id=ch.client_id AND client.enabled
-            WHERE c.id=? ON CONFLICT DO NOTHING
-            SQL, [$context]);
+            WHERE c.expires_at>clock_timestamp() AND c.login_deadline>clock_timestamp() AND $filter
+            ON CONFLICT DO NOTHING
+            SQL, [$id]);
     }
 
-    private function peer(string $organization, string $phone, string $peer): array
+    private function peer(string $organization, string $phone, string $peer): ?array
     {
         return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'
             SELECT o.actor_id, p.name FROM owned o
@@ -116,6 +128,6 @@ final readonly class AssistantRegistration
             WHERE o.organization_id=? AND o.source_id=? AND o.contact=? AND o.closed IS NULL
                 AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=o.contact)
             FOR SHARE OF p, source, d
-            SQL, [$organization, $phone, $peer])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::denied();
+            SQL, [$organization, $phone, $peer])->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 }
