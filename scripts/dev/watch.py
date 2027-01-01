@@ -51,21 +51,36 @@ def alert(directory, record, reason):
     except FileExistsError:
         return
     print('ALERT',reason,'Review the current holder and run memory.py resume.',flush=True)
-    if reason != 'stalled' or 'contact' not in record['review']['budget']:
+    if reason != 'stalled':
         return
+    current = json.loads(POLICY['private'](directory/'active.json'))
+    contact = record['review']['budget'].get('contact')
+    if (not contact or current['review']['budget'].get('contact') != contact
+            or any(current[k] != record[k] for k in ('plan','baseline','holder','scope','approval'))):
+        return
+    record = current
     root = directory.parents[1]
     bridge = runpy.run_path(str(root/'scripts/dev/sohub-mcp.py'))
     call = bridge['call']
     BUDGET['authorize'](root,record)
     contact = record['review']['budget']['contact']
-    state = call('sohub_status',{})
-    if state['isError'] or 'Paired contact: '+contact not in state['content'][0]['text'].splitlines():
-        return
-    (root/'docs/agent.md').read_text()
-    if call('sohub_route',dict(contact=contact,final='automatic'))['isError']:
+    if not automatic_route(root,call,contact):
         return
     note = "Suivi interrompu depuis 20 minutes. Vérifie le terminal avant toute relance. Aucun travail n’a été rejoué."
     print(BUDGET['publish'](root,record,note,'continuity',call),flush=True)
+
+
+def automatic_route(root, call, contact):
+    """Standalone alerts cannot supply the incoming parent required by a channel."""
+    state = call('sohub_status',{})
+    guide = root/'docs/agent.md'
+    lines = state['content'][0]['text'].splitlines()
+    expected = f'Read {guide} and confirm this contact with sohub_route using final=automatic.'
+    if (state['isError'] or 'Paired contact: '+contact not in lines or expected not in lines
+            or any('using final=post.' in line for line in lines)):
+        return False
+    guide.read_text()
+    return not call('sohub_route',dict(contact=contact,final='automatic'))['isError']
 
 
 def monitor(directory, record, pid):

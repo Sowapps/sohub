@@ -1,5 +1,8 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 import json
+import subprocess as sp
+import sys
+from unittest.mock import Mock
 from pathlib import Path
 import runpy
 import tempfile
@@ -16,7 +19,16 @@ with tempfile.TemporaryDirectory() as tmp:
     assert observe(directory,record,True,1200)=='running'
     assert observe(directory,record,True,1201)=='stalled'
     assert observe(directory,record,False,4)=='exited'
-    watch['alert'](directory,record,'exited')
+    with sp.Popen([sys.executable,'-c','pass']) as child:
+        watch['monitor'](directory,record,child.pid)
+    (directory/'docs').mkdir()
+    guide = directory/'docs/agent.md'
+    guide.write_text('Read guide')
+    for mode in ('post','automatic'):
+        status = f'Paired contact: test\nRead {guide} and confirm this contact with sohub_route using final={mode}.'
+        call = Mock(side_effect=[dict(isError=False,content=[dict(text=status)]),dict(isError=False)])
+        assert watch['automatic_route'](directory,call,'test') == (mode=='automatic')
+        assert call.call_count == (2 if mode=='automatic' else 1)
     watch['alert'](directory,record,'stalled')
     assert (directory/'PLAN.alarm').read_text().startswith('exited ')
     active.write_text(json.dumps(dict(record,baseline='replacement')))
