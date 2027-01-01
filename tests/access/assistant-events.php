@@ -9,13 +9,25 @@ use Sowapps\SoHub\Protocol\Operation;
 use Symfony\Component\HttpFoundation\Request;
 
 $environment = [];
-foreach (['SOHUB_EVENT_CALLBACK_ORIGIN','SOHUB_PUSH_KEY'] as $name) $environment[$name] = getenv($name);
+foreach (['SOHUB_EVENT_CALLBACK_ORIGIN','SOHUB_EVENT_CALLBACK_DOMAINS','SOHUB_PUSH_KEY'] as $name) {
+    $environment[$name] = getenv($name);
+}
 try {
     putenv('SOHUB_PUSH_KEY='.base64_encode(random_bytes(32)));
+    putenv('SOHUB_EVENT_CALLBACK_DOMAINS');
     foreach ([''=>false,'https://events.example.org/'=>false,'https://events.example.org'=>true] as $origin=>$valid) {
         putenv('SOHUB_EVENT_CALLBACK_ORIGIN='.$origin);
         $f->check((AssistantSubscriptions::configured($store)!==null)===$valid,'Isolate optional event configuration');
     }
+    putenv('SOHUB_EVENT_CALLBACK_ORIGIN=');
+    foreach (['example.org, service.example.net'=>true,'*.example.org'=>false,'com'=>false,
+        'example.org,'=>false,'example.org,https://example.net'=>false,'127.0.0.1'=>false] as $domains=>$valid) {
+        putenv('SOHUB_EVENT_CALLBACK_DOMAINS='.$domains);
+        $f->check((AssistantSubscriptions::configured($store)!==null)===$valid,'Explicit event domain list');
+    }
+    putenv('SOHUB_EVENT_CALLBACK_ORIGIN=https://bad.example.org/');
+    putenv('SOHUB_EVENT_CALLBACK_DOMAINS=example.org');
+    $f->check(AssistantSubscriptions::configured($store)===null,'Invalid origin never falls back to domains');
 } finally {
     foreach ($environment as $name=>$value) putenv($value===false ? $name : $name.'='.$value);
 }
@@ -32,10 +44,22 @@ $receiver = new class implements Callback {
         return [$this->status,json_encode(['challenge'=>$this->echo ? ($data['challenge'] ?? '') : 'wrong'])];
     }
 };
-$destination = new AssistantCallback('https://events.example.org');
+$destination = new AssistantCallback('https://events.example.org','example.org');
+$dynamic = new AssistantCallback('','example.org, service.example.net');
+$f->check($destination->trustedHost('https://events.example.org/path')==='events.example.org'
+    && !$destination->trustedHost('https://sub.events.example.org/path')
+    && !$destination->trustedHost('https://example.org/path'),'Explicit origin stays exact');
+foreach (['example.org','eu.events.example.org','service.example.net'] as $host) {
+    $f->check($dynamic->trustedHost('https://'.$host.'/mcp-events/callback_123?a=1&b=%2F')===$host,
+        'Accept the provider domain and its subdomains');
+}
 foreach (['http://events.example.org/path','https://events.example.org@localhost/path',
-    'https://127.0.0.1/path','https://events.example.org:8080/path','https://events.example.org/path#bad'] as $url) {
-    $f->check($destination->post($url,[],'')===[0,''],'Invalid destination refused without connection');
+    'https://127.0.0.1/path','https://events.example.org:8080/path','https://events.example.org/path#bad',
+    'https://notexample.org/path','https://events.example.org.invalid/path','https://example.net/path',
+    'https://user@events.example.org/path','https://events..example.org/path','https://events.example.org./path'] as $url) {
+    $f->check(!$destination->trustedHost($url) && !$dynamic->trustedHost($url)
+        && $destination->post($url,[],'')===[0,''] && $dynamic->post($url,[],'')===[0,''],
+        'Invalid destination refused without connection');
 }
 $subscriptions = new AssistantSubscriptions($store,new AssistantNotification($receiver),random_bytes(32));
 $queue = new AssistantWakeQueue($store,$subscriptions);
@@ -72,7 +96,12 @@ $f->check($subscribe($subscription)['result']['id']===$accepted['id'] && count($
 $record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
 $f->check(!str_contains($record,'fixture') && !str_contains($record,base64_encode($signing)),'Callback and key sealed');
 $signal = $call(Operation::Send,$send($subject->source,'Private words'),202);
+$owner = $f->sql('SELECT owner_id FROM assistant_consent WHERE id=?',[$subject->delegation])->fetchColumn();
+$deadline = $f->sql('SELECT expires_at FROM access_context WHERE id=?',[$owner])->fetchColumn();
+$f->sql('UPDATE access_context SET expires_at=clock_timestamp() WHERE id=?',[$owner]);
 $queue->tick();
+$f->sql('UPDATE access_context SET expires_at=? WHERE id=?',[$deadline,$owner]);
+$f->check(count($receiver->attempts)===3,'Account wake survives natural expiry of its phone view');
 [$headers,$body] = $receiver->attempts[2];
 $event = json_decode($body,true,flags:JSON_THROW_ON_ERROR);
 $timestamp = substr($headers[2],strlen('webhook-timestamp: '));
@@ -90,6 +119,12 @@ $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]
 $f->check(!$tool($access,Operation::Inbox,['scope'=>'all'])['items'],'Only explicit receipt consumes the delivery');
 $expireTrial($signal['id']);
 $f->check($latest()['latest']==='receipt recorded','Deadline preserves an explicit receipt');
+$leased = ['id'=>$accepted['id'],'sealed'=>$record,'context'=>$subject->id,
+    'message_id'=>$signal['id'],'occurred'=>$event['timestamp']];
+$f->sql('UPDATE assistant_channel SET events_allowed=false WHERE consent_id=?',[$subject->delegation]);
+$f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===3,
+    'Event withdrawal between claim and dispatch blocks the leased callback');
+$f->sql('UPDATE assistant_channel SET events_allowed=true WHERE consent_id=?',[$subject->delegation]);
 $stop = $subscription;
 unset($stop['delivery']['secret']);
 foreach ([1,2] as $i) $f->check(isset($eventRpc($access,'events/unsubscribe',$stop)['result']),'Idempotent removal');
