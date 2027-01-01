@@ -23,9 +23,11 @@ $receiver = new class implements Callback {
     public array $attempts = [];
     public int $status = 200;
     public bool $echo = true;
+    public ?Closure $duringSend = null;
     public function post(string $url, array $headers, string $body): array
     {
         $this->attempts[] = [$headers,$body];
+        if ($this->duringSend) ($this->duringSend)();
         $data = json_decode($body,true,flags:JSON_THROW_ON_ERROR);
         return [$this->status,json_encode(['challenge'=>$this->echo ? ($data['challenge'] ?? '') : 'wrong'])];
     }

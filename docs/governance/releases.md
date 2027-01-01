@@ -10,6 +10,12 @@ wake observations separate from implementation. No stable publication.
 The [wider assistant request](../spec/target/access.md#ac-006-personal-assistant-without-a-running-workstation)
 remains unassigned outside this experiment.
 
+Implementation reaches 30 of 30 (100%) for the SoHub side. The
+[qualification cases](acceptance.md#private-assistant) cover isolated
+credentials and a simulated destination. Access from the intended workspace,
+assistant identity, phone display and automatic wake remain unverified.
+There is no Android source change or new installation requirement.
+
 ## v1.3.0-r8 · Documents and progress
 
 31 December 2026 · Starting from r7, three added journeys bring the baseline to 24 of 27 (89%). The candidate implements 27 of 27 (100%) through [chat documents](../protocol/chat-documents.md), authorized retrieval by [local and remote agents](../agent.md) and [sharing into one Android draft](../spec/current/mobile.md#sharing-into-a-draft). These are compatible additions to the 1.3 line. Corrected progress rendering, proportionate checks and profile isolation do not add journeys. No stable publication.

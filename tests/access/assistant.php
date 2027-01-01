@@ -161,4 +161,5 @@ $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='message
 $f->check(!in_array(Operation::Message,$f->registry->visible($id),true),'A group never implicitly adds a missing right');
 require __DIR__.'/assistant-recovery.php';
 require __DIR__.'/assistant-events.php';
+require __DIR__.'/assistant-incidents.php';
 require __DIR__.'/assistant-withdrawal.php';

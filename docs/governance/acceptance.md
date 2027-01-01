@@ -1,5 +1,20 @@
 # Acceptance cases
 
+## Private assistant
+
+| Scenario | Expected result | Counterexample |
+| --- | --- | --- |
+| [Private entry](../../tests/assistant-tunnel.py) | Local discovery and S256 exchange use dedicated routes. | Ambiguous headers and mismatched clients cannot enter. |
+| [Identity and dialogue](../../tests/access/assistant.php) | The phone and exact peer receive distinct correlated text. | No directory, implicit peer rights, cross-parent reply or approval from a peer. |
+| [Recovery](../../tests/access/assistant-recovery.php) | Replay preserves identity. Cursor and size boundaries preserve ordered entries. | A different browser or changed request cannot take over. |
+| [Events](../../tests/access/assistant-events.php) | A signed reference reaches a simulated receiver. | A wrong challenge fails. HTTP success does not count as receipt. |
+| [Combined incidents](../../tests/access/assistant-incidents.php) | Retrying with a rotated key preserves the event ID. | Late receipt, self-send, withdrawn grants and permanent payload failures cannot trigger further retries. |
+| [Withdrawal](../../tests/access/assistant-withdrawal.php) | Closing a peer leaves personal chat usable. | Erasure removes subscriptions and revoked clients lose access. |
+
+Run the assistant group in a disposable database with `php tests/access.php --assistant`.
+Complete the [live checks](../assistant.md#phone-trial-with-the-workstation-off)
+separately. No isolated result establishes provider support.
+
 ## Documents and progress
 
 | Scenario | Expected result | Counterexample |

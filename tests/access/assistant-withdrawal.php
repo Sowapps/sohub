@@ -19,8 +19,12 @@ $f->check($rpc($access,Operation::PeerSend,$write('ended.peer',['dialogue_id'=>$
 $f->check($tool($access,Operation::Inbox,['scope'=>'all'])['items']!==[], 'Personal inbox remains available');
 $call(Operation::Send,$send($subject->source,'Withdraw before next tick'),202);
 $credentials = new Delegations($store);
+$beforeWithdraw = count(array_filter($diagnostic->inspect($client)['grants'],
+    fn ($row) => $row['connection']==='withdrawn' && $row['peer']==='withdrawn'));
 $credentials->withdraw($login,$subject->delegation);
-$f->check($latest()['connection']==='withdrawn' && $latest()['peer']==='withdrawn',
+$withdrawn = array_filter($diagnostic->inspect($client)['grants'],
+    fn ($row) => $row['connection']==='withdrawn' && $row['peer']==='withdrawn');
+$f->check(count($withdrawn)===$beforeWithdraw+1,
     'Retired grants do not appear active');
 $queue->tick();
 $f->check(!$exists($personalId) && count($receiver->attempts)===$before,'Withdrawal removes pending wake');
@@ -38,12 +42,16 @@ $f->check((bool)$f->sql('SELECT revoked_at FROM agent_dialogue WHERE id=?',[$dia
 $rpc($token,Operation::History,[],401);
 $f->sql("UPDATE access_context SET expires_at=now()-interval '1 second' WHERE id=?",[$id]);
 $call(Operation::Send,$send($context->source,'Expired'),404);
+$active = $redeem(['chat','events']);
+$last = $eventRpc($active['access_token'],'events/subscribe',$subscription)['result']['id'];
+$f->check($exists($last),'Subscription exists just before account closure');
 $f->sql('UPDATE person_access SET super_administrator=true WHERE actor_id=?',[$f->id('second')]);
 $f->sql('INSERT INTO organization_administrator VALUES (?,?)',[$org,$f->id('second')]);
 $f->sql('UPDATE person_access SET usable=false WHERE actor_id=?',[$actor]);
 $retention = array_fill_keys($f->sql('SELECT organization_id FROM membership WHERE actor_id=?',[$actor])
     ->fetchAll(PDO::FETCH_COLUMN),0);
 (new Erasure($store))->execute($actor,$retention,true);
+$f->check(!$exists($last),'Erasure removes an active subscription');
 $f->check(!$f->sql('SELECT 1 FROM assistant_registration WHERE client_id=?',[$client])->fetchColumn()
     && !$f->sql('SELECT enabled FROM relying_party WHERE id=?',[$client])->fetchColumn(),
     'Erasure retires the client and removes phone binding');
