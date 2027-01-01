@@ -114,6 +114,8 @@ def report(root, directory, record):
     rows = history(directory,record)
     missing = set(gaps(root,rows))
     print(record['plan'],scope['card']['title'],record['version'])
+    if (directory/(record['plan']+'.alarm')).exists():
+        print('ALERT recorded. Inspect the last progress marker and prior receipt before resuming.')
     retired = {row['replaces'] for row in rows}
     for item in rows:
         state = 'Superseded' if item['key'] in retired else 'Recorded'

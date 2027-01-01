@@ -11,6 +11,7 @@ import runpy
 import stat
 import subprocess as sp
 import sys
+import time
 
 DEV = Path(__file__).resolve().parent
 ROOT = DEV.parents[1]
@@ -97,6 +98,12 @@ def listing(root=ROOT):
 def gate():
     """The holder needs an active plan with the agents scope. Raises when refused."""
     sp.run([sys.executable,'-IB',str(DEV/'authority.py'),'agents'],check=True,capture_output=True,timeout=30)
+    watch = runpy.run_path(str(DEV/'watch.py'))
+    meter = watch['BUDGET']['EFFORT']
+    record = meter['record_for'](ROOT)
+    if 'continuity' in record['scope']:
+        report = meter['collect'](ROOT,record,record['review']['started'],time.time())
+        watch['check_capacity'](report, record)
 
 
 def prepare(name, root=ROOT, authorize=gate):

@@ -79,7 +79,7 @@ def authorize(root, record):
 
 
 def publish(root, record, text, kind, call, gate=authorize):
-    if (kind not in ('alert','report') or not text or 'mobile' not in record['scope']
+    if (kind not in ('alert','report','continuity') or not text or 'mobile' not in record['scope']
             or record['approval'] != 'GO' or not EFFORT['KEY'].fullmatch(record['plan'])):
         raise ValueError()
     contact = EFFORT['identity'](settings(record)['contact'])
