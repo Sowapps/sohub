@@ -84,6 +84,13 @@ observations establish one working exchange through the connection.
 They cannot identify an individual assistant sharing it, prove ongoing availability
 or establish display on the phone.
 
+## Separate agent offer
+
+The [replacement command](../../assistant-peer.md) verifies that the former
+contact ended. The new candidate can be offered for future consent. The
+original personal conversation, its subscription and grants stay separate.
+[Check the refusal and the offer](../../../tests/access/assistant-peer.php).
+
 ## Assistant withdrawal
 
 The owner can end only the named peer exchange or withdraw the whole grant.

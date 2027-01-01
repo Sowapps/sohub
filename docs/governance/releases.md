@@ -7,6 +7,10 @@ Wake recovery, ordinary message lifetime, late phone delivery, bounded recovery
 feedback and authorized peer exchange. Separate implementation from provider
 renewal, proof on a physical phone and permission to open a live peer conversation.
 See [AC-008](../spec/target/access.md#ac-008-private-assistant-connection).
+Implementation reaches 41/41 (100%). See [ordinary text and legacy replies](../spec/current/conversation.md#sending-and-replying)
+and [separate consent](../spec/current/access.md#separate-agent-offer).
+Browser checks cover offline, recovery, loss of access and expiry. The actual
+phone and the renewed provider exchange need separate observations. No APK change.
 
 ## v1.3.0-r11 · Assistant wake
 

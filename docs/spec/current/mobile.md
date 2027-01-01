@@ -1,5 +1,9 @@
 # Web, Android and speech
 
+## Reading interrupted messages
+
+The [phone recovery view](../../design/message-recovery.md) gives pending text a bounded wait, uses the last available message and offers a retry only on a recoverable row. An expired or inaccessible message, a revoked context and a network interruption have different outcomes. A retry never sends another reply. Check [both languages](../../../tests/access/message-recovery.cjs).
+
 ## Mobile navigation and feedback · v1.3.0-r6
 
 - Delivered: MB-005

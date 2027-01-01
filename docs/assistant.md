@@ -205,7 +205,8 @@ group appears. Personal-only access must never list the peer tools.
 [Wake policy](../src/Infrastructure/assistant-wake.json) sets the subscription
 cap, verification cache, secret overlap, callback timeout, worker lease and
 retry limits. Durations use seconds. Validate the lease against the callback
-timeout and the cache against the subscription cap. The account deadline
+timeout and the cache against the subscription cap. Invalid wake settings
+disable the optional callback path while the inbox remains available. The account deadline
 always wins. An unanswered callback remains distinct from an acknowledgement.
 See [event cases](../tests/access/assistant-events.php).
 

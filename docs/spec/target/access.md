@@ -65,16 +65,14 @@ Resolve the actor, represented person, client and organization from verified aut
 ## AC-008 Private assistant connection
 
 - Status: approved
-- Horizon: v1.3.0-r11
+- Horizon: v1.3.0-r12
 - Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)
 - Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
 
-The r12 follow-up covers unattended renewal gaps, durable ordinary replies,
-retrieval after absence, a bounded loading state and a separately authorized
-peer trial. A technical write deadline cannot silently become the lifetime
-of a chat message. Keep sender-selected expiry and decision deadlines distinct.
-Show a lapsed subscription separately from a first subscription. A renewed
-destination may recover unsent references only with its original authority.
+Check the [r12 recovery path](../current/conversation.md#sending-and-replying)
+on the original phone and the separate agent option after explicit approval.
+A retired offer must never transfer prior permission. A repeatable live test
+from an agent needs a granted dialogue and a subscription on that stream.
 
 For [r11 wake](../decisions-2027-01-01.md#event-delivery-on-an-existing-connection)
 on the r10 connection, retain the two isolated provider configurations.
