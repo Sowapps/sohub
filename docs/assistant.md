@@ -124,3 +124,13 @@ receipt and correlated response before claiming the assistant actually ran.
 If a provider cannot subscribe, the connection can still read on demand.
 The isolated [adapter test](../tests/access/assistant-events.php) uses no
 external receiver. It does not certify DNS, TLS or provider capabilities.
+
+## Stop the trial
+
+End the named exchange in session settings to stop only peer communication.
+Withdraw the assistant in the account's consent list to close both routes.
+Provider token revocation also ends the grant. After withdrawal, verify
+that the old client cannot list tools, renew, read or write, that no new
+callback starts and that the phone cannot send to the old contact.
+A completed transfer and a request already on the wire cannot be recalled.
+Other grants remain independent. Closing the grant does not erase history.

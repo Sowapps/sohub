@@ -104,6 +104,15 @@ final readonly class Erasure
         foreach (['web_login', 'authorization_code', 'app_grant'] as $table) {
             $one("DELETE FROM $table WHERE login_id IN ($logins)");
         }
+        // Remove the registered channel before its consent and peer history.
+        // Retire its dedicated client so it cannot fall back to directory consent.
+        $one('UPDATE relying_party SET enabled=false WHERE id IN
+            (SELECT client_id FROM assistant_registration WHERE owner_id=?)');
+        $one('UPDATE contact_point SET ended_at=coalesce(ended_at,now()) WHERE id IN
+            (SELECT contact_id FROM assistant_channel JOIN assistant_registration USING(client_id) WHERE owner_id=?)');
+        $one('DELETE FROM assistant_channel ch USING assistant_registration r
+            WHERE ch.client_id=r.client_id AND r.owner_id=?');
+        $one('DELETE FROM assistant_registration WHERE owner_id=?');
         $this->db->run("DELETE FROM assistant_consent WHERE owner_id IN ($affected) OR context_id IN ($affected)");
         foreach (['password_recovery', 'app_permission', 'login_session', 'login_event', 'message_timing', 'quota_reading', 'quota_alert', 'session_filed'] as $table) {
             $one("DELETE FROM $table WHERE actor_id = ?");

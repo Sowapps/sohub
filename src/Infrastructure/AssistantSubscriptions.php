@@ -110,7 +110,9 @@ final readonly class AssistantSubscriptions implements AssistantEvents
             JOIN access_context owner ON owner.id=a.owner_id
             WHERE s.id=? AND s.sealed=? AND s.expires_at>clock_timestamp() AND c.id=?
             AND c.revoked_at IS NULL AND c.expires_at>clock_timestamp() AND owner.revoked_at IS NULL
-            AND owner.expires_at>clock_timestamp()', [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
+            AND owner.expires_at>clock_timestamp()
+            AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=c.source_id)',
+            [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
         if (!$valid) return 0;
         return $this->sender->deliver($job['id'],$this->open($job['id'],$job['sealed']),
             $job['message_id'],$job['occurred']);

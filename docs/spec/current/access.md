@@ -58,3 +58,12 @@ The [queue](../../../src/Infrastructure/AssistantWakeQueue.php) sends
 message references. [Local checks](../../../tests/access/assistant-events.php)
 distinguish transport acceptance from actual receipt. Provider installation
 and an external wake are outstanding.
+
+## Assistant withdrawal
+
+The owner can end only the named peer exchange or withdraw the whole grant.
+The former removes its wake destination and leaves personal chat usable.
+The latter invalidates the tokens, removes both wake destinations and
+blocks new deliveries, including from an existing phone session. Expiry
+also blocks delivery. [Isolated withdrawal and account erasure](../../../tests/access/assistant-withdrawal.php)
+cover the two paths. A request already transmitted cannot be recalled.

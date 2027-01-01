@@ -81,6 +81,7 @@ with the actual provider and test both peer choices on the phone.
 Verify the [optional wake](../current/access.md#optional-assistant-wake)
 in the target workspace, including the provider's callback destination.
 Distinguish callback acceptance from a real turn and its answer.
+Repeat [withdrawal](../current/access.md#assistant-withdrawal) on the connected provider and phone.
 
 ## AC-007 Provider connection and wake experiment
 
