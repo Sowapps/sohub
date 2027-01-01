@@ -24,7 +24,7 @@ final class ConversationDirectory
                 UNION
                 SELECT p.id, f.contact, false FROM family f JOIN page p ON p.id=f.head WHERE f.contact<>f.head
             SQL : '';
-        $origin = PendingReceipt::ORIGIN;
+        $origin = PendingReceipt::origin();
         $available = PendingReceipt::AVAILABLE;
         $recoverable = PendingReceipt::RECOVERABLE;
         return <<<SQL

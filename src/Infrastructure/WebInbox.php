@@ -36,7 +36,7 @@ final readonly class WebInbox
         $after = $newest ? 'ffffffff-ffff-ffff-ffff-ffffffffffff' : '00000000-0000-0000-0000-000000000000';
         $direction = $newest ? 'DESC' : 'ASC';
         $comparison = $newest ? '<' : '>';
-        $origin = PendingReceipt::ORIGIN;
+        $origin = PendingReceipt::origin();
         $available = PendingReceipt::AVAILABLE;
         $recoverable = PendingReceipt::RECOVERABLE;
         $question = $alertsOnly ? "jsonb_exists(m.content, 'form')" : 'false';

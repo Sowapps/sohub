@@ -8,18 +8,22 @@ namespace Sowapps\SoHub\Infrastructure;
 // Only the locked sender check in WebInbox can authorize actual delivery.
 final class PendingReceipt
 {
-    public const string ORIGIN = <<<'SQL'
+    public static function origin(): string
+    {
+        $alive = CurrentAccess::alive('origin');
+        return <<<SQL
         JOIN access_context origin ON origin.id=a.context_id AND origin.revoked_at IS NULL
             AND origin.organization_id=m.organization_id AND origin.actor_id=m.actor_id
             AND origin.represented_id IS NOT DISTINCT FROM m.represented_id AND origin.client_id=m.client_id
             AND origin.session_id=a.session_id AND origin.delegation_id IS NOT DISTINCT FROM a.delegation_id
-            AND origin.channel=m.channel AND origin.expires_at>statement_timestamp() AND origin.source_id=m.source_id
+            AND origin.channel=m.channel AND $alive AND origin.source_id=m.source_id
         JOIN allowed_contact destination ON destination.context_id=origin.id AND destination.contact_id=m.target_id
         JOIN allowed_operation op ON op.context_id=origin.id AND op.operation=m.operation AND op.major=m.major
         JOIN contact_point peer ON peer.id=m.source_id AND peer.ended_at IS NULL
         JOIN membership author ON author.organization_id=peer.organization_id AND author.actor_id=peer.actor_id AND author.enabled
         LEFT JOIN device host ON host.id=peer.device_id
         SQL;
+    }
 
     public const string AVAILABLE = <<<'SQL'
         host.revoked_at IS NULL
@@ -30,7 +34,7 @@ final class PendingReceipt
     // A history hint only. WebInbox locks the delivery and rechecks both parties on receipt.
     public static function retryHint(): string
     {
-        $origin = self::ORIGIN;
+        $origin = self::origin();
         $available = self::AVAILABLE;
         $late = self::RECOVERABLE;
         return <<<SQL
