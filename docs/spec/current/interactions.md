@@ -4,6 +4,14 @@
 
 ## Requests and reports
 
+The personal assistant's [account settings](../../design/assistant-content.html#assistants)
+separate questions and plans from [document access](../../assistant-documents.md).
+Both start disabled and apply to the shared connection. An enabled author can
+ask a question, publish a plan or close its own card. Only the recipient can
+submit a structured decision. [Checks](../../../tests/access/assistant-forms.php)
+cover a linked question, obsolete cards, replay and withdrawn consent. Peer
+text never conveys a decision. A previously downloaded copy cannot be recalled.
+
 The [independent lot contract](../../protocol/operations.md#independent-lot-reports) separates plan and lot completion and checks measured progress against authored reports. The [browser](../../../tests/access/lots.cjs) keeps simultaneous work distinct from a missing final report. [Session guide reads](../../protocol/device-guides.md#client-and-assistant-retrieval) return the personal device’s selected plan and night editions through the existing task reader. Check [withdrawal and isolation](../../../tests/access/actions.php) and [closure](../../../tests/access/operations.php).
 
 A question, [typed form](../../protocol/forms.md), [plan preview](../../protocol/plans.md) and approval request have different effects. Preview is read-only. An actionable plan offers one immediate GO for the exact revision and can explicitly offer a separate night choice. Comments use chat. A replaced plan cannot win a new decision. An external resolution refers to the original request. [Plan validation](../../../src/Protocol/Plan.php) and [form validation](../../../src/Protocol/Form.php) bind answers to declared fields and stable values. Files follow the [reception rules](reception.md). Check [plans](../../../tests/access/plan.php), [resolution](../../../tests/access/resolution.php) and [answers](../../../tests/access/forms.php).

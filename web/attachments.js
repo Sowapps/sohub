@@ -7,7 +7,8 @@ const attachments = (() => {
     const dialog = document.querySelector('#mediaDialog');
     let shown = '';
     const allowed = chat => chat.point.capabilities.includes('image.receive.v1');
-    const documentsAllowed = point => point.capabilities.includes('send.device.v1');
+    const documentsAllowed = point => point.capabilities.includes('send.device.v1')
+        || point.capabilities.includes('documents.receive.v1');
     const supported = (point,files) => files.every(file=>file.document
         ? documentsAllowed(point) : point.capabilities.includes('image.receive.v1'));
     const steerable = chat => chat.point.capabilities.includes('turn.steer.v1');

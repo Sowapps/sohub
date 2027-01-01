@@ -50,6 +50,8 @@ final readonly class DirectoryQuery implements Directory
                         AND c.announced_at>clock_timestamp()-interval '10 seconds'), '[]'::jsonb)
                         ELSE '[]'::jsonb END";
                 }
+                $capabilities = "($capabilities) || CASE WHEN r.id IN (".CurrentAccess::DOCUMENT_TARGETS.")
+                    THEN '[\"documents.receive.v1\"]'::jsonb ELSE '[]'::jsonb END";
             }
         }
         // The stored name identifies a session during maintenance. Only the browser shows the client suffix.

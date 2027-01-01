@@ -32,15 +32,21 @@ final readonly class DirectMessages implements Mailbox
         bool $taskNotice = false): Outcome
     {
         $input = $write->input;
-        if ($caller->channel === 'assistant' && array_diff(array_keys((array) $input->content), ['type', 'version', 'text'])) {
-            throw Fault::denied();
+        $assistantForm = $caller->channel === 'assistant' && in_array(Operation::Resolve,$caller->operations,true);
+        if ($caller->channel === 'assistant') {
+            $allowed = ['type','version','text'];
+            if ($assistantForm) array_push($allowed,'form','parts','caption');
+            if (array_diff(array_keys((array)$input->content),$allowed)) throw Fault::denied();
+            foreach ($input->content->form ?? [] as $field) {
+                if (isset($field->action) || $field->kind==='file') throw Fault::denied();
+            }
         }
         $session = $category === null && $this->db->run(
             "SELECT 1 FROM managed_credential WHERE context_id = ? AND kind = 'session'", [$caller->id],
         )->fetchColumn();
-        // A question is an explicit outbound message of a session. Only the
-        // original browser may answer it, and never with a session credential.
-        if (((isset($input->content->form) || isset($input->content->actions) || isset($input->content->tree)) && !$session)
+        // Only a personal recipient can decide. An assistant can ask after separate consent.
+        if ((isset($input->content->form) && !$session && !$assistantForm)
+            || ((isset($input->content->actions) || isset($input->content->tree)) && !$session)
             || ((isset($input->content->answers) || isset($input->content->dictation) || isset($input->content->documents))
                 && !in_array($caller->channel, ['web', 'phone'], true))) {
             throw Fault::denied();
@@ -261,7 +267,7 @@ final readonly class DirectMessages implements Mailbox
         }
         $this->access->target($caller, $parent['target_id']);
         if (!in_array(Operation::Send, $caller->operations, true)) throw Fault::denied();
-        if (!$parent['in_reply_to']) $this->checkInitiative($caller, $parent['target_id']);
+        if (!$parent['in_reply_to'] && $caller->channel!=='assistant') $this->checkInitiative($caller, $parent['target_id']);
         $result = ['id' => $parent['id'], 'resolution' => $input->resolution];
         $old = $this->db->run(<<<'SQL'
             SELECT message_id = ? AND resolution = ? AND expires_at = ?::timestamptz AS identical
@@ -302,6 +308,9 @@ final readonly class DirectMessages implements Mailbox
             // Not a question, or erased.
             throw Fault::hidden();
         }
+        if ($parent['channel']==='assistant' && !$this->db->run(
+            'SELECT 1 FROM assistant_channel WHERE contact_id=? AND forms_allowed FOR SHARE',
+            [$parent['source_id']])->fetchColumn()) throw new Fault('interaction_closed',409,'Permission withdrawn.');
         if ($parent['answered_by'] !== null) {
             throw new Fault('already_answered', 409, 'This question already has an answer.');
         }

@@ -38,6 +38,7 @@ final class Services
             $reception,
             new DeviceGuides(new PersonalGuides($db)),
             new \Sowapps\SoHub\Application\Projects(new ProjectOffers($db)),
+            new \Sowapps\SoHub\Application\AssistantDocuments(new FormFiles($db,$images)),
         );
     }
 }

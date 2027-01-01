@@ -197,6 +197,13 @@ final readonly class AccountSite
                 JOIN membership m ON m.organization_id = o.id LEFT JOIN organization_name n ON n.organization_id = o.id
                 WHERE m.actor_id = ? AND m.enabled AND o.enabled ORDER BY name', [$actor])->fetchAll(PDO::FETCH_ASSOC);
             $delegations = new Delegations($this->db);
+            if (in_array($action,['enable-forms','disable-forms','enable-documents','disable-documents'],true)) {
+                if ($path!=='/home') throw Fault::denied();
+                [$choice,$feature] = explode('-',$action);
+                $delegations->setContent($login,$data->get('grant',''),$feature,$choice==='enable',
+                    $data->get('content_revision',''));
+                return new RedirectResponse('/home#assistants',303);
+            }
             if ($action === 'rename-assistant') {
                 if ($path !== '/home' || !$data->has('declared_name')) throw Fault::denied();
                 (new \Sowapps\SoHub\Identity\AssistantLabel($this->db))->rename(
