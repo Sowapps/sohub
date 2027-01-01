@@ -146,10 +146,14 @@ def reviewed(root, directory, record, head, changes):
         return None
     if not directory or not re.fullmatch('[a-f0-9]{40}',head):
         raise ValueError('Missing review context')
+    memory = runpy.run_path(str(ROOT/'scripts/dev/memory.py'))
+    intake = memory['history'](directory,record)
+    if not intake or list(memory['gaps'](root,intake,head)):
+        raise ValueError('Reconcile decision log before execution')
     path = EVIDENCE['location'](directory,record['plan'],head+'.impact.json')
     if not os.path.lexists(path):
         minimum = required(changes)
-        if minimum & INTEGRATED:
+        if 'endurance' in minimum:
             raise ValueError('Review contract impacts before broad checks')
         return None
     raw = EVIDENCE['read'](path)

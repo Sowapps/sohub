@@ -162,11 +162,7 @@ def run(root, record, mode):
         matrix = runpy.run_path(str(DEV/'matrix.py'))
         primary = runpy.run_path(str(DEV/'adp.py'))['home']()
         selected, impact_digest = matrix['selection'](root,primary,record,revision)
-        if impact_digest:
-            memory = runpy.run_path(str(DEV/'memory.py'))
-            intake = memory['history'](primary,record)
-            if not intake or list(memory['gaps'](root,intake,revision)):
-                raise ValueError('Missing decision intake before reviewed execution')
+
         if not selected:
             if not pinned(root,revision) or METER['record_for'](root) != record:
                 raise ValueError('Changed checkout or scope')
