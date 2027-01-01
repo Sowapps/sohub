@@ -32,10 +32,12 @@ def step(service, account, observed):
     if state == 'awaiting consent':
         return 'consent'
     if state == 'awaiting exchange':
-        return 'pending'
+        return 'blocked' if observed.get('authorization_code',{}).get('status',0) >= 400 else 'pending'
     if state not in ('awaiting MCP authentication', 'MCP authenticated'):
         return 'setup'
     listing = observed.get('tools/list', {})
+    if observed.get('authorization_code', {}).get('at',0) > listing.get('at',0):
+        listing = {}
     for stage in ('authorization_code', 'refresh_token', 'tools/list', 'tools/call', 'tool-post'):
         event = observed.get(stage)
         if event and event['at'] >= listing.get('at',0) and (event['status'] >= 400 or 'error' in event):

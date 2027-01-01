@@ -91,23 +91,27 @@ if(document.documentElement.dataset.view==='demo'){
  show('offline')
 }else{
  const refresh=byId('refresh')
- let previous, timer
+ let previous, timer, request
  async function check(){
-  if(refresh.disabled)return
+  if(request||document.hidden)return
+  const active=new AbortController()
+  request=active
   clearTimeout(timer)
   refresh.disabled=true
   refresh.textContent='Vérification…'
   let key='unknown',stamp='Vérification indisponible'
   try{
-   const response=await fetch('foxie-state.json',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+   const response=await fetch('foxie-state.json',{cache:'no-store',signal:AbortSignal.any([active.signal,AbortSignal.timeout(6000)])})
    if(!response.ok)throw Error()
    const {stage,at}=await response.json()
-   const time=Date.parse(response.headers.get('Date'))||Date.now()
-   if(!Number.isSafeInteger(at)||!Object.hasOwn(scenarios,stage))throw Error()
+   const time=Math.max(Date.parse(response.headers.get('Date'))||0,Date.now())
+   if(!Number.isSafeInteger(at)||typeof stage!=='string'||!Object.hasOwn(scenarios,stage))throw Error()
    const age=time-at*1000
    if(age>=-5000&&age<=90000)key=stage
    stamp='Dernier contrôle · '+new Date(at*1000).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})
   }catch{}
+  if(request!==active||document.hidden)return
+  request=null
   if(key!==previous)show(key)
   previous=key
   byId('time').textContent=stamp
@@ -118,7 +122,7 @@ if(document.documentElement.dataset.view==='demo'){
  refresh.hidden=false
  refresh.onclick=check
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(timer);previous=null;show('unknown')}
+  if(document.hidden){clearTimeout(timer);request?.abort();request=null;previous=null;show('unknown')}
   else check()
  })
  check()
