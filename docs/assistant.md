@@ -142,6 +142,10 @@ timestamp, stage and outcome for each step. Retain private identifiers only
 in the protected evidence log. The connection is named ChatGPT, even if a
 specific assistant initiates the trial.
 
+On every exit, including a failed check, the operator must [withdraw](#stop-the-trial)
+each trial grant and check refusal. The maintainer removes the test session
+and stops the private client. A later consent never replaces an earlier one.
+
 1. With the PC off, check [tunnel access](https://platform.openai.com/settings/organization/tunnels)
    and [custom plugin access](https://chatgpt.com/plugins). The tunnel
    must include the same workspace. If access is missing, record the
@@ -162,7 +166,8 @@ specific assistant initiates the trial.
    Ask the assistant to send a second marker to that one agent. Have the
    test agent read it and reply to the peer parent. Check both endpoints.
    Each marker belongs to its own conversation. Never relay an approval.
-6. Only if the workspace exposes events and a verified callback origin,
+6. [Withdraw](#stop-the-trial) the peer grant and verify refusal. Only if
+   the workspace exposes events and a verified callback origin,
    reconnect with event consent. Check subscription, then send another
    marker without prompting the assistant. Record the callback, receipt
    and reply separately. On failure check the inbox explicitly.
@@ -173,4 +178,5 @@ For the inbox the MCP tools are `sohub_1_messages_inbox_v1`,
 `sohub_1_messages_receive_v1` and `sohub_1_messages_send_v1`. For the peer
 use `sohub_1_agents_list_v1` and `sohub_1_agents_send_v1`. Use the live
 schema. The peer agent's own terminal tools are [different](agent.md).
-If the assistant cannot list these tools, stop at discovery.
+Stop at discovery if the selected tools are missing or an unselected
+group appears. Personal-only access must never list the peer tools.
