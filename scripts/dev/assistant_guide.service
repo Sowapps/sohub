@@ -1,0 +1,17 @@
+# @author Florent HAZARD <f.hazard@sowapps.com>
+[Unit]
+Description=SoHub private assistant setup guide
+PartOf=sohub-assistant.service
+After=sohub-assistant.service
+
+[Service]
+WorkingDirectory=/path/to/sohub
+ExecStart=/usr/bin/python3 -IB scripts/dev/assistant_guide.py watch
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=sohub-assistant.service

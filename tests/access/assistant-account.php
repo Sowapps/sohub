@@ -23,6 +23,10 @@ $call(Operation::End,['instance'=>$f->id('test.agent'),'contact_point_id'=>$peer
 $deny(fn () => $exchangeChat($withPeer));
 $deny(fn () => $issuer->authorize($pc,$form,$org,['chat','peer']));
 $f->check($registration->offer($client,$actor)['peer_name']===null,'Retired peer is not offered');
+$personalForm = $site->handle(Request::create('/authorize?'.http_build_query($form),
+    cookies:['__Host-account'=>$pc]));
+$f->check($personalForm->getStatusCode()===200 && str_contains($personalForm->getContent(),'value="chat"')
+    && !str_contains($personalForm->getContent(),'value="peer"'),'No retired peer on the account form');
 $deny(fn () => $issuer->authorize($pc,$form,$f->id('away'),['chat']));
 
 // Simulate a pre-migration grant by leaving the new column empty.
