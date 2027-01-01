@@ -10,6 +10,7 @@ class Schedule:
         self.development = {}
         self.shipment = set()
         self.ready = set()
+        self.consumed = set()
         self.resuming = {}
         edges = data['dependencies']
         if self.delivery < 1 or not isinstance(edges, list):
@@ -31,11 +32,14 @@ class Schedule:
             else:
                 self.shipment.add((target - 1, source - 1))
 
-    def unblock(self, key, index, opened, ended, latest, at):
+    def unblock(self, key, source, index, opened, ended, latest, at):
+        receipt = (key, source.strip())
         if (index not in ended or index >= self.delivery or self.delivery in opened or
                 latest[key]['status'] == 'passed' or key in self.ready or
+                receipt in self.consumed or
                 self.window and at >= self.window[0]):
             raise ValueError('No matching pending blocker')
+        self.consumed.add(receipt)
         self.ready.add(key)
 
     def advancing(self, index, key):

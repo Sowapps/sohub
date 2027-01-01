@@ -33,7 +33,9 @@ authority. Never retrofit dependencies into a frozen scope.
 3. Record each gap and finish the affected lot. Continue available work.
    Before delivery, after verifying recovery, record
    `python3 -IB scripts/dev/evidence.py unblock ID SOURCE` for each recovered
-   criterion. Use the private source reference. The next eligible reopening
+   criterion. Use the private receipt reference. The journal accepts each
+   reference once per criterion. If the check fails again, verify a new
+   recovery and use its own receipt. The next eligible reopening
    under the same GO requires fresh observations only for those criteria.
    Do not repeat completed actions.
 4. If nothing is eligible, finish active work or check the recorded dependencies.

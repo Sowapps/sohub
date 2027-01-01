@@ -251,7 +251,7 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
         if status == 'unblock':
             key = event['id']
             require(scheduler and text(event.get('source')) and key in keys)
-            scheduler.unblock(key, keys[key], opened, ended, latest, at)
+            scheduler.unblock(key, event['source'], keys[key], opened, ended, latest, at)
             continue
         if scheduler and status in ('start', 'delivery', 'reopen'):
             require(type(event['lot']) is int)
