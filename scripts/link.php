@@ -188,7 +188,8 @@ try {
     if ($journal) {
         $target = new Sowapps\SoHub\Link\TmuxCancellation($session, $log, $stopping);
         $draft = new Sowapps\SoHub\Link\TmuxDraft($session, $log, $stopping);
-        $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic(), resume: true);
+        $host->enableCancellation($session, $editor->client->value, $target->supportsAutomatic(), resume: true,
+            contextTarget: $target);
         $cancel = new Sowapps\SoHub\Link\Cancellation($host, $target, $session->contact, $session->instance);
         $permissions = new Sowapps\SoHub\Link\PermissionRelay($host,
             new Sowapps\SoHub\Link\TmuxPermission($session, $log, $stopping), $journal->record(...));

@@ -336,6 +336,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 <h1 tabindex="-1"><button id="details" aria-haspopup="dialog" title="<?= $label('contactDetails') ?>">
                     <span class="peer"><span id="recipient"></span><small id="activity" hidden></small></span>
                     <span id="sourceStatus" role="status" hidden></span>
+                    <span id="contextGauge" hidden></span>
                     <span class="quotaGauge" id="quotaGauge" data-level="unknown" role="img" hidden><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle cx="14" cy="14" r="12.5" pathLength="100"/></svg><b>–</b></span>
                     <svg id="sessionChevron" width="16" height="16" viewBox="0 0 20 20" fill="none"
                         stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['details']['svg'] ?></svg>

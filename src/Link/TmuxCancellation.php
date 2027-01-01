@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Link;
 use Closure;
 
 /** Only the local, pinned terminal adapter maps cancel to a key. */
-final readonly class TmuxCancellation implements CancelTarget, ResumeTarget
+final readonly class TmuxCancellation implements CancelTarget, ResumeTarget, ContextTarget
 {
     public function __construct(private HostSession $session, private NativeTranscript $log,
         private Closure $stopping) {}
@@ -15,6 +15,48 @@ final readonly class TmuxCancellation implements CancelTarget, ResumeTarget
     public function supportsAutomatic(): bool
     {
         return $this->log->editor->client === AgentClient::Claude;
+    }
+
+    /** Only the native footer below the cursor may supply a percentage. */
+    public static function contextUsed(string $screen, int $cursor): ?int
+    {
+        $plain = preg_replace('/\x1b\[[0-9;:]*m/', '', $screen);
+        $rows = explode("\n", rtrim($plain));
+        if (count($rows)-1 <= $cursor) return null;
+        $footer = end($rows);
+        if (preg_match_all('/(?<![\w.+-])(100|[1-9]?[0-9])% context (used|left)\b/i', $footer, $matches)!==1) return null;
+        $value = (int)$matches[1][0];
+        return strtolower($matches[2][0])==='left' ? 100-$value : $value;
+    }
+
+    public function contextSample(): ?array
+    {
+        $editor = $this->log->editor;
+        if ($editor->client!==AgentClient::Codex) return null;
+        try {
+            if (!$this->current() || !($frame=$editor->frame($columns))) return null;
+            $used = self::contextUsed($frame[0], $frame[2]);
+            if ($used===null) return null;
+            return ['used'=>$used, 'ready'=>$used>0 && $editor->client->matches(...[...$frame,null,false,[],null,$columns])
+                && $this->log->idle()];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function compactContext(int $until): string
+    {
+        if (hrtime(true)>=$until || !($this->contextSample()['ready'] ?? false)) return 'failed';
+        $offset = $this->log->size(true);
+        $sent = $this->log->editor->compact($this->log,$offset,$until,
+            fn () => !($this->stopping)() && $this->session->active());
+        if ($sent!==true) return $sent===false ? 'failed' : 'unknown';
+        // Never send another key to find out what happened.
+        while (hrtime(true)<$until && $this->current()) {
+            if ($this->log->compactedSince($offset)) return 'compacted';
+            usleep(100_000);
+        }
+        return 'unknown';
     }
 
     private function current(): bool

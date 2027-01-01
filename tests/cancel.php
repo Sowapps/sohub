@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Sowapps\SoHub\Link\{AgentClient, CancelChannel, Cancellation, CancelTarget, ResumeTarget, TmuxCancellation};
 
-foreach (['AgentClient','Activity','NativePermission','CancelChannel','Cancellation','CancelTarget','ResumeTarget','TmuxCancellation'] as $name) {
+foreach (['AgentClient','Activity','NativePermission','CancelChannel','Cancellation','CancelTarget','ResumeTarget','ContextTarget','TmuxCancellation'] as $name) {
     require_once dirname(__DIR__).'/src/Link/'.$name.'.php';
 }
 
@@ -108,6 +108,25 @@ foreach (['AgentClient','Activity','NativePermission','CancelChannel','Cancellat
     };
     $check($resume($action, 'old') && $channel->receipts['old'] === 'failed' && count($client->commands) === 4,
         'An unsupported resume cannot fall back to cancellation');
+    $check(TmuxCancellation::contextUsed("›\n  0% context used",0)===0
+        && TmuxCancellation::contextUsed("›\n  8% context left",0)===92
+        && TmuxCancellation::contextUsed("›\n  101% context used",0)===null
+        && TmuxCancellation::contextUsed("›\n  9% context left · 30% context used",0)===null
+        && TmuxCancellation::contextUsed("› 42% context left",0)===null, 'Single native percentage below cursor');
+    $context = new class implements CancelTarget, \Sowapps\SoHub\Link\ContextTarget {
+        public int $calls=0;
+        public function widget(): ?string { return null; }
+        public function emptyEditor(): bool { return true; }
+        public function cancel(?string $widget, int $until): string { throw new LogicException('Wrong key'); }
+        public function contextSample(): ?array { return ['used'=>78,'ready'=>true]; }
+        public function compactContext(int $until): string { ++$this->calls; return 'compacted'; }
+    };
+    $guard=new Cancellation($channel,$context,'local','run');
+    $channel->instruction=['action'=>'compact','ticket'=>'compact','until'=>hrtime(true)+1_000_000_000];
+    $check($guard->beforeDelivery([]) && !$guard->beforeDelivery([]) && $context->calls===1
+        && $channel->receipts['compact']==='compacted','One command on a capable adapter');
+    $check($resume($guard,'busy',action:'compact') && $channel->receipts['busy']==='failed' && $context->calls===1,
+        'Incoming delivery precludes compaction');
     $history = new class implements CancelTarget, ResumeTarget {
         public int $calls = 0;
         public int $writes = 0;
