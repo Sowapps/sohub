@@ -146,7 +146,9 @@ final readonly class HostLink implements Link
                 -- A held guide joins the work running now, not only the one it was written for.
                 CASE WHEN m.content->>'timing' = 'steer' OR m.forced_at IS NOT NULL
                     THEN to_char(clock_timestamp(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS guide_at,
-                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
+                -- Older relays need a finite upper bound for this dispatch request.
+                to_char(least(m.expires_at, (SELECT expires_at FROM access_context WHERE id=h.context_id)),
+                    'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS expires_at
             SQL;
         $sql .= ' '.self::ASSIGNMENT.' '.<<<'SQL'
             AND d.state = 'recorded'
@@ -290,7 +292,8 @@ final readonly class HostLink implements Link
     private const string FIELDS = <<<'SQL'
             SELECT d.id, d.revision, d.state, d.message_id, m.source_id, m.target_id, m.channel, m.operation, m.major,
                 m.content, m.forced_at, m.in_reply_to, m.conversation_id, m.actor_id, m.client_id, m.represented_id, audit.session_id, audit.delegation_id, m.created_at,
-                h.instance_id, audit.context_id, to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+                h.instance_id, audit.context_id,
+                CASE WHEN isfinite(m.expires_at) THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS deadline
             SQL;
 
     private function following(Context $host, stdClass $write, array $first): array
@@ -323,7 +326,8 @@ final readonly class HostLink implements Link
             $bytes += strlen($content->text);
             if (($i && (!$item['ready'] || $item['attempted'])) || $item['state'] !== 'recorded'
                 || $item['context_id'] !== $first['context_id'] || $item['channel'] !== $first['channel']
-                || $item['deadline'] < $write->expires_at || ($content->timing ?? null) !== $timing
+                || ($item['deadline'] !== null && $item['deadline'] < $write->expires_at)
+                || ($content->timing ?? null) !== $timing
                 || ($item['in_reply_to'] && !isset($write->input->batch_replies))
                 || isset($content->form) || isset($content->answers)
                 || preg_match('/\bgo\b/iu', $content->text) || $images > 4 || $bytes > 16384) {
@@ -429,7 +433,7 @@ final readonly class HostLink implements Link
         $this->record($host, $write, $row, $attempt);
         $children = $this->db->run(<<<'SQL'
             SELECT d.id,d.revision,a.id AS attempt_id,a.outcome,a.submit_before > clock_timestamp() AS current,
-                to_char(m.expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline
+                CASE WHEN isfinite(m.expires_at) THEN to_char(m.expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS deadline
             FROM delivery_attempt a JOIN delivery d ON d.id=a.delivery_id JOIN message m ON m.id=d.message_id
             WHERE a.batch_head=? AND a.context_id=? AND a.instance_id=? AND a.organization_id=?
             ORDER BY a.batch_position FOR UPDATE OF d,a
@@ -459,7 +463,7 @@ final readonly class HostLink implements Link
             SQL, [$host->id, $write->request_id, $attempt['id'], $row['revision'], $write->expires_at, $input->evidence]);
         // A late deferral proves that the client never had the text. The message returns to its place in the queue
         // while it is still expected, three times at most so that it can never hold the next ones for ever.
-        $again = $late && strtotime($row['deadline']) > time() && $this->db->run(<<<'SQL'
+        $again = $late && ($row['deadline'] === null || strtotime($row['deadline']) > time()) && $this->db->run(<<<'SQL'
             SELECT count(*) FROM delivery_evidence e JOIN delivery_attempt a ON a.id = e.attempt_id
             WHERE a.delivery_id = ? AND e.evidence = 'deferred' AND (e.observed_at > a.submit_before
                 OR EXISTS (SELECT 1 FROM delivery_evidence u WHERE u.attempt_id = a.id AND u.evidence = 'unknown'))

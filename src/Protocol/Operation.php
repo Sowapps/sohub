@@ -169,6 +169,8 @@ enum Operation: string
                 'request_id' => $uuid,
                 'expires_at' => ['type' => 'string', 'format' => 'date-time', 'pattern' => 'Z$'],
                 'input' => self::object([
+                    'message_expires_at' => ['type'=>'string', 'format'=>'date-time', 'pattern'=>'Z$',
+                        'description'=>'Optional UTC deadline for delivery of ordinary messages. Omit for no deadline.'],
                     'target' => self::object([
                         'kind' => ['const' => 'contact_point'],
                         'id' => $uuid,
@@ -297,6 +299,7 @@ enum Operation: string
             ];
             $required = array_keys($fields);
             if ($this === self::History || $this === self::Message) $fields['reactions'] = Reaction::list();
+            $fields['message_expires_at'] = $time;
             $fields['in_reply_to'] = $uuid;
             $fields['created_at'] = $time;
             if ($this === self::History) {

@@ -210,7 +210,7 @@ final readonly class Actions
         $notice = (object) ['request_id'=>(string) Uuid::v7(),'expires_at'=>$write->expires_at,
             'input'=>(object)($target + ['content'=>(object)['type'=>'text','version'=>1,'text'=>$text]])];
         Contract::input(Operation::Send,$notice);
-        $message = $this->mailbox->send($caller,$notice)->result['id'];
+        $message = $this->mailbox->send($caller,$notice,taskNotice:true)->result['id'];
         $this->store->notice($message,$id,$state);
         return $message;
     }

@@ -59,8 +59,12 @@ use Sowapps\SoHub\Protocol\Operation;
     $plain = $call(Operation::Send,$to+['content'=>$text('GO')],202);
     $simulate($plain,$instance,$key);
     $f->check($current()===null,'Plain text cannot approve a plan');
+    $call(Operation::Send,$go($plan,'WORK',1)+['message_expires_at'=>$f->ids['write_time']],400);
     $approval = $call(Operation::Send,$go($plan,'WORK',1),202);
     $id = $approval['id'];
+    $f->check($f->sql('SELECT count(*) FROM message WHERE id IN (?,?) AND isfinite(expires_at)',
+        [$plan['id'],$id])->fetchColumn()===2 && $f->sql('SELECT NOT isfinite(expires_at) FROM message WHERE id=?',
+        [$plain['id']])->fetchColumn(), 'Only structured decisions keep the decision deadline');
     $base = ['id'=>$id,'title'=>'Find a document','plan_id'=>$plan['id']];
     $f->check($current()==$base+['state'=>'approved','pending'=>true],'Approval is visible before dispatch');
     $running = $progress('running',['label'=>'Fetching','percent'=>35,'lot'=>$first]);
@@ -73,6 +77,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($current()===null,'An old approval without progress disappears');
     $report = $reply($running,'start',$id);
     $f->check(!$report['isError'] && $reply($running,'start',$id)===$report,'A lost progress acknowledgement is repeatable');
+    $f->check($f->sql('SELECT isfinite(expires_at) FROM message WHERE id=?',
+        [$report['structuredContent']['result']['id']])->fetchColumn(), 'Operation reports remain bounded');
     $f->check($reply($progress('waiting'),'start',$id)['isError'],'A replay cannot change the report');
     $f->check($current()===null,'An incoming report remains hidden until receipt');
     $accept();

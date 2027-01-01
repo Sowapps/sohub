@@ -63,8 +63,9 @@ $startWork = $intent('claim',$id+['state'=>'running'],1);
 $f->check($tool($session,Operation::UpdateTask,$startWork)['isError'],'No claim before delivery');
 $f->check(!isset($call(Operation::Tasks,$id,bearer:$session)['items'][0]['parameters']),'No waiting input via alternate channel');
 $dispatchTask = function (array $ref) use ($f,$simulate,$key) {
-    $notice = $f->sql('SELECT m.id,m.content,d.id AS delivery,d.revision FROM agent_task t
+    $notice = $f->sql('SELECT m.id,m.content,d.id AS delivery,d.revision,m.expires_at=t.expires_at AS bounded FROM agent_task t
         JOIN message m ON m.id=t.message_id JOIN delivery d ON d.message_id=m.id WHERE t.id=?',[$ref['id']])->fetch(PDO::FETCH_ASSOC);
+    $f->check($notice['bounded'], 'The fixed task notice expires with its task');
     $f->check(str_contains($notice['content'],$ref['id']) && !str_contains($notice['content'],'week')
         && !str_contains($notice['content'],'Prepare report'),'No label or parameters in terminal input');
     $simulate(['id'=>$notice['id'],'deliveries'=>[['id'=>$notice['delivery'],'revision'=>$notice['revision']]]],

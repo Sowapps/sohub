@@ -10,6 +10,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Sowapps\SoHub\Application\Access;
 use Sowapps\SoHub\Application\Context;
 use Sowapps\SoHub\Application\Mailbox;
+use Sowapps\SoHub\Application\MessageLifetime;
 use Sowapps\SoHub\Application\Outcome;
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Form;
@@ -22,12 +23,13 @@ final readonly class DirectMessages implements Mailbox
     public function __construct(private Database $db, private Access $access, private MessageBusInterface $bus,
         private ImageStore $images) {}
 
-    public function send(Context $caller, stdClass $write): Outcome
+    public function send(Context $caller, stdClass $write, bool $taskNotice = false): Outcome
     {
-        return $this->record($caller, $write);
+        return $this->record($caller, $write, taskNotice:$taskNotice);
     }
 
-    public function record(Context $caller, stdClass $write, ?string $category = null, bool $silent = false): Outcome
+    public function record(Context $caller, stdClass $write, ?string $category = null, bool $silent = false,
+        bool $taskNotice = false): Outcome
     {
         $input = $write->input;
         if ($caller->channel === 'assistant' && array_diff(array_keys((array) $input->content), ['type', 'version', 'text'])) {
@@ -57,6 +59,7 @@ final readonly class DirectMessages implements Mailbox
             $this->access->target($caller, $existing['target_id']);
             if ($existing['observed_as'] !== $category || $existing['operation'] !== Operation::Send->operation() || $existing['major'] !== Operation::Send->major()
                 || ($category === null && $existing['deadline'] !== $write->expires_at)
+                || $existing['sender_deadline'] !== ($input->message_expires_at ?? null)
                 || $existing['in_reply_to'] !== ($input->in_reply_to ?? null)
                 || (isset($input->target) && $existing['target_id'] !== $input->target->id)
                 || $input->content->type !== $existing['body']->type
@@ -151,22 +154,29 @@ final readonly class DirectMessages implements Mailbox
             }
         }
         $this->checkDeadline($write->expires_at);
+        $deadline = MessageLifetime::deadline($write, $taskNotice);
+        if (isset($input->message_expires_at) && $this->db->run(
+            'SELECT ?::timestamptz <= clock_timestamp()', [$deadline])->fetchColumn()) {
+            throw new Fault('expired', 410, 'The message has expired.');
+        }
         $conversation = $parent['conversation_id'] ?? $this->db->insert(
             'INSERT INTO conversation (id, organization_id) VALUES (:id, :org)',
             ['org' => $caller->organization],
         );
         $id = $this->db->insert(<<<'SQL'
             INSERT INTO message (id, organization_id, conversation_id, request_id, actor_id, represented_id,
-                client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content, expires_at, observed_as, silent)
+                client_id, source_id, target_id, target_instance_id, in_reply_to, channel, operation, major, content,
+                requested_until, message_expires_at, expires_at, observed_as, silent)
             VALUES (:id, :org, :conversation, :request, :actor, :represented, :client, :source, :target, :instance,
-                :parent, :channel, :operation, :major, :content, :expires, :category, :silent)
+                :parent, :channel, :operation, :major, :content, :requested, :choice, :expires, :category, :silent)
             SQL, [
                 'category' => $category, 'silent' => $silent ? 'true' : 'false',
                 'instance' => $point['instance_id'], 'org' => $caller->organization, 'conversation' => $conversation, 'request' => $request,
                 'actor' => $caller->actor, 'represented' => $caller->represented, 'client' => $caller->client,
                 'source' => $caller->source, 'target' => $target, 'parent' => $parent['id'] ?? null,
                 'channel' => $caller->channel, 'operation' => Operation::Send->operation(), 'major' => Operation::Send->major(),
-                'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'expires' => $write->expires_at,
+                'content' => json_encode($input->content, JSON_THROW_ON_ERROR), 'requested' => $write->expires_at,
+                'choice' => $input->message_expires_at ?? null, 'expires' => $deadline ?? 'infinity',
             ]);
         if (isset($input->content->answers)) {
             FormFiles::claim($this->db, $caller, $target, $point['instance_id'], $form, $input->content->answers, $id);
@@ -420,7 +430,8 @@ final readonly class DirectMessages implements Mailbox
             WITH {$family}scope AS (SELECT CAST(:source AS uuid) AS source) $candidates
             SELECT $stamp AS segments, m.id, m.revision, m.conversation_id, m.in_reply_to, coalesce(m.history_at,m.created_at) AS created_at,
                 to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted,
-                to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                to_char(coalesce(m.requested_until, m.expires_at), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                to_char(m.message_expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS sender_deadline,
                 d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 p.id AS peer, m.channel, m.observed_as,
                 CASE WHEN m.source_id=s.source AND d.state IN ('recorded','transmitted') AND proof.started_at IS NULL
@@ -657,6 +668,7 @@ final readonly class DirectMessages implements Mailbox
         $query = <<<'SQL'
             SELECT m.*, to_char(m.created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS accepted, d.id AS delivery_id, d.revision AS delivery_revision, d.state,
                 to_char(coalesce(m.requested_until, m.expires_at), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS deadline,
+                to_char(m.message_expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS sender_deadline,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN to_char(m.expires_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS question_until,
                 (SELECT a.id FROM message a WHERE a.in_reply_to = m.id AND jsonb_exists(a.content, 'answers')) AS answered_by,
                 CASE WHEN jsonb_exists(m.content, 'form') THEN
@@ -687,6 +699,9 @@ final readonly class DirectMessages implements Mailbox
         ];
         if ($row['in_reply_to'] !== null) {
             $receipt['in_reply_to'] = $row['in_reply_to'];
+        }
+        if ($row['sender_deadline'] !== null) {
+            $receipt['message_expires_at'] = $row['sender_deadline'];
         }
         return $receipt;
     }

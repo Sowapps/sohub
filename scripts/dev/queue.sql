@@ -14,7 +14,8 @@ WITH waiting AS (
     WHERE d.state = 'recorded' AND m.expires_at > now()
 )
 SELECT name AS session, place, to_char(created_at AT TIME ZONE 'Europe/Paris', 'HH24:MI:SS') AS sent,
-    to_char(expires_at - now(), 'HH24:MI:SS') AS remaining, attempts,
+    CASE WHEN isfinite(expires_at) THEN to_char(expires_at - now(), 'HH24:MI:SS')
+        ELSE 'no deadline' END AS remaining, attempts,
     CASE WHEN place > 1 THEN 'behind an earlier message'
         WHEN observed_at IS NULL OR observed_at < now() - interval '45 seconds' THEN 'relay not reporting'
         WHEN state = 'unknown' THEN 'terminal not recognized'

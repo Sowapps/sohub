@@ -100,12 +100,12 @@ The following is the canonical **logical** call. Adapters derive fields already 
 | `operation`, `version` | Registry name and operation major |
 | `input` | Object matching that operation's contract |
 | `request_id` | Caller-generated, unique for each intended mutation. Reuse unchanged on a safe retry. Required for writes |
-| `expires_at` | Required for delayed delivery. Bound the acceptance and retry window by server policy. Server time controls expiry |
+| `expires_at` | Bound the acceptance and retry window by server policy. Required for `messages.send.v1`. Server time controls expiry |
 | `expected_revision` | Required for a conditional change, such as answering an open question. Compared atomically with the target revision |
 
 Identity and routing metadata established by the server travel alongside the call internally. A user-supplied target is a lookup key, never proof of access. The sender does not supply the sender of record. Never use a JSON-RPC ID, TCP connection, terminal name or browser tab ID for deduplication.
 
-**Success** returns an object with `result`, plus `request_id` for a write. Stored objects carry `id` and `revision`. A message receipt includes the message ID, its current state and effective expiry. The message state records acceptance. Observe progress on individual deliveries, including for a single recipient. Never project one recipient's success onto a whole group. A later operation may return a durable task reference. A successful call can mean the hub has stored a request while its eventual execution is still pending.
+**Success** returns an object with `result`, plus `request_id` for a write. Stored objects carry `id` and `revision`. A message receipt includes the message ID, its current state and the [request deadline](#message-lifetime). The message state records acceptance. Observe progress on individual deliveries, including for a single recipient. Never project one recipient's success onto a whole group. A later operation may return a durable task reference. A successful call can mean the hub has stored a request while its eventual execution is still pending.
 
 **Failure** returns `error` with a stable `code`, an explanatory `message` and a Boolean `retryable`. Include a valid write reference if available. The HTTP adapter maps the following conditions. The MCP adapter preserves transport, authentication and JSON-RPC errors separately from tool execution failures.
 
@@ -119,6 +119,16 @@ Identity and routing metadata established by the server travel alongside the cal
 | 429 / 503 | rate_limited, unavailable | Honor retry delay within expiry, only if safe |
 
 An unavailable response without evidence of rejection, a broken connection or an unreadable outcome leaves acceptance uncertain. Recover using the original reference. An uncertain external effect is a persisted outcome with automatic replay forbidden. Avoid sensitive data in errors and audit metadata.
+
+## Message lifetime
+
+For `messages.send.v1` the envelope's `expires_at` bounds acceptance of a new request to at most 24 hours. An accepted ordinary message has **no delivery deadline by default**. This applies to messages and linked replies from the phone, web, sessions and personal assistants, including sends from older clients. Access, withdrawal, attachment limits, binding checks and each host submission window still apply.
+
+The sender may supply `input.message_expires_at` as a future UTC instant in `YYYY-MM-DDTHH:MM:SSZ` form, independently of the request deadline. Omit the field to leave delivery open. A null or malformed value returns 400. An elapsed deadline on a new send returns 410. Adding, removing or changing this field on a retry conflicts with the original intent. A queue hold cannot extend it. Expiry prevents a new handoff and preserves evidence of any earlier attempt.
+
+Send receipts, `messages.get.v1` and `messages.list.v1` retain the required finite `expires_at` for the request. They include `message_expires_at` only for an explicit sender choice. Use the delivery state to check progress. The finite `expires_at` on a host poll bounds that dispatch offer. Migration 084 preserves all previous delivery states and deadlines. An older record can therefore be expired without an explicit sender choice.
+
+Forms, structured answers (including GO and GON), action buttons, operation reports and task notices retain their bounded policies. They reject a separate message deadline. Plain text never confers approval. See [message lifetime tests](../../tests/message-lifetime.php), [operation scenarios](../../tests/access/operations.php) and [task notices](../../tests/access/actions.php).
 
 ## Acceptance and delivery
 
