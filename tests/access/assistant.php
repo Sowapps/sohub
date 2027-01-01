@@ -22,7 +22,8 @@ $session = $f->id('login');
 $f->sql("INSERT INTO account (actor_id, email, name, password_hash) VALUES (?, 'alex@example.org','Alex','disabled')", [$actor]);
 $f->sql('INSERT INTO login_session (id,digest,actor_id,deadline) VALUES (?,?,?,?)',
     [$session, hash('sha256', $login), $actor, $until]);
-$f->sql('INSERT INTO web_login VALUES (?,?,?,?)', [hash('sha256','test'), $session, $f->id('phone'), hash('sha256','device')]);
+$device = bin2hex(random_bytes(32));
+$f->sql('INSERT INTO web_login VALUES (?,?,?,?)', [hash('sha256','test'), $session, $f->id('phone'), hash('sha256',$device)]);
 $agent = $call(Operation::Register, ['name'=>'Test peer', 'valid_until'=>$until, 'sharing'=>true,
     'outbound'=>true, 'thread_key'=>hash('sha256','test'), 'instance'=>$f->id('test.agent')], bearer:$key);
 $peer = $agent['contact_point_id'];
@@ -148,3 +149,4 @@ $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)",[$id]);
 $f->check($f->registry->view($id)->operations===$stored,'A stored unrelated operation cannot widen the group');
 $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='messages.get'",[$id]);
 $f->check(!in_array(Operation::Message,$f->registry->visible($id),true),'A group never implicitly adds a missing right');
+require __DIR__.'/assistant-recovery.php';

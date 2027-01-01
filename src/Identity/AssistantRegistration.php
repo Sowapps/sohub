@@ -80,6 +80,31 @@ final readonly class AssistantRegistration
         $this->db->run('UPDATE assistant_channel SET dialogue_id=? WHERE consent_id=?', [$dialogue,$consent]);
     }
 
+    // A cloud contact has no device of its own. Restore only a still-live
+    // grant issued from this same browser and phone, never by actor alone.
+    public function restore(string $context): void
+    {
+        $this->db->run(<<<'SQL'
+            INSERT INTO allowed_contact
+            SELECT c.organization_id, c.id, ch.contact_id FROM access_context c
+            JOIN web_login current_login ON current_login.context_id=c.id
+            JOIN assistant_registration r ON r.organization_id=c.organization_id
+                AND r.phone_id=c.source_id AND r.owner_id=c.actor_id
+            JOIN assistant_channel ch ON ch.client_id=r.client_id
+            JOIN assistant_consent a ON a.id=ch.consent_id
+            JOIN access_context origin ON origin.id=a.owner_id AND origin.revoked_at IS NULL
+                AND origin.expires_at>clock_timestamp() AND origin.client_id=c.client_id
+            JOIN web_login original_login ON original_login.context_id=origin.id
+                AND original_login.device_hash=current_login.device_hash
+            JOIN allowed_contact prior ON prior.context_id=origin.id AND prior.contact_id=ch.contact_id
+            JOIN access_context cloud ON cloud.id=a.context_id AND cloud.revoked_at IS NULL
+                AND cloud.expires_at>clock_timestamp() AND cloud.source_id=ch.contact_id
+            JOIN contact_point point ON point.id=ch.contact_id AND point.ended_at IS NULL
+            JOIN relying_party client ON client.id=ch.client_id AND client.enabled
+            WHERE c.id=? ON CONFLICT DO NOTHING
+            SQL, [$context]);
+    }
+
     private function peer(string $organization, string $phone, string $peer): array
     {
         return $this->db->run('WITH owned AS ('.SessionWindow::OWNED.') '.<<<'SQL'

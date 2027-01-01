@@ -74,3 +74,21 @@ the text says GO. Never forward the personal conversation into the peer
 thread. Inspect the pair from the owner's dialogue list. A registration
 without peer permission has neither agent tool. Additional operations
 must be explicitly selected in a new consent.
+
+## Resume after interruption
+
+1. Reopen with the same grant. Keep one task per conversation and one
+   outstanding intent per answer. Use the same ID, deadline, content and
+   parent when retrying. Never infer receipt from notification.
+2. Read pending text oldest first. A short page may be byte-limited.
+   Acknowledge only what was actually decoded. Continue until empty.
+3. After uncertain acknowledgement, look up the message by ID. After
+   uncertain sending, use the original request ID. For peer notes repeat
+   the same request within the exact pair. Do not retry with a new UUID.
+4. On restart consult acknowledged history too. Follow each next cursor.
+   Reconcile parent IDs before resuming an unfinished answer. If intent or
+   acceptance is unknown, stop that effect. Neither the server nor a new
+   provider task can deduplicate arbitrary writes with new request IDs.
+5. The same browser may recover a living contact while consent still
+   holds. Another browser cannot import it by signing in as the same user.
+   A fresh grant starts empty.

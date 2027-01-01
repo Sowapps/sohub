@@ -31,6 +31,13 @@ final readonly class ManagedAccess implements Management
         }
         if ($operation === Operation::Inbox) {
             $inbox = new WebInbox($this->db);
+            // A consumer drains the oldest unacknowledged envelope first.
+            // The browser keeps its newest-first preview.
+            if ($caller->channel === 'assistant') {
+                $page = $inbox->pending($caller, $input->contact_point_id ?? null);
+                $size = AssistantPage::count(array_column($page['items'], 'text'));
+                return new Outcome(['items'=>array_slice($page['items'], 0, $size)]);
+            }
             $result = $inbox->pending($caller, $input->contact_point_id ?? null, newest:isset($input->scope));
             if (isset($input->scope)) {
                 $result['unopened'] = $inbox->hasUnopened($caller);

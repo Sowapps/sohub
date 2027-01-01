@@ -40,3 +40,11 @@ Check [MCP](../../../tests/mcp.php), [token restrictions](../../../tests/access/
 ## Personal data
 
 Account controls include password changes, recovery, export and closure. Closure cuts access. Erasure requires a separate private installation operation after retention review. Organization audit records and retention follow the [personal data boundaries](../../protocol/personal-data.md). Compare the [personal controls](../../../web/personal.js), [audit checks](../../../tests/audit.php) and [account tests](../../../tests/account.php). Removing a device invalidates its dependent access. Restoring a database has its own [recovery boundary](services.md).
+
+## Assistant recovery
+
+[Recovery checks](../../../tests/access/assistant-recovery.php) exercise
+lost receipts and replies, a 21-item queue, large text across short pages
+and the same phone after sign-in. [Recovery instructions](../../assistant.md#resume-after-interruption)
+require stable request identities. An unknown new client task cannot
+deduplicate different requests by text.

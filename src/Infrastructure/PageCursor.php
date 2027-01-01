@@ -56,12 +56,13 @@ final readonly class PageCursor
     }
 
     // The query fetches one extra row to establish whether another page exists.
-    public function finish(array &$items): array
+    public function finish(array &$items, ?int $capacity = null): array
     {
-        if (count($items) <= $this->limit) {
+        $limit = min($this->limit, $capacity ?? $this->limit);
+        if (count($items) <= $limit) {
             return [];
         }
-        array_pop($items);
+        $items = array_slice($items, 0, $limit);
         $last = end($items);
         $cursor = $this->db->insert(<<<'SQL'
             INSERT INTO list_cursor (id, context_id, operation, major, query, last_id, last_at, expires_at)

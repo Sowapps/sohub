@@ -545,7 +545,8 @@ final readonly class DirectMessages implements Mailbox
         }
         $sql .= ' ORDER BY coalesce(m.history_at,m.created_at) DESC, m.id DESC LIMIT :size';
         $rows = $this->db->run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
-        $next = $cursor->finish($rows);
+        $size = $caller->channel === 'assistant' ? AssistantPage::count(array_column($rows, 'body')) : null;
+        $next = $cursor->finish($rows, $size);
         if ($continuous && isset($rows[0]['segments'])) {
             $window['history_scope'] = hash('sha256',$rows[0]['segments']);
         }
