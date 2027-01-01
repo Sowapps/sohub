@@ -86,13 +86,13 @@ finish() {
 }
 trap finish EXIT
 if [[ $action == version-check ]]; then
-    python3 -IB tests/version-manifest.py
+    python3 -IB scripts/dev/version-manifest.py
     exit
 fi
 if [[ $action == tooling || $action == supervisor-unit ]]; then
     bash -n scripts/dev/checks.sh
     if [[ $action == supervisor-unit ]]; then
-        groups=(memory test_budget matrix test_impact test_watch authority review)
+        groups=(test_impact)
     else
         groups=(matrix test_work evidence review authority preflight specs test_budget)
     fi
@@ -132,7 +132,7 @@ case "$action" in
     terminal-draft) python3 -IBu tests/terminal.py codex-wrap; exit ;;
     foxie-services) python3 -IB tests/assistant-tunnel.py; exit ;;
     supervisor-integration)
-        for group in evidence continuation test_work test_assignments; do
+        for group in evidence continuation test_work test_assignments memory test_budget matrix test_watch authority review; do
             python3 -IB "tests/$group.py"
         done
         exit ;;

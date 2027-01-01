@@ -80,11 +80,19 @@ def guarded_patch(root, base, head, name):
     edits = [line for line in lines[4:] if line.startswith(('+','-'))]
     if name == 'docker/compose.forge.yaml':
         return edits == ['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}']
-    # The only eligible change to the shared client entry points is a version bump.
-    def normalize(line):
-        return re.sub(r'\bv?[0-9]+\.[0-9]+\.[0-9]+(?:-r[0-9]+)?\b','VERSION',line[1:])
+    return version_only(name, edits)
+
+
+def version_only(name, edits):
+    templates = {
+        'src/Http/Web.php': "private const string VERSION = 'v{}';",
+        'scripts/remote/.claude-plugin/plugin.json': '"version": "{}",',
+        'scripts/remote/claude-channel.py': "'serverInfo': {{'name': 'sohub', 'version': '{}'}},",
+    }
+    template = re.escape(templates[name].format('RELEASE'))
+    pattern = template.replace('RELEASE',r'[0-9]+\.[0-9]+\.[0-9]+(?:-r[0-9]+)?')
     return (len(edits)==2 and edits[0].startswith('-') and edits[1].startswith('+')
-            and normalize(edits[0])==normalize(edits[1]) and 'VERSION' in normalize(edits[0]))
+            and all(re.fullmatch(pattern, line[1:].strip()) for line in edits))
 
 
 def select(root, record, head, changes, documentation, manifest):
