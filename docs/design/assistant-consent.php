@@ -15,11 +15,13 @@ declare(strict_types=1);
 <div class="body">
 <form onsubmit="return false">
 <div><h1>Que peut faire ChatGPT ?</h1>
-<p class="soft">Plusieurs assistants peuvent utiliser cette connexion. SoHub ne peut pas les distinguer.</p></div>
+<p class="soft">Plusieurs assistants peuvent utiliser cette connexion. SoHub ne peut pas les distinguer. L’accès peut être renouvelé après l’expiration de la session du navigateur. Vous pouvez le retirer depuis votre compte.</p></div>
 <label class="field">Organisation<select><option>Studio</option></select></label>
 <div class="checks">
 <label><input required type="checkbox">Lire et envoyer du texte dans votre nouvelle conversation avec ChatGPT</label>
+<?php if (!isset($_GET['personal'])): ?>
 <label><input type="checkbox">Échanger aussi dans un fil séparé avec Agent de test</label>
+<?php endif ?>
 <label><input type="checkbox">Prévenir ChatGPT des nouveaux messages dans les fils autorisés, sans transmettre leur texte</label>
 </div>
 <p class="soft">Vous pouvez retirer cet accès à tout moment depuis votre compte.</p>

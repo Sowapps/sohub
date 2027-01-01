@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Connexion de Foxie · SoHub</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#182737);--ink:light-dark(#152d41,#eff6ff);--blue:light-dark(#075e93,#93d6ff);--quiet:light-dark(#54677a,#b8cadb);--line:light-dark(#dae4ee,#3a526a);--tint:light-dark(#f0f6fa,#101b28)}
+*{box-sizing:border-box}body{margin:0;background:var(--tint);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{width:min(46rem,94%);margin:clamp(16px,5vh,60px) auto}
+header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+svg{width:44px;border-radius:12px;border:1px solid var(--line)}
+header{font-weight:650}h1{font-size:clamp(1.7rem,5vw,2.1rem);letter-spacing:-.03em;margin:24px 0 16px}
+ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:.85rem}
+li{border-top:4px solid var(--line);padding:.6rem 0;color:var(--quiet)}
+li[data-done],li[aria-current]{border-color:var(--blue);color:var(--blue)}
+li[aria-current]{font-weight:750}section{border:1px solid var(--line);border-radius:20px;padding:clamp(16px,4vw,32px);background:var(--paper)}
+h2{font-size:1.32rem;line-height:1.25;margin:.6rem 0}
+p{margin:.65em 0;overflow-wrap:anywhere}
+small,footer,aside{color:var(--quiet);font-size:.875rem}
+strong{color:var(--blue);font-size:.85rem}footer{margin:12px 0;justify-content:space-between}
+button,select{min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:var(--paper);color:var(--blue);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:100%}
+button.primary{background:var(--blue);color:var(--paper);border:none;margin-top:8px}
+aside{padding:10px 0}article{padding:12px 16px;background:var(--tint);border-radius:12px;margin:12px 0 0}
+@media(max-width:420px){ol{font-size:.76rem;gap:4px}li span{display:block}}
+</style>
+<main>
+<header><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="white"/>
+  <g stroke-width="8" fill="none" stroke-linecap="round">
+    <path stroke="#075e93" d="M41 32C20 20 9 44 31 50S42 81 18 68"/>
+    <path stroke="#222" d="M59 29V71M82 29V71M59 50H82"/>
+  </g>
+</svg>
+SoHub · FORGE</header>
+<h1>Connexion de Foxie</h1>
+<ol aria-label="Progression"><li><span>1</span> Tunnel</li><li><span>2</span> Accord</li><li><span>3</span> Outils</li><li><span>4</span> Échange</li></ol>
+<section aria-live="polite">
+<strong id="status">Vérification en cours</strong>
+<h2 id="title">Lecture du dernier état</h2>
+<p id="info"></p>
+<article id="action" hidden><p id="value"></p><button class="primary" id="copy">Copier la consigne</button></article>
+</section>
+<footer><span id="time">Exemple sans connexion réelle</span><button id="refresh" hidden>Actualiser</button></footer>
+<aside>La connexion est partagée avec les assistants autorisés dans ChatGPT. Une réponse seule ne prouve ni l’identité de Foxie ni son réveil automatique.</aside>
+<div id="demo" class="row"><label for="scenario">Maquette</label><select id="scenario"></select></div>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const scenarios={
+ offline:[1,'En attente','Le tunnel est arrêté','La FORGE doit rétablir la liaison privée. Garde le plugin existant. Tu peux revenir plus tard.'],
+ consent:[2,'À toi de jouer','Renouveler ton accord','Dans ChatGPT, ouvre Plugins → SoHub Forge → Paramètres → Comptes connectés. À côté du compte principal, ouvre ⋯ puis Reconnecter. Si aucun compte ne figure ici, choisis Connecter. Sur la page Sowapps, vérifie l’organisation, coche uniquement la lecture et l’envoi de texte, puis autorise.'],
+ tools:[3,'Accord enregistré','Charger les outils','Dans les paramètres de SoHub Forge, descends jusqu’à Gérer l’application puis choisis Actualiser les outils. Une seule fois suffit.'],
+ empty:[3,'À vérifier sur la FORGE','Le catalogue est vide','L’accord est enregistré. Conserve le plugin. Je vérifie les droits et la réponse du service.'],
+ exchange:[4,'Outils disponibles','Faire un essai depuis le téléphone','PC éteint, envoie un mot témoin unique dans la conversation ChatGPT de SoHub. Dans le chat de Foxie avec SoHub Forge, colle la consigne ci-dessous.','Utilise SoHub Forge. Lis mon dernier message témoin dans le fil personnel, accuse sa réception, puis réponds une seule fois à ce message en reprenant le mot témoin. Si un outil manque, indique lequel.'],
+ receipt:[4,'Réception confirmée','La réponse est attendue','Le message a été reçu. Inutile de le renvoyer.'],
+ reply:[4,'Réponse enregistrée','Vérifier la reprise','Retrouve cette réponse sur ton téléphone. Rouvre le même chat et demande une vérification sans nouvel envoi.','Relis le dernier échange SoHub Forge. Vérifie que le message témoin a exactement une réponse. Ne renvoie rien.']
+}
+function show(key){
+ const [step,status,title,info,value]=scenarios[key]
+ document.querySelectorAll('li').forEach((el,i)=>{
+  el.toggleAttribute('data-done',i+1<step)
+  if(i+1===step)el.setAttribute('aria-current','step')
+  else el.removeAttribute('aria-current')
+ })
+ for(const [id,text] of Object.entries({status,title,info,value}))byId(id).textContent=text||''
+ byId('action').hidden=!value
+ byId('copy').textContent='Copier la consigne'
+}
+byId('copy').onclick=async()=>{
+ const node=byId('value'), text=node.textContent
+ try{await navigator.clipboard.writeText(text)
+ if(node.textContent===text)byId('copy').textContent='Copié'}
+ catch{window.getSelection().selectAllChildren(node)
+ byId('copy').textContent='Texte sélectionné · Copier'}
+}
+for(const [id,data] of Object.entries(scenarios))byId('scenario').add(new Option(data[2],id))
+byId('scenario').onchange=e=>show(e.target.value)
+show('offline')
+</script></html>

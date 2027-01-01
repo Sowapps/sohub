@@ -488,7 +488,7 @@
     "grantHelp": "L’IA agira en ton nom, dans la limite de tes droits.",
     "grantUndo": "Tu peux retirer cet accès à tout moment depuis ton compte.",
     "listDevices": "Consulter les appareils",
-    "chatGrantHelp": "Plusieurs assistants peuvent utiliser cette connexion. SoHub ne peut pas les distinguer.",
+    "chatGrantHelp": "Plusieurs assistants peuvent utiliser cette connexion. SoHub ne peut pas les distinguer. L’accès peut être renouvelé après l’expiration de la session du navigateur. Tu peux le retirer depuis ton compte.",
     "chatGrant": "Lire et envoyer du texte dans ta nouvelle conversation avec ChatGPT",
     "peerGrant": "Échanger aussi dans un fil séparé avec %s",
     "chatWithPeer": "Conversation privée et échange avec un agent de test",

@@ -1,5 +1,12 @@
 # Visual system · proposal
 
+## [Assistant setup](assistant-link.html)
+
+Use the SH mark, ordered steps, a single blue active marker and a compact
+status line. Pair color with text. Keep the exact copyable instruction in the
+current step. Never put secrets in this view. Hide an unavailable peer on the
+account card and explain persistence before authorization.
+
 ## [Assistant consent](assistant-consent.php)
 
 Use the account card, organization field, optional checkboxes and refusal
