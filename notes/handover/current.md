@@ -1,5 +1,14 @@
 # Resume here · 1 January 2027
 
+For r10 use the [service prerequisites](../../docs/assistant-service.md),
+[personal account boundary](../../docs/assistant-consent.md) and
+[trial diagnostics](../../docs/assistant.md#trial-diagnostics). Do not resume
+the withdrawn temporary grant or recreate the plugin by default. Local tests
+cover the complete private dialogue. Record a separate live result for
+consent, availability of tools, one answer, resumption, identity and wake.
+Keep the service disabled until real spending is excluded and a restricted
+credential is provisioned outside the project. Never expose a key in chat.
+
 Read [continuous decision intake](../../docs/governance/decision-memory.md) and [the corrected cost rule](../../docs/governance/changes.md#1-january-2027--retain-decisions-and-target-checks). Run `python3 -IB scripts/dev/memory.py resume` with the active approval. A clean clone contains the rules but no private authority. Check the [assistant scope](../../docs/spec/decisions-2027-01-01.md) before interpreting a local test as provider confirmation.
 
 ## Earlier checkpoint · 31 December 2026

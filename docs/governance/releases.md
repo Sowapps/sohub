@@ -9,6 +9,12 @@ through the connected service separately. Baseline 30/34 (88%). Keep the
 [live evidence](../spec/target/access.md#ac-008-private-assistant-connection)
 separate from implementation. Development host only.
 
+All four paths are implemented (34/34, 100%) on the candidate. The
+[private service](../assistant-service.md) requires an operator-owned
+credential and billing evidence before activation. Consent, registration
+compatibility, reply after renewal, Dot identity and unattended wake on
+the actual provider remain open. No Android package change.
+
 ## v1.3.0-r9 · Private assistant candidate
 
 1 January 2027 · The approved [private experiment](../spec/target/access.md#ac-008-private-assistant-connection)

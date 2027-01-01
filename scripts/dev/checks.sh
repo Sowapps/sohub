@@ -131,7 +131,11 @@ case "$action" in
 esac
 case "$action" in
     terminal-draft) python3 -IBu tests/terminal.py codex-wrap; exit ;;
-    foxie-services) python3 -IB tests/assistant-tunnel.py; exit ;;
+    foxie-services)
+        python3 -IB tests/assistant-tunnel.py
+        python3 -IB tests/assistant-service.py
+        python3 -IB tests/assistant-guide.py
+        exit ;;
     supervisor-integration)
         for group in evidence continuation test_work test_assignments memory test_budget matrix test_watch authority review test_incident; do
             python3 -IB "tests/$group.py"

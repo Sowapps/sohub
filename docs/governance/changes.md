@@ -1,6 +1,17 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 1 January 2027 · Private assistant scope
+
+The supervisor extended the transport and chat selections for the
+[approved connection](../spec/decisions-2027-01-01.md#durable-connection).
+The earlier projection covered only the foreground bridge. The
+[selection](../../scripts/dev/impact.py) now includes the private service,
+guided workshop and disposable journey. Check the
+[path rules](../../tests/test_impact.py) and run the affected groups from
+the [launcher](../../scripts/dev/checks.sh). Real credentials are never
+part of the automated selection.
+
 ## 1 January 2027 · Retain decisions and target checks
 
 The operator required durable source attribution and recovery after context loss.

@@ -12,7 +12,12 @@ terminal or project rights. The [isolated check](../../../tests/access/assistant
 rejects another organization, phone, owner, callback and unrelated scope.
 The identity claim covers the installation only.
 
-Redeeming the authorization code opens the contact on the consenting phone.
+Redeeming the authorization code opens the contact on the registered phone.
+The [account grant](../../assistant-consent.md) accepts consent from a
+different browser belonging to the owner. It remains scoped to the original
+phone and organization. A retired peer is omitted. New personal grants
+renew for 30 days on token rotation, independent of natural browser expiry.
+Explicit withdrawal and sign-out still end access.
 The [rights policy](../../../src/Application/AssistantRights.php) limits direct
 messages, history and receipts to that contact pair. A separate opt-in
 opens one attributed test dialogue. Its messages never count as approvals.
@@ -21,7 +26,7 @@ bound the rights of an existing grant even if a future group expands.
 
 [Private assistant discovery](../../assistant.md) checks the resource and issuer
 separately. A [registered assistant can rotate tokens](../../../tests/account/assistant-refresh.php)
-without cookies until the original grant or owner access ends. A private
+without cookies while the applicable consent and owner rights remain valid. A private
 connector can narrow this to its registered client. This local result does
 not verify provider installation or a real wake. See the [scope decision](../decisions-2027-01-01.md#private-assistant).
 

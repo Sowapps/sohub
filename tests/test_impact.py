@@ -13,6 +13,10 @@ assert set(trace(['draft'])) == {'terminal-draft'}
 assert set(trace(['release-version'])) == {'version-check'}
 assert set(trace(impact['ALLOWED'])) == impact['CATEGORIES'].keys() - {'manifest'}
 validate = impact['validate']
+for name, contract in [('scripts/dev/assistant_guide.service','assistant-transport'),
+                       ('docs/design/assistant-link.html','assistant-transport'),
+                       ('tests/assistant-journey/fixture.php','assistant-chat')]:
+    assert validate([name],{name:dict(contract=contract,reason='Private assistant')}) == trace([contract])
 path = 'src/Infrastructure/AgentDialogues.php'
 good = dict(contract='assistant-chat',reason='assistant consent branch')
 assert validate({path},{path:good}) == trace(['assistant-chat'])
