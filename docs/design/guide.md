@@ -1,5 +1,16 @@
 # Interface guide
 
+## Session work and permissions
+
+- [Lot history](lots-r13.html) separates a reported completion from a
+  parallel lot and a past lot with no closing report.
+- [Session selection](session-context.md) keeps filter values during
+  interruptions. Show measured context separately from shared capacity.
+- [Agent sharing](assistant-peers.html#partage) keeps each grant distinct.
+  Show the intended parties before the owner confirms the relationship.
+- [Paused terminal](terminal-r13.md) keeps the last image available for
+  explicit saving or downloading. A new permission needs a new selection.
+
 ## [Shared assistant identity](assistant-identity.md)
 
 Keep the provider and access boundary visible beside any personal label.

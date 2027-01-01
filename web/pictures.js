@@ -34,8 +34,8 @@ const pictures = (() => {
     };
 
     const expired=item=>item.until && item.until<=Date.now();
-    async function add(chat, blob, automatic=false) {
-        const item = {id:crypto.randomUUID(),owner,contact:chat.point.id,at:Date.now(),blob};
+    async function add(chat, blob, automatic=false, at=Date.now()) {
+        const item = {id:crypto.randomUUID(),owner,contact:chat.point.id,at,blob};
         if (automatic) item.until=item.at+10*60*1000;
         try {
             await open();

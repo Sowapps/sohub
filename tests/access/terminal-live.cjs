@@ -106,6 +106,17 @@ module.exports = async function terminalLive(context,base) {
             await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'terminal-live.png')});
         await play.tap();
         await page.setViewportSize({width:320,height:600});
+        const keepFrame = page.locator('#terminalKeepFrame');
+        const downloadFrame = page.locator('#terminalDownloadFrame');
+        await keepFrame.waitFor();
+        const paused = await image.getAttribute('src');
+        const [file] = await Promise.all([page.waitForEvent('download'),downloadFrame.tap()]);
+        assert.match(file.suggestedFilename(),/^ecran-.*\.png$/);
+        assert.equal(await album(),0,'Pause and download cannot store a conversation picture');
+        assert.equal(await image.getAttribute('src'),paused);
+        assert(await page.locator('#terminalViewer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if (process.env.SOHUB_TEST_SHOTS)
+            await page.screenshot({path:path.join(process.env.SOHUB_TEST_SHOTS,'terminal-paused.png')});
         await zoomIn();
         await viewport.evaluate(el=>el.scrollTo(24,18));
         await image.tap();
@@ -120,6 +131,7 @@ module.exports = async function terminalLive(context,base) {
         const prior = await image.getAttribute('src');
         response = 'wait';
         await play.tap();
+        assert(await keepFrame.isHidden() && await downloadFrame.isHidden());
         for (let i=0;i<60 && !release;i++) await page.waitForTimeout(50);
         assert(release);
         await page.waitForTimeout(1100);
@@ -245,6 +257,8 @@ module.exports = async function terminalLive(context,base) {
         await page.waitForFunction(async()=> (await pictures.album(active)).length===1);
         await page.locator('#history .screenShot').waitFor();
         assert.equal(await album(),1);
+        await play.tap();
+        assert(await keepFrame.isDisabled(),'The same image cannot be kept twice');
         await page.locator('#terminalClose').tap();
         await page.clock.fastForward(11000);
         assert.equal(calls.length,reads,'Manual capture stores the visible image without another request');
@@ -258,6 +272,16 @@ module.exports = async function terminalLive(context,base) {
         await page.locator('#terminalDelete').tap();
         await page.locator('#history .screenShot').waitFor({state:'detached'});
         assert.equal(await album(),0);
+        await page.locator('#details').tap();
+        await live.tap();
+        await image.waitFor();
+        await play.tap();
+        const beforeSave = calls.length;
+        await keepFrame.tap();
+        await page.waitForFunction(async()=> (await pictures.album(active)).length===1);
+        assert.equal(calls.length,beforeSave,'Saving the paused image cannot request another frame');
+        await page.locator('#terminalClose').tap();
+        await page.locator('#closeDetails').tap();
         await page.evaluate(()=>{
             const bubble = document.createElement('div');
             const url = document.createElement('canvas').toDataURL();

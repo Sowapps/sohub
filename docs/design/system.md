@@ -1,5 +1,16 @@
 # Visual system · proposal
 
+## Session controls
+
+- [Progress rows](lots-r13.html) pair the lot position with its name,
+  the last observed state and total progress.
+- [Agent rows](session-context.html) align with filter edges. Distinguish
+  context used from quota remaining in text.
+- [Agent permissions](assistant-peers.md) separate each relationship
+  from the personal conversation and its notification settings.
+- [Paused frames](terminal-r13.html) use labelled controls below the
+  image. Wrap controls without reducing their touch area.
+
 ## [Provider and account label](assistant-identity.md)
 
 Use the original SH artwork for the listing. Keep the provider name

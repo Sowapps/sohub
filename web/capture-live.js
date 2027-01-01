@@ -24,14 +24,34 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
     play.setAttribute('aria-describedby',interval.id+' '+help.id);
     play.hidden = interval.hidden = help.hidden = true;
     actions.append(play);
+    const keep = document.createElement('button'), download = document.createElement('button');
+    keep.id = 'terminalKeepFrame';
+    download.id = 'terminalDownloadFrame';
+    keep.textContent = t.saveImage;
+    download.textContent = t.terminalDownload;
+    for (const button of [keep,download]) {
+        button.type = 'button';
+        button.hidden = true;
+        button.setAttribute('aria-describedby',help.id);
+        actions.append(button);
+    }
 
     let current, job, timer, progress, source, picture, started, minimum;
     let failures = 0;
     const retrySeconds = [2,5,15,60];
     const valid = () => current && current.chat===active && active.visit===current.visit &&
-        active.authorized && active.point.id===current.contact && !active.point.archived_at &&
+        active.authorized && !active.participantHidden && active.point.id===current.contact && eligible(active.point) &&
         !blocked && dialog.open && !lateRead(current.epoch);
+    let paused = false;
+    function pausedActions() {
+        const available = paused && picture && valid();
+        keep.hidden = download.hidden = !available;
+        keep.disabled = !!picture?.saving || !!picture?.saved;
+        help.textContent = available ? t.terminalPausedHelp : t.terminalHelp;
+    }
     function controls(playing) {
+        if (playing) paused = false;
+        pausedActions();
         const label = playing ? t.terminalPause : t.terminalResume;
         glyph.setAttribute('d',playing ? pause : triangle);
         play.title = label;
@@ -48,6 +68,8 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
     function forget() {
         if (source) URL.revokeObjectURL(source);
         source = picture = null;
+        paused = false;
+        pausedActions();
         img.removeAttribute('src');
         viewport.hidden = true;
         const menu = document.querySelector('#itemMenu[open]');
@@ -168,6 +190,28 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             },
         })),t.terminalSlowHelp,'terminal-period');
     }
+    // Both the menu and the paused controls use the exact frame selected.
+    // Never ask the host for another frame to service either action.
+    async function saveFrame(session,selected) {
+        if (session!==current || !valid() || !selected || selected.saving || selected.saved) return;
+        selected.saving = true;
+        pausedActions();
+        try {
+            selected.saved = !!await pictures.add(session.chat,selected.blob,false,selected.at.getTime());
+            if (selected.saved && session===current && valid()) touch.say(t.terminalKept);
+        } finally {
+            selected.saving = false;
+            if (session===current) pausedActions();
+        }
+    }
+    keep.onclick = () => {
+        if (!valid()) return dismiss();
+        if (paused) void saveFrame(current,picture);
+    };
+    download.onclick = () => {
+        if (!valid()) return dismiss();
+        if (paused && picture) attachments.save(pictures.file(picture));
+    };
     function snapshot() {
         if (!valid() || !picture) return false;
         // Keep the frame the person touched, even if a refresh finishes
@@ -179,10 +223,9 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
             {icon:'copy',label:t.terminalKeep,async run() {
                 if (used || !available()) return;
                 used = true;
-                const kept = await pictures.add(session.chat,selected.blob);
-                if (kept && available()) touch.say(t.terminalKept);
+                await saveFrame(session,selected);
             }},
-            {icon:'save',label:t.saveImage,run() {
+            {icon:'save',label:t.terminalDownload,run() {
                 if (used || !available()) return;
                 used = true;
                 attachments.save(pictures.file(selected));
@@ -210,6 +253,7 @@ function liveTerminal({frame,eligible,dialog,status,interval,viewport,img,zoom,t
     play.addEventListener('click',()=>{
         if (!valid()) return dismiss();
         if (!job && timer==null) return void next();
+        paused = true;
         halt();
         status.textContent = t.terminalPaused+stamp();
     });

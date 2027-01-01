@@ -28,10 +28,12 @@
 #terminalZoom, #terminalPlayback { user-select:none; -webkit-touch-callout:none }
 #terminalImage { display:block; width:100%; height:auto; }
 #terminalViewport.zoomed #terminalZoom { width:max-content; min-width:150%; cursor:zoom-out }
-#terminalActions { display:flex; justify-content:center; gap:16px; margin-top:14px }
+#terminalActions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; margin-top:14px }
+#terminalKeepFrame, #terminalDownloadFrame { min-height:44px; max-width:100%; overflow-wrap:anywhere; padding:6px 10px; background:var(--soft); color:var(--accent) }
 .iconButton:not([hidden]) { display:grid; place-items:center; width:48px; height:48px; padding:0; border-radius:50%; background:var(--soft); color:var(--accent) }
 #terminalDelete { color:var(--critical); background:var(--danger) }
 #terminalPlayback { position:relative; }
+#terminalPlayback svg { pointer-events:none }
 #terminalPlayback svg:first-child { stroke-width:3 }
 #terminalPlayback svg:last-child { position:absolute; inset:0; width:100%; height:100%; rotate:-90deg; stroke-width:3 }
 #terminalPlayback circle { stroke-dasharray:1; stroke-dashoffset:1; stroke-linecap:butt }
