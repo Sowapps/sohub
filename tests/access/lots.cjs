@@ -218,6 +218,29 @@ module.exports = async function lots(context,base) {
         for (const state of ['cancelled','failed','completed'])
             assert.equal(await page.locator('#history .lotProgress[data-work-state='+state+']').count(),1);
         assert.equal(await page.locator('#history article.workReport').count(),2);
+        const measured=(position,state='running')=>{
+            const lot={position,total:3,name:'Reprise',phase:'Recette',state,id:[first,second][position-1].id};
+            const item=report(lot,'Lot '+position+'/3 · Recette');
+            item.content.operation.percent=0;
+            return item;
+        };
+        const left=measured(1), right=measured(2);
+        items.splice(0,items.length,right,left);
+        ongoing=snapshot(right);
+        await sync();
+        assert.match(await steps.first().innerText(),/En parallèle/);
+        const next=measured(2);
+        next.content.operation.lot.completed_lot_id=first.id;
+        next.content.operation.percent=33;
+        items.unshift(next);
+        ongoing=snapshot(next);
+        await sync();
+        assert.match(await steps.first().innerText(),/Terminé/);
+        assert.match(await steps.first().innerText(),/33 %/);
+        ongoing=null;
+        items.unshift(report(undefined,'Arrêt','cancelled'));
+        await sync();
+        assert.match(await steps.last().innerText(),/Fin du lot non signalée/);
         assert.equal(writes.length,1);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }

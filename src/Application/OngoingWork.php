@@ -18,6 +18,8 @@ final readonly class OngoingWork
         private ?array $report,
         private bool $approvalExpired,
         private bool $pending,
+        private array $lots = [],
+        private ?array $planLots = null,
     ) {}
 
     public function visible(): ?array
@@ -45,6 +47,7 @@ final readonly class OngoingWork
         }
         if ($this->closed()) throw new Fault('operation_closed',409,'The operation has ended.');
         if (isset($report->title) && $this->title !== $report->title) throw Fault::invalid();
+        LotProgress::check($report,$this->lots,$this->planLots);
     }
 
     private function closed(): bool

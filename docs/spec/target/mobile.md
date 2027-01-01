@@ -24,6 +24,12 @@ The operator reported a detour through the session list on 30 December 2026. Ver
 
 ## MB-003 Speech quality and correction
 
+The operator asked on 1 January for a vocabulary of project names, short
+forms and very short explanations. Assess scoped vocabulary support in each
+recognizer before changing the transcript. Compare homophones, out-of-project
+terms, edited text, latency and false substitutions. Avoid sending a private
+project list to an unapproved provider. This is a study, implementation pending.
+
 - Status: retained
 - Horizon: unassigned
 - Source: [Release register](../../governance/releases.md) · r30–r37, reproducible echo issue

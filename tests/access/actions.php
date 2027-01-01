@@ -6,6 +6,23 @@ use Sowapps\SoHub\Protocol\Operation;
 
 // Real session identity, HTTP, MCP, PostgreSQL and queue in an isolated test schema.
 $session = $active['credential'];
+$guideRead = fn () => $tool($session,Operation::Tasks,['guides'=>true])['structuredContent']['result'];
+$f->check($guideRead()===['actions'=>[],'items'=>[],'guides'=>[]], 'No implicit guide on shared hardware');
+$f->check($tool($session,Operation::Tasks,['guides'=>true,'cursor'=>$f->id('test.cursor')])['isError'],
+    'No task selector with guides');
+$hostDevice = $f->sql('SELECT device_id FROM contact_point WHERE id=?',[$active['contact_point_id']])->fetchColumn();
+$f->sql('UPDATE device SET owner_id=? WHERE id=?',[$f->id('person'),$hostDevice]);
+foreach (['plans','night','php','documentation'] as $module) {
+    $f->sql("INSERT INTO device_guide (device_id,module,revision,decision,version,active_version)
+        VALUES (?,?,1,'adopt',1,1)",[$hostDevice,$module]);
+}
+$selections = $guideRead()['guides'];
+$f->check(array_column($selections,'module')===['night','plans'] && $selections[1]['version']===1
+    && $selections[1]['text']==\Sowapps\SoHub\Application\SowappsGuides::EDITIONS['plans'][1],
+    'Only adopted plan and night versions on this exact session device');
+$f->sql("UPDATE device_guide SET decision='withdraw', active_version=NULL,revision=2 WHERE device_id=?",[$hostDevice]);
+$f->check(!$guideRead()['guides'], 'Withdrawal clears subsequent reads');
+$f->sql('UPDATE device SET owner_id=NULL WHERE id=?',[$hostDevice]);
 $point = ['contact_point_id'=>$active['contact_point_id']];
 $action = ['key'=>'report','version'=>1,'title'=>'Prepare report','description'=>'Review observations','cancellable'=>true,
     'form'=>[['id'=>'period','label'=>'Period','kind'=>'single','required'=>true,'options'=>['week','month']]]];

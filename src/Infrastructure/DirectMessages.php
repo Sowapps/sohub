@@ -151,6 +151,7 @@ final readonly class DirectMessages implements Mailbox
                 $work->checkReport($caller->source,$session,$parent['id'],$report);
             } else {
                 $work?->checkOpening();
+                if ($report) \Sowapps\SoHub\Application\LotProgress::check($report, [], null);
             }
         }
         $this->checkDeadline($write->expires_at);

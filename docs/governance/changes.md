@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 1 January 2027 · Retain completed groups
+
+After an interruption lost a batch summary, the operator approved retaining
+each direct success as it finishes. [Release checkpoints](test-cost.md)
+replace in-memory-only accumulation. The parent still checks the final
+inventory and the latest attempt before accepting results. Exercise recovery
+and a changed dependency with [matrix fixtures](../../tests/matrix.py).
+
 ## 1 January 2027 · Reconciliation between plans
 
 The operator reported forgotten work after interruption. The lead found

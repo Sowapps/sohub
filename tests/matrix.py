@@ -365,6 +365,15 @@ with tempfile.TemporaryDirectory() as work:
         with patch.dict(glob, versions=lambda: dict(same, codex='new')):
             drift = exercise(selected=['terminal'])[0]
             assert 'reused' not in drift and drift['proofs'] == 0 and drift['inputs'] == 'changed'
+        assert 'reused' not in exercise(selected=['terminal'])[0]
+        dependency.write_text('interrupt')
+        with patch.dict(glob,remember=lambda *args: 0):
+            assert exercise(selected=['terminal'])[0]['proofs'] == 0
+        executed.clear()
+        resumed = exercise(selected=['terminal'])[0]
+        assert not executed and 'terminal' in resumed['reused']
+        dependency.write_text('different')
+        assert 'reused' not in exercise(selected=['terminal'])[0]
 
 print('13 selected at 7 s each: fresh 91 suite-seconds, 1 rerun 7, retained 84. First failure and retry cost 98.')
 

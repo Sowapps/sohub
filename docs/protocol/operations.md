@@ -4,7 +4,15 @@
 
 Since v1.3.0-r1 a report on a plan or independent operation can include `content.operation.lot`. When present, it has exactly two required fields. The sender chooses a lowercase UUID `id` once for the lot and repeats it with its display `name` on each update, including waits and resumption. The name is a nonblank single line of up to 120 characters. Use a fresh UUID even when the next lot has the same name. The name describes the lot, the label describes the current step, and the title belongs to the whole operation.
 
-The sender owns that association. The server validates the object and the original author and opening. It does not infer a plan position, certify a name, or grant any rights from a lot UUID. A transition covering the end of one lot and the start of another carries the new lot. Use the text to describe what finished. A terminal state always ends the entire operation.
+Legacy senders use the two required fields alone. The server checks author and opening. A terminal `operation.state` ends the whole operation. A lot UUID grants no rights.
+
+### Independent lot reports
+
+When the live `sohub_post` schema supports them, supply all four additional fields in `operation.lot`. Keep the same lowercase UUID and exact name at the one-based `position` in the approved plan. The `total` is the plan size, up to 12. Choose `phase` from Analyse, Conception, Développement, Recette, Review, Livraison, Ouverture or Blocage. Use `state` for this lot alone. The supported states are running, waiting, completed, failed and cancelled. A terminal lot cannot reopen.
+
+For example, after completing the first of three lots, start its successor with `operation.state` running, `lot.position` 2, `lot.total` 3, `lot.phase` Recette, `lot.state` running, `operation.label` “Lot 2/3 · Recette” and `operation.percent` 33. If combining these reports, supply the open predecessor’s UUID in `lot.completed_lot_id`. Omit that field for simultaneous work. Finish one lot independently with `lot.state` completed and keep the operation running until its actual end.
+
+Report the plan, lot number and name, nature, measured total, verified result, next step and estimated plan finish in the message. Give the remedy, responsible party and recovery check for a blocker. Keep deployment details and release figures out of the percentage. Count explicitly completed lots only, multiply by 100, divide by the plan size and round down. A later start cannot confirm an earlier success. Readers with partial history must leave unconfirmed outcomes open. See [the lot example](../design/lots-r13.html#lots).
 
 Each snapshot stands alone. A missing `lot` leaves the report ungrouped and clears any lot from the current summary. Older senders can continue to omit it. Older readers can ignore it and use the text. Upgrade the server before sending the new field. A server with the earlier closed input schema rejects it. This change uses the existing message body and needs no database migration.
 

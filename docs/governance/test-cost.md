@@ -1,6 +1,12 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # Test effort and timing
 
+The operator asked to avoid repeating work after interruption. The lead
+added a provisional stamp for each direct success in the release runner.
+On resumption only a clean authorized release with matching inputs and the
+latest attempt in both checkouts can turn it into a proof. A retry or a
+partial stamp cannot qualify. See the [resumption cases](../../tests/matrix.py).
+
 ## Script-only tests and diagnostics
 
 The operator requires Codex, Claude and their delegates to run every test

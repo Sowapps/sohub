@@ -10,6 +10,8 @@ interface ActionStore
     /** Resolve the exact, live owner and session. Serialize changes on that binding. */
     public function binding(Context $caller, string $contact, bool $agent, bool $write): array;
 
+    public function guideVersions(array $binding, array $modules): array;
+
     public function receipt(string $sender, string $request, string $intent): ?array;
     public function remember(string $sender, string $request, string $intent, array $receipt): void;
     public function taskId(string $source, string $request): string;

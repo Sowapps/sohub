@@ -38,6 +38,20 @@ final readonly class AgentActions implements ActionStore
             'contact'=>$contact,'instance'=>$target['instance_id']];
     }
 
+    public function guideVersions(array $binding, array $modules): array
+    {
+        return $this->db->run(<<<'SQL'
+            SELECT g.module,g.active_version FROM contact_point p
+            JOIN device d ON d.id=p.device_id AND d.organization_id=p.organization_id
+            JOIN device_guide g ON g.device_id=d.id AND g.active_version IS NOT NULL
+            WHERE p.id=? AND p.instance_id=? AND p.organization_id=? AND p.ended_at IS NULL
+                AND d.owner_id=? AND d.revoked_at IS NULL
+                AND g.module IN (SELECT jsonb_array_elements_text(?::jsonb))
+            ORDER BY g.module FOR SHARE OF d,g
+            SQL, [$binding['contact'],$binding['instance'],$binding['organization'],$binding['owner'],
+                json_encode($modules,JSON_THROW_ON_ERROR)])->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
     public function receipt(string $sender, string $request, string $intent): ?array
     {
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?,0))',['task:'.$sender.$request]);

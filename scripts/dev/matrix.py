@@ -358,7 +358,13 @@ def run(suite, env, head, observed=None):
     if observed is not None:
         context, passed = observed
         try:
-            passed[suite] = logs[0], EVIDENCE['suite_stamp'](logs[0], head, suite, context)[1]
+            stamp = EVIDENCE['suite_stamp'](logs[0], head, suite, context)[1]
+            passed[suite] = logs[0], stamp
+            # A checkpoint is not a proof. A later clean release must still
+            # reobserve the inputs and verify the newest attempt in both trees.
+            with os.fdopen(os.open(logs[0].with_suffix('.pending'), os.O_WRONLY | os.O_CREAT |
+                                   os.O_EXCL, 0o600), 'w') as checkpoint:
+                checkpoint.write(stamp)
         except (ValueError, OSError):
             pass
     return True
@@ -397,7 +403,8 @@ def execute(suites, env, head, observed=None):
                 active.add(jobs[name])
             _, active = wait(active, return_when=FIRST_COMPLETED)
         failed.extend(name for name, job in jobs.items() if not job.result())
-    unstable = [name for name in failed if run(name, *args)]
+    # A retry cannot become a first-pass success after interruption.
+    unstable = [name for name in failed if run(name, env, head)]
     return [name for name in failed if name not in unstable], unstable
 
 
@@ -477,6 +484,27 @@ def covered(folders, head, suites, context):
     return results
 
 
+def recover_checkpoints(folders, head, context, suites):
+    """Revalidate interrupted first passes against the new release inventory."""
+    for suite in suites:
+        try:
+            log = EVIDENCE['newest_log'](folders, head, suite)
+            if log.parent != CHECKS or log.with_suffix('.proof').exists():
+                continue
+            stamp = EVIDENCE['read'](log.with_suffix('.pending')).decode('ascii')
+            remember(folders, head, context, {suite:(log,stamp)}, ())
+        except (OSError, ValueError, RuntimeError):
+            continue
+
+
+def invalidate_checkpoints(passed):
+    """Observed drift is conclusive even if the previous environment returns."""
+    for log, _ in passed.values():
+        checkpoint = log.with_suffix('.pending')
+        if checkpoint.is_file() and not checkpoint.is_symlink():
+            checkpoint.rename(log.with_suffix('.discarded'))
+
+
 def remember(folders, head, context, passed, unstable):
     """Only direct successes, on the same inputs before and after the matrix."""
     saved = 0
@@ -506,6 +534,8 @@ def verify(mode, suites, current, head, folders, admit=None):
                cwd=ROOT, check=True, stdout=sp.DEVNULL)
     started = time.monotonic()
     context = release_context(head, env, current) if mode == 'release' else None
+    if context and git('rev-parse', 'HEAD') == head and not git('status', '--porcelain'):
+        recover_checkpoints(folders, head, context, suites)
     inventory_seconds = time.monotonic()-started
     reused = covered(folders, head, suites, context)
     if reused:
@@ -518,6 +548,7 @@ def verify(mode, suites, current, head, folders, admit=None):
         admit(remaining, COST)
     failed, unstable = execute(remaining, env, head, (context, passed) if context else None)
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain'):
+        invalidate_checkpoints(passed)
         raise SystemExit('The checkout changed during the run. Nothing is proven.')
     saved, inputs = 0, 'unavailable'
     if context:
@@ -525,6 +556,7 @@ def verify(mode, suites, current, head, folders, admit=None):
         final = release_context(head, env, versions() if current else {})
         inventory_seconds += time.monotonic()-started
         if final != context:
+            invalidate_checkpoints(passed)
             if final:
                 inputs = 'changed'
             if reused:

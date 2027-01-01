@@ -34,7 +34,7 @@ const workLots = (() => {
 
     function project(chat,history) {
         const byPlan = level()==='plan';
-        const groups = new Map(), membership = new Map(), previous = new Map();
+        const groups = new Map(), membership = new Map(), previous = new Map(), closures = new Map();
         for (const row of history.children) {
             if (row.lotGroup?.chat===chat) previous.set(row.lotGroup.key,row);
         }
@@ -43,7 +43,9 @@ const workLots = (() => {
             if (item.observed || !item.id || typeof item.text!=='string' || typeof lot?.name!=='string' || !stage(item).state
                 || !lot.name.trim() || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lot.id)) continue;
             const opening = item.replyTo || item.id;
-            const key = JSON.stringify([chat.historyScope,item.earlier || chat.point.id,item.direction,opening,byPlan ? null : lot.id]);
+            const keyFor = id=>JSON.stringify([chat.historyScope,item.earlier || chat.point.id,item.direction,opening,id]);
+            const key = keyFor(byPlan ? null : lot.id);
+            if (!byPlan && lot.completed_lot_id) closures.set(keyFor(lot.completed_lot_id),item);
             if (!groups.has(key)) groups.set(key,{key,opening,byPlan,chat,reports:new Map(),row:previous.get(key)});
             const group = groups.get(key);
             if (!group.reports.has(item.id)) {
@@ -51,6 +53,10 @@ const workLots = (() => {
                 group.latest = item;
             }
             membership.set(item,group);
+        }
+        for (const [key,item] of closures) {
+            const completed = groups.get(key);
+            if (completed) completed.closure = item;
         }
         return membership;
     }
@@ -63,17 +69,22 @@ const workLots = (() => {
     }
 
     function title(group, item) {
-        if (!group.byPlan) return item.operation.lot.name;
+        const lot = item.operation.lot;
+        if (!group.byPlan) return lot.position ? lot.position+'/'+lot.total+' · '+lot.name : lot.name;
         const {chat,opening} = group;
         if (!item.earlier && chat.ongoing?.id===opening) return chat.ongoing.title;
         const answer = chat.history.find(row=>row.id===opening && row.earlier===item.earlier && row.decision);
         return group.reports.get(opening)?.operation.title || (answer && questionBoard.summary(answer,chat.history)) || t.progressLevel;
     }
 
+    function stateLabel(state) {
+        return {running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
+            cancelled:t.workCancelled,failed:t.workFailed}[state];
+    }
+
     function stage(item) {
         const report = item.operation;
-        const state = {running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
-            cancelled:t.workCancelled,failed:t.workFailed}[report.state];
+        const state = stateLabel(report.state);
         const label = [report.state==='running' && report.label ? null : state,report.label,
             Number.isInteger(report.percent) ? report.percent+' %' : null].filter(Boolean).join(' · ');
         return {state,label};
@@ -92,30 +103,41 @@ const workLots = (() => {
 
     function paint(group, summary) {
         const {row,latest} = group;
-        const snapshot = stage(latest);
-        const state = summary?.mode==='waiting' ? 'waiting' : latest.operation.state;
+        const lot = latest.operation.lot;
+        const detailed = !group.byPlan && !!lot.state;
+        const open = !latest.earlier && group.chat.ongoing?.id===group.opening;
+        const explicit = group.closure ? 'completed' : lot.state;
+        const pending = ['waiting','running'].includes(explicit || latest.operation.state);
+        const missing = !group.byPlan && !open && pending;
+        const parallel = detailed && open && !summary && pending;
+        const past = !detailed && !group.byPlan && !summary && pending;
+        const state = missing || past ? 'past' : detailed ? explicit
+            : summary?.mode==='waiting' ? 'waiting' : latest.operation.state;
         const heading = title(group,latest);
-        const status = summary?.mode==='waiting' ? t.workWaiting : snapshot.state;
-        const reason = summary ? summary.reason : latest.operation.label;
-        const percent = summary ? summary.percent : latest.operation.percent;
+        const status = missing && detailed ? t.lotUnconfirmed : past ? t.lotPrevious
+            : parallel && state==='running' ? t.lotParallel : stateLabel(state);
+        const reason = past ? stateLabel(latest.operation.state) : detailed ? (missing ? null : lot.phase)
+            : summary ? summary.reason : latest.operation.label;
+        const percent = group.closure?.operation.percent ?? (summary ? summary.percent : latest.operation.percent);
         const total = Number.isInteger(percent) ? t.workTotal.replace('{percent}',String(percent)) : '';
-        const parts = distinct([heading,!summary && state!=='running' && status,reason,summary?.notice]);
+        const parts = distinct([heading,(detailed || (!summary && state!=='running')) && status,reason,summary?.notice]);
         const caption = parts.slice(1).join(' · ') || distinct([heading,status]).slice(1).join('');
-        const time = new Date(latest.acceptedAt).toLocaleTimeString(document.documentElement.lang,
+        const at = (group.closure || latest).acceptedAt;
+        const time = new Date(at).toLocaleTimeString(document.documentElement.lang,
             {hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
         const live = !!summary && !summary.job.pending && group.chat.authorized && navigator.onLine;
         const review = live && pendingRequest(group.chat) && canWrite(group.chat.point);
         const button = row.querySelector('.lotStep');
         row.dataset.workState = state;
-        row.classList.toggle('lotLive',live && summary.mode==='running');
+        row.classList.toggle('lotLive',live && state==='running' && summary.mode==='running');
         const name = distinct([heading,status,reason,summary?.notice,total,time]).join(' · ');
-        if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===latest.acceptedAt
+        if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===at
             && !!button.querySelector('.lotNext')===!!review) return;
-        const symbol = {running:'lotRunning',waiting:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss'}[state];
+        const symbol = {running:'lotRunning',waiting:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss',past:'details'}[state];
         const lines = element('span','');
         lines.append(element('strong',heading),element('span',caption));
         const stamp = element('time',time);
-        stamp.dateTime = latest.acceptedAt;
+        stamp.dateTime = at;
         button.setAttribute('aria-label',name);
         const facts = element('small','');
         facts.append(stamp,total);
@@ -150,6 +172,10 @@ const workLots = (() => {
     function details(dialog,bubble,item,chat,body) {
         const group = bubble.lotGroup;
         dialog.append(element('strong',item.operation.lot.name,'lotHeading'),element('p',stage(item).label));
+        if (item.operation.lot.state) dialog.append(element('p',stateLabel(item.operation.lot.state)));
+        if (group.closure && item.id===group.latest.id) {
+            dialog.append(element('p',t.workCompleted+' · '+group.closure.text));
+        }
         if (group.reports.size>1) {
             const select = element('select','','lotReports');
             select.setAttribute('aria-label',t.progressReports);
