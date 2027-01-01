@@ -88,6 +88,10 @@ try {
     $request = Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$key]);
     $f->check(!$identity->authenticate($request, 'mcp') && !$identity->authenticate($request, 'web'), 'Audience enforced');
     $f->check(!$f->sql("SELECT 1 FROM audit_event WHERE metadata::text LIKE ?", ['%'.$key.'%'])->fetchColumn(), 'No raw credential');
+    if (in_array('--assistant-journey', $argv, true)) {
+        require __DIR__.'/assistant-journey/fixture.php';
+        return;
+    }
     if (in_array('--assistant', $argv, true)) {
         require __DIR__.'/access/assistant.php';
         echo "Assistant checks passed: $f->checks\n";
