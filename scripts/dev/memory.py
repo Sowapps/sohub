@@ -34,6 +34,19 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def check_replacement(item, rows):
+    active = {r['key']:r for r in rows}
+    previous = item['replaces']
+    if item['key'] == 'none':
+        raise ValueError('Reserved key')
+    if previous == 'none':
+        return
+    if (previous not in active or previous in {r['replaces'] for r in rows}
+            or item['origin'] in ('proposal','observation','interpretation')
+            or active[previous]['origin'] == 'operator' and item['origin'] != 'operator'):
+        raise ValueError('Missing active predecessor or replacement authority')
+
+
 def history(directory, record):
     path = journal(directory,record)
     if not os.path.lexists(path):
@@ -48,6 +61,7 @@ def history(directory, record):
         validate(item)
         if item['key'] in seen or event['previous'] != previous:
             raise ValueError('Decision sequence changed')
+        check_replacement(item,rows)
         seen.add(item['key'])
         rows.append(item)
         previous = digest(line)
@@ -57,11 +71,13 @@ def history(directory, record):
 def capture(directory, record, item):
     validate(item)
     path = journal(directory,record)
-    for existing in history(directory,record):
+    rows = history(directory,record)
+    for existing in rows:
         if existing['key'] == item['key']:
             if existing != item:
                 raise ValueError('Use a new key and cite the superseded decision')
             return
+    check_replacement(item,rows)
     previous = digest(LEDGER['read'](path).splitlines()[-1]) if path.exists() else record['baseline']
     event = dict(previous=previous, at=datetime.now(timezone.utc).isoformat(), item=item)
     with os.fdopen(os.open(path,os.O_APPEND|os.O_WRONLY|os.O_CREAT|os.O_NOFOLLOW,0o600),'ab') as out:
@@ -70,18 +86,23 @@ def capture(directory, record, item):
         os.fsync(out.fileno())
 
 
-def gaps(root, rows):
+def gaps(root, rows, revision=None):
     retired = {row['replaces'] for row in rows}
     for item in rows:
         path = root/item['record']
-        if item['key'] not in retired and (path.resolve()!=path or not path.is_file()
-                                           or item['anchor'] not in path.read_text()):
+        if item['key'] in retired:
+            continue
+        if path.resolve()!=path or not path.is_file() or item['anchor'] not in path.read_text():
             yield item['key']
+        elif revision:
+            blob = sp.run(['git','show',revision+':'+item['record']],cwd=root,capture_output=True)
+            if blob.returncode or blob.stdout != path.read_bytes():
+                yield item['key']
 
 
-def check(root, directory, record):
+def check(root, directory, record, revision):
     rows = history(directory, record)
-    if not rows or list(gaps(root,rows)):
+    if not rows or list(gaps(root,rows,revision)):
         raise ValueError('No decisions or unresolved source. Run memory.py resume.')
     seal = record['review'].get('decision_digest')
     if not seal or seal != digest(LEDGER['read'](journal(directory,record))):
@@ -93,8 +114,10 @@ def report(root, directory, record):
     rows = history(directory,record)
     missing = set(gaps(root,rows))
     print(record['plan'],scope['card']['title'],record['version'])
+    retired = {row['replaces'] for row in rows}
     for item in rows:
-        print('GAP' if item['key'] in missing else 'Recorded',item['key'],item['origin'],
+        state = 'Superseded' if item['key'] in retired else 'Recorded'
+        print('GAP' if item['key'] in missing else state,item['key'],item['origin'],item['source'],
               item['decision'],'replaces',item['replaces'],item['record'])
     if not rows:
         print('GAP missing intake')

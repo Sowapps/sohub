@@ -9,7 +9,7 @@ supervisors follow this procedure on new work and changes to existing work.
    exactly seven nonempty strings. Use `key` (lowercase letters, digits and
    hyphens), `origin` (operator, interpretation, implementation, proposal
    or observation), `source` (private reference), `decision` (meaning),
-   `replaces` (previous key or “none”), `record` (tracked Markdown under
+   `replaces` (earlier active key in this plan or “none”), `record` (tracked Markdown under
    docs or notes) and `anchor` (a distinctive exact phrase in that file).
    Repeating an identical item has no effect. Preserve corrections as
    new entries. Never place raw receipts or private text in the repository.
