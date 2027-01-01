@@ -18,10 +18,10 @@ $refreshChat = static fn ($tokens) => $issuer->exchange(['client_id'=>$client,'r
 
 // Even if consent began with a live peer, closing it before redemption must
 // neither enable the peer nor silently convert that choice to a personal grant.
-$withPeer = $issuer->authorize($pc,$form,$org,['chat','peer']);
+$withPeer = $issuer->authorize($pc,$form,$org,['chat','peer'],$peer);
 $call(Operation::End,['instance'=>$f->id('test.agent'),'contact_point_id'=>$peer],bearer:$key);
 $deny(fn () => $exchangeChat($withPeer));
-$deny(fn () => $issuer->authorize($pc,$form,$org,['chat','peer']));
+$deny(fn () => $issuer->authorize($pc,$form,$org,['chat','peer'],$peer));
 $f->check($registration->offer($client,$actor)['peer_name']===null,'Retired peer is not offered');
 $personalForm = $site->handle(Request::create('/authorize?'.http_build_query($form),
     cookies:['__Host-account'=>$pc]));

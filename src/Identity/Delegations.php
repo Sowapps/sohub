@@ -18,7 +18,7 @@ final readonly class Delegations
 
     public function __construct(private Database $db) {}
 
-    public function allow(array $user, string $org, string $client, string $resource, array $tools): string
+    public function allow(array $user, string $org, string $client, string $resource, array $tools, ?string $peer): string
     {
         $registration = new AssistantRegistration($this->db);
         $chat = $registration->offer($client, $user['actor_id']);
@@ -27,6 +27,7 @@ final readonly class Delegations
             throw Fault::invalid();
         }
         if ($chat) {
+            if (in_array('peer', $tools, true) && $peer !== $chat['peer_id']) throw Fault::denied();
             $owner = ['id'=>$chat['phone_context'], 'budget_id'=>$chat['budget_id'],
                 'expires_at'=>$this->db->run('SELECT '.self::CHAT_LIFETIME)->fetchColumn()];
         } else {

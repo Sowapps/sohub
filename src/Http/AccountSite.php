@@ -243,7 +243,8 @@ final readonly class AccountSite
                 }
                 if ($direct || $action === ($assistant ? 'allow' : 'open')) {
                     $org = $direct ? $organizations[0]['id'] : $data->get('organization', '');
-                    $code = $this->issuer->authorize($login, $query, $org, $direct ? [] : $data->all('tools'));
+                    $code = $this->issuer->authorize($login, $query, $org, $direct ? [] : $data->all('tools'),
+                        $chat ? $data->get('peer_id') : null);
                     $url = $app['redirect_uri'].(str_contains($app['redirect_uri'], '?') ? '&' : '?');
                     return new RedirectResponse($url.http_build_query(['code' => $code, 'state' => $query['state'],
                         'iss' => $this->issuer->origin]), 303);

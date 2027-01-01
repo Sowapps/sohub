@@ -39,6 +39,16 @@ try {
         echo json_encode($diagnostic->inspect($argv[2]),JSON_THROW_ON_ERROR)."\n";
         exit;
     }
+    if ($argc === 3 && $argv[1] === '--assistant-peer-status') {
+        $registration = new Sowapps\SoHub\Identity\AssistantRegistration($db);
+        echo json_encode($registration->peerStatus($argv[2]),JSON_THROW_ON_ERROR)."\n";
+        exit;
+    }
+    if ($argc === 5 && $argv[1] === '--assistant-peer') {
+        (new Sowapps\SoHub\Identity\AssistantRegistration($db))->replacePeer(...array_slice($argv, 2));
+        echo "Peer offer updated. New consent required.\n";
+        exit;
+    }
     if ($argc === 6 && $argv[1] === '--assistant-chat') {
         echo (new Sowapps\SoHub\Identity\AssistantRegistration($db))->register(...array_slice($argv, 2))."\n";
         exit;

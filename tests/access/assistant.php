@@ -10,8 +10,8 @@ $resource = 'https://mcp.example.org/mcp';
 $issuerOrigin = 'https://account.example.org';
 require dirname(__DIR__).'/assistant-journey/setup.php';
 
-$redeem = static function (array $tools) use ($issuer,$form,$org,$login,$client,$callback,$resource,$verifier) {
-    $code = $issuer->authorize($login,$form,$org,$tools);
+$redeem = static function (array $tools) use ($issuer,$form,$org,$login,$client,$callback,$resource,$verifier,$peer) {
+    $code = $issuer->authorize($login,$form,$org,$tools,$peer);
     return $issuer->exchange(['client_id'=>$client,'redirect_uri'=>$callback,'grant_type'=>'authorization_code',
         'resource'=>$resource,'code'=>$code,'code_verifier'=>$verifier]);
 };
@@ -66,6 +66,7 @@ $thread = $tool($token, Operation::Peers)['items'][0];
 $f->check($thread['peer_id']===$peer, 'One exact peer');
 $dialogue = $thread['id'];
 $write = fn ($key,$input)=>['request_id'=>$f->id($key),'expires_at'=>$until,'input'=>$input];
+require __DIR__.'/assistant-peer.php';
 $content = fn ($text)=>['type'=>'text','version'=>1,'text'=>$text];
 $send = fn ($to,$text)=>['target'=>['kind'=>'contact_point','id'=>$to],'content'=>$content($text)];
 $first = $call(Operation::Send,$send($cloud->source,'Phone only'),202);
