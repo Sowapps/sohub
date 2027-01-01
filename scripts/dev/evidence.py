@@ -180,7 +180,14 @@ def baseline(directory, record):
         seen.update(group)
     if 'minimum' in data:
         minimum_window(data, record)
+    if 'dependencies' in data:
+        schedule(data, None)
     return data
+
+
+def schedule(data, window):
+    module = runpy.run_path(str(Path(__file__).with_name('continuation.py')))
+    return module['Schedule'](data, window)
 
 
 def minimum_window(data, record):
@@ -227,6 +234,7 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
     entries = location(directory, record['plan'], 'events.jsonl')
     latest, opened, ended, actual = {}, {}, {}, {}
     window = minimum_window(data, record) if 'minimum' in data else None
+    scheduler = schedule(data, window) if 'dependencies' in data else None
     untimed_delivery = None
     waived = False
     previous = start
@@ -240,6 +248,14 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
         require(previous <= at <= now)
         previous = at
         status = event['status']
+        if status == 'unblock':
+            key = event['id']
+            require(scheduler and text(event.get('source')) and key in keys)
+            scheduler.unblock(key, event['source'], keys[key], opened, ended, latest, at)
+            continue
+        if scheduler and status in ('start', 'delivery', 'reopen'):
+            require(type(event['lot']) is int)
+            require(scheduler.choose(opened, ended, latest, at, waived) == (status, event['lot']-1))
         if status == 'waive-opening':
             require(window and next_lot(window, opened, ended, at) == window[2]
                     and not waived and text(event.get('source')))
@@ -260,9 +276,11 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
                 require(i >= untimed_delivery and status != 'reopen')
                 if i > untimed_delivery:
                     require(untimed_delivery in ended)
-            if window and status != 'finish':
+            if window and not scheduler and status != 'finish':
                 require(not waived and status == 'start' and next_lot(window, opened, ended, at) == i)
             require(1 <= event['lot'] <= len(lots))
+            if scheduler:
+                scheduler.transition(status, i)
             if status == 'reopen':
                 require(i in ended)
                 del ended[i]
@@ -285,6 +303,8 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
         review = delivery_index in opened and delivery_index not in ended
         require(keys[key] not in ended or review)
         require(status in ('passed', 'blocked', 'failed'))
+        if scheduler:
+            scheduler.advancing(keys[key], key)
         if status != 'passed':
             require(all(text(event[f]) for f in ('owner', 'impact', 'remedy', 'check')))
         latest[key] = event
@@ -312,6 +332,13 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
     missing = expected - latest.keys()
     stale = {k for k, item in latest.items() if item['status'] == 'passed'} - passed
     partial = not expected <= passed or not required <= ended.keys()
+    choice = scheduler.choose(opened, ended, latest, now, waived) if scheduler else None
+    if phase == 'next':
+        require(choice is not None)
+        return dict(status=choice[0], lot=choice[1]+1)
+    if scheduler and phase in ('release', 'publish', 'deploy'):
+        require(scheduler.delivery in opened)
+        scheduler.check_shipping(opened, ended, latest)
     if phase != 'work':
         require(not missing and not stale and required <= opened.keys())
         if phase in ('close', 'suspend'):
@@ -321,12 +348,15 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
             require(record['review'].get('delivery') == 'partial')
     if quiet:
         return not partial
+    if scheduler:
+        print('Next', f'{choice[0]} {choice[1]+1}' if choice else 'none')
+        print('Active lots', sorted(i+1 for i in opened.keys() - ended.keys()))
     if window:
-        pending = next_lot(window, opened, ended, now)
+        pending = (choice[1] if choice else None) if scheduler else next_lot(window, opened, ended, now)
         active = sorted(set(opened) - ended.keys())
         print('Minimum remaining (seconds)', max(0, int(cutoff - now)), '·',
               'opening waived' if waived else f'active {active[0]+1}' if active else
-              f'next {pending+1}' if pending is not None else 'finished',
+              f'next {pending+1}' if pending is not None else 'finished' if opening in ended else 'waiting',
               '· carried forward', len(deferred), 'of', len(lots))
     print(f'Acceptance {len(passed)}/{len(expected)} · missing {len(missing)} · stale {len(stale)} ·',
           'incomplete' if partial else 'complete')
@@ -360,7 +390,11 @@ def command(root, args):
         sp.run([sys.executable, '-IB', root/'scripts/dev/authority.py', 'edit'], check=True)
         with adp['locked'](directory):
             require(record == json.loads(read(directory/'active.json')))
-            if args[0] == 'waive-opening' and len(args) == 2:
+            if args == ['next']:
+                event = assess(directory, record, head, 'next')
+            elif args[0] == 'unblock' and len(args) == 3:
+                event = dict(status='unblock', id=args[1], source=args[2])
+            elif args[0] == 'waive-opening' and len(args) == 2:
                 event = dict(status='waive-opening', source=args[1])
             elif args[0] in ('start', 'finish', 'reopen', 'delivery') and len(args) == 2:
                 lot = int(args[1])
