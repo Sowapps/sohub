@@ -217,10 +217,10 @@ def outcome(path, status, stage, body, method=None, grant=None):
     event = dict(path=path, status=status, stage=stage)
     if path == '/token' and grant in ('authorization_code', 'refresh_token'):
         event['grant'] = grant
+    if path == MCP and method in ('initialize', 'tools/list', 'tools/call'):
+        event['method'] = method
     if path == MCP and body:
         rpc = json.loads(body)
-        if method in ('initialize', 'tools/list', 'tools/call'):
-            event['method'] = method
         result = rpc.get('result')
         error = rpc.get('error')
         if isinstance(result, dict) and isinstance(result.get('tools'), list):
@@ -322,8 +322,8 @@ class Bridge(BaseHTTPRequestHandler):
         observer = getattr(self.server, 'observer', None)
         if observer and self.path in (MCP, '/token', '/revoke'):
             try:
-                observer(outcome(self.path, response[0], self.stage, response[2],
-                                 self.headers.get('Mcp-Method'), self.grant))
+                method = self.headers.get('Mcp-Method') if self.command == 'POST' else None
+                observer(outcome(self.path, response[0], self.stage, response[2], method, self.grant))
             except OSError:
                 # Losing diagnostics must never trigger replay of a committed effect.
                 pass
