@@ -62,6 +62,7 @@ enum Operation: string
 
     case Projects = 'projects.list.v1';
     case ProjectTrial = 'projects.trial.v1';
+    case Document = 'documents.get.v1';
 
     private const array RESOLUTION = ['enum' => ['handled', 'closed']];
 
@@ -137,6 +138,7 @@ enum Operation: string
 
     public function input(): array
     {
+        if ($this===self::Document) return DocumentPage::schema(false);
         if ($this===self::Projects || $this===self::ProjectTrial) return ProjectContract::input($this);
         if ($this->launch()) return LaunchContract::input($this);
         if ($this->action()) return ActionContract::input($this);
@@ -225,6 +227,7 @@ enum Operation: string
 
     public function output(): array
     {
+        if ($this===self::Document) return DocumentPage::schema(true);
         if ($this===self::Projects || $this===self::ProjectTrial) return ProjectContract::output($this);
         if ($this->launch()) return LaunchContract::output($this);
         if ($this->action()) return ActionContract::output($this);

@@ -1,5 +1,16 @@
 # Identity and access
 
+## AC-011 Optional content on a shared connection
+
+- Status: approved
+- Horizon: v1.3.0-r13
+- Source: [Night decisions](../decisions-2027-01-01.md#night-review-and-carried-requests)
+- Evidence: [Permission settings](../../design/assistant-content.html)
+
+Verify separate owner choices for structured interactions and documents on
+the exact shared connection. Check default refusal, independent withdrawal,
+stale requests and access by a different account.
+
 ## AC-009 Provider attribution and recovery
 
 - Status: approved

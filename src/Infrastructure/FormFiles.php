@@ -5,18 +5,34 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Infrastructure;
 
 use PDO;
-use Sowapps\SoHub\Application\{ChatDocument, Context, FormAttachment, ImageStorage};
+use Sowapps\SoHub\Application\{ChatDocument, Context, DocumentReader, FormAttachment, ImageStorage};
 use Sowapps\SoHub\Protocol\{Fault, Operation};
 use Symfony\Component\Uid\Uuid;
 
-final readonly class FormFiles
+final readonly class FormFiles implements DocumentReader
 {
     public function __construct(private Database $db, private ImageStorage $files) {}
 
-    private static function recipient(Database $db, Context $caller, string $target): string
+    private static function recipient(Database $db, Context $caller, string $target, bool $document=false): string
     {
         if (!$caller->canChooseTiming()) throw Fault::denied();
         $point = (new CurrentAccess($db))->target($caller,$target);
+        if ($document && !in_array('send.device.v1',$point['capabilities'],true)) {
+            // A directory capability alone cannot authorize an upload. Check
+            // the live delegate on every chunk and again at message commit.
+            $context = $db->run('SELECT a.context_id FROM assistant_channel ch
+                JOIN assistant_consent a ON a.id=ch.consent_id
+                JOIN assistant_registration r ON r.client_id=ch.client_id
+                WHERE ch.contact_id=? AND ch.documents_allowed AND r.phone_id=?
+                    AND r.organization_id=? AND r.owner_id=? FOR SHARE',
+                [$target,$caller->source,$caller->organization,$caller->actor])->fetchColumn();
+            if (!$context || !in_array(Operation::Send,$caller->operations,true)) throw Fault::hidden();
+            $delegate = (new CurrentAccess($db))->current($context);
+            if ($delegate->source!==$target || !in_array(Operation::Document,$delegate->operations,true)) {
+                throw Fault::hidden();
+            }
+            return $point['instance_id'];
+        }
         if (!in_array('send.device.v1',$point['capabilities'],true)
             || !$db->run("SELECT 1 FROM host_binding b JOIN managed_credential k ON k.issuer_id=b.context_id
                 JOIN access_context s ON s.id=k.context_id AND s.source_id=b.target_id
@@ -29,7 +45,7 @@ final readonly class FormFiles
 
     public function append(Context $caller, string $id, string $target, FormAttachment|ChatDocument $file, int $offset, string $chunk): int
     {
-        $instance = self::recipient($this->db,$caller,$target);
+        $instance = self::recipient($this->db,$caller,$target,$file instanceof ChatDocument);
         if ($offset<0 || $chunk==='' || strlen($chunk)>1048576 || $offset+strlen($chunk)>$file->size) throw Fault::invalid();
         $org=$caller->organization;
         $this->db->run('SELECT pg_advisory_xact_lock(hashtextextended(?,0))',['form_files:'.$org]);
@@ -82,7 +98,7 @@ final readonly class FormFiles
     public static function claimDocuments(Database $db, Context $caller, string $target, string $instance,
         array $documents, string $reference): void
     {
-        if (self::recipient($db,$caller,$target)!==$instance) throw Fault::hidden();
+        if (self::recipient($db,$caller,$target,true)!==$instance) throw Fault::hidden();
         // Stable lock order without changing the order in the message.
         usort($documents,fn ($a,$b)=>strcmp($a->id,$b->id));
         foreach ($documents as $file) {
@@ -130,7 +146,8 @@ final readonly class FormFiles
                 [$r['reference_id'],$r['organization_id'],$r['target_id'],$r['instance_id']])->fetchColumn()) {
                 throw Fault::hidden();
             }
-        } elseif ($caller->actor!==$r['owner_id'] || self::recipient($this->db,$caller,$r['target_id'])!==$r['instance_id']) {
+        } elseif ($caller->actor!==$r['owner_id']
+            || self::recipient($this->db,$caller,$r['target_id'],$r['media']===ChatDocument::MEDIA)!==$r['instance_id']) {
             throw Fault::hidden();
         }
         if ($remove) {
@@ -138,6 +155,42 @@ final readonly class FormFiles
             $this->db->run('UPDATE form_file SET expires_at=now() WHERE id=?',[$id]);
             return [];
         }
+        return $this->verified($r);
+    }
+
+    public function document(Context $caller, string $message, string $file): array
+    {
+        if ($caller->channel!=='assistant' || !in_array(Operation::Document,$caller->operations,true)) {
+            throw Fault::denied();
+        }
+        $row = $this->db->run(<<<'SQL'
+            SELECT m.*, a.context_id, a.delegation_id, a.session_id,
+                f.storage_id, f.media, f.filename, f.size_bytes, f.digest, f.received
+            FROM form_file f JOIN message m ON m.id=f.reference_id AND m.organization_id=f.organization_id
+                AND m.source_id=f.source_id AND m.target_id=f.target_id AND m.target_instance_id=f.instance_id
+            JOIN message_audit a ON a.message_id=m.id
+            JOIN delivery d ON d.message_id=m.id AND d.state IN ('received','read')
+            JOIN assistant_channel ch ON ch.contact_id=f.target_id AND ch.documents_allowed
+            JOIN assistant_registration r ON r.client_id=ch.client_id AND r.phone_id=f.source_id
+                AND r.owner_id=f.owner_id AND r.organization_id=f.organization_id
+            JOIN contact_point p ON p.id=ch.contact_id AND p.instance_id=f.instance_id AND p.ended_at IS NULL
+            WHERE ch.consent_id=? AND f.target_id=? AND f.organization_id=? AND f.owner_id=?
+                AND m.id=? AND f.id=? AND f.media=? AND m.withdrawn_at IS NULL
+                AND m.expires_at>clock_timestamp() AND f.expires_at>clock_timestamp()
+                AND EXISTS (SELECT FROM jsonb_array_elements(m.content->'documents') doc
+                    WHERE doc->>'id'=f.id::text AND doc->>'name'=f.filename AND doc->>'size'=f.size_bytes::text)
+            FOR SHARE OF f,m,d,ch,r,p
+            SQL,[$caller->delegation,$caller->source,$caller->organization,$caller->represented,
+                $message,$file,ChatDocument::MEDIA])->fetch(PDO::FETCH_ASSOC);
+        if (!$row) throw Fault::hidden();
+        $access = new CurrentAccess($this->db);
+        $access->target($caller,$row['source_id']);
+        CurrentAccess::checkSender($access,$row);
+        return $this->verified($row);
+    }
+
+    private function verified(array $r): array
+    {
         if ($r['received']!==$r['size_bytes']) throw Fault::hidden();
         $bytes=$this->files->read($r['storage_id']);
         if (strlen($bytes)!==$r['size_bytes'] || hash('sha256',$bytes)!==$r['digest']) throw Fault::unavailable();

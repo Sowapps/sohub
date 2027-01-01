@@ -29,6 +29,7 @@ $deny(fn () => $f->registry->call($id, Operation::Devices, (object) []));
 $deny(fn () => $f->registry->call($id, Operation::Peers, (object) []));
 $deny(fn () => $f->registry->dialogues($id));
 require __DIR__.'/assistant-permission.php';
+require __DIR__.'/assistant-settings.php';
 require __DIR__.'/assistant-multiple.php';
 
 $pair = $redeem(['chat','peer']);
@@ -116,6 +117,8 @@ $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)",[$id]);
 $f->check($f->registry->view($id)->operations===$stored,'A stored unrelated operation cannot widen the group');
 $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='messages.get'",[$id]);
 $f->check(!in_array(Operation::Message,$f->registry->visible($id),true),'A group never implicitly adds a missing right');
+require __DIR__.'/assistant-forms.php';
+require __DIR__.'/assistant-document.php';
 require __DIR__.'/assistant-recovery.php';
 require __DIR__.'/assistant-events.php';
 require __DIR__.'/assistant-incidents.php';

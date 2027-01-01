@@ -26,6 +26,7 @@ final readonly class Registry
         private ?ReceptionSettings $reception = null,
         private ?DeviceGuides $guides = null,
         private ?Projects $projects = null,
+        private ?AssistantDocuments $documents = null,
     ) {}
 
     public function guides(string $contextId, string $device, ?stdClass $change): array
@@ -213,6 +214,7 @@ final readonly class Registry
                     Operation::Resolve => $this->mailbox->resolve($caller, $input),
                     Operation::History => new Outcome($this->mailbox->history($caller, $input)),
                     Operation::Message => new Outcome($this->mailbox->get($caller, $input)),
+                    Operation::Document => ($this->documents ?? throw Fault::denied())->read($caller,$input),
                     Operation::Peers => new Outcome($this->peers->peers($caller, $input)),
                     Operation::PeerSend => $this->peers->send($caller, $input),
                     Operation::Projects, Operation::ProjectTrial =>
@@ -229,6 +231,9 @@ final readonly class Registry
                 if (!in_array($operation, [Operation::RemoveDevice, Operation::Membership], true)
                     || !$result->result['disconnected']) {
                     $current = $this->access->current($contextId);
+                    if ($operation===Operation::Document && !in_array($operation,$current->operations,true)) {
+                        throw Fault::denied();
+                    }
                     if ($operation===Operation::Projects || $operation===Operation::ProjectTrial) {
                         if (!in_array($operation,$current->operations,true)) throw Fault::denied();
                         $this->projects->confirm($current,$result);

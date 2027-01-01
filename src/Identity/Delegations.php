@@ -96,7 +96,7 @@ final readonly class Delegations
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
                 a.last_used_at, CASE WHEN ch.contact_id IS NOT NULL THEN EXISTS
                     (SELECT FROM active_assistant_dialogue d WHERE d.consent_id=a.id) END AS peer_allowed,
-                ch.events_allowed, ch.declared_name,
+                ch.events_allowed, ch.declared_name, ch.forms_allowed, ch.documents_allowed, ch.content_revision,
                 (SELECT s.expires_at>statement_timestamp() FROM assistant_subscription s
                     WHERE s.consent_id=a.id AND s.stream='personal') AS subscribed,
                 EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)
@@ -108,7 +108,39 @@ final readonly class Delegations
             LEFT JOIN organization_name n ON n.organization_id = c.organization_id
             WHERE c.represented_id = ? AND c.revoked_at IS NULL AND c.expires_at > clock_timestamp()
             GROUP BY a.id, r.name, n.name, c.organization_id, ch.peer_allowed, ch.events_allowed, ch.contact_id, ch.declared_name
+                , ch.forms_allowed, ch.documents_allowed, ch.content_revision
             ORDER BY organization, r.name", [$actor])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function setContent(string $login, string $id, string $feature, bool $enabled, string $revision): void
+    {
+        if (!Uuid::isValid($id) || !Uuid::isValid($revision)) throw Fault::hidden();
+        $column = match ($feature) {
+            'forms'=>'forms_allowed', 'documents'=>'documents_allowed',
+            default=>throw Fault::invalid(),
+        };
+        $this->db->transaction(function () use ($login,$id,$feature,$column,$enabled,$revision) {
+            $accounts = new Accounts($this->db);
+            $actor = $accounts->person($login)['actor_id'];
+            $row = $this->db->run(<<<'SQL'
+                SELECT ch.* FROM assistant_channel ch
+                JOIN assistant_consent a ON a.id=ch.consent_id
+                JOIN access_context c ON c.id=a.context_id AND c.delegation_id=a.id
+                    AND c.source_id=ch.contact_id AND c.client_id=ch.client_id
+                WHERE a.id=? AND c.represented_id=? AND c.revoked_at IS NULL
+                    AND c.expires_at>clock_timestamp() FOR UPDATE OF ch FOR SHARE OF c
+                SQL, [$id,$actor])->fetch(PDO::FETCH_ASSOC) ?: throw Fault::hidden();
+            if ($revision!==$row['content_revision'] || $row[$column]===$enabled) {
+                throw new Fault('revision_conflict',409,'Review current permissions before changing them.');
+            }
+            if ($enabled && !$this->db->run('SELECT 1 FROM app_grant g
+                WHERE g.consent_id=? AND g.client_id=? AND g.revoked_at IS NULL
+                    AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=?)
+                FOR SHARE',[$id,$row['client_id'],$row['contact_id']])->fetchColumn()) throw Fault::denied();
+            $this->db->run("UPDATE assistant_channel SET $column=?::boolean,content_revision=gen_random_uuid()
+                WHERE consent_id=?",[$enabled?'true':'false',$id]);
+            $accounts->event($actor,'assistant_'.$feature.($enabled?'_enabled':'_disabled'),$id);
+        });
     }
 
     /** A fresh owner decision changes only event delivery for this connection. */

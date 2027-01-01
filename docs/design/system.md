@@ -1,5 +1,11 @@
 # Visual system · proposal
 
+## [Assistant content](assistant-content.html)
+
+Keep the provider and connection label above independent permissions.
+Show the shared audience before either choice. Pair each current state
+with a specific action. Keep withdrawal available during a service outage.
+
 ## Session controls
 
 - [Progress rows](lots-r13.html) pair the lot position with its name,

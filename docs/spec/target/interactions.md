@@ -18,6 +18,14 @@ Deliver a structured question, form and plan. Reject obsolete, replayed and peer
 
 Separate completion of one lot from completion of the plan. Preserve simultaneous work and flag missing reports. Give adopted versioned plan and night guides to authorized agents. Report lot number, operation type and measured percentage separately from deployment details.
 
+The operator clarified during execution that each short operation outside a plan
+also needs one durable progress record, updated in place through its final state.
+Require an explicit update from every agent, keep its identifier across restarts
+and remind the author of an overdue update. Verify concurrent lots independently.
+Animate only running work. A completed lot turns green while its siblings continue.
+Never infer success from silence. Automatic enforcement outside the current reporting
+contract remains unassigned.
+
 [Outstanding differences](README.md) · [Current behavior](../current/interactions.md)
 
 ## IN-002 Operation state and progress requests

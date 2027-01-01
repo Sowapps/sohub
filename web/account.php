@@ -162,6 +162,24 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                     <button class="quiet small" name="action" value="rename-assistant"><?= $t('assistantSaveName') ?></button>
                 </form>
                 <?php endif ?>
+                <?php if ($grant['content_revision'] && ($grant['connected'] || $grant['forms_allowed'] || $grant['documents_allowed'])): ?>
+                <div class="wake">
+                    <small><?= $t('assistantContentShared') ?></small>
+                    <?php foreach (['forms','documents'] as $feature):
+                        $enabled = $grant[$feature.'_allowed'];
+                        if (!$enabled && !$grant['connected']) continue;
+                        $key = 'assistant'.ucfirst($feature);
+                    ?>
+                    <strong><?= $t($key.($enabled?'On':'Off')) ?></strong>
+                    <form method="post" action="/home">
+                        <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
+                        <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                        <input type="hidden" name="content_revision" value="<?= $e($grant['content_revision']) ?>">
+                        <button class="<?= $enabled?'quiet ':'' ?>small" name="action" value="<?= ($enabled?'disable-':'enable-').$feature ?>"><?= $t($key.($enabled?'Disable':'Enable')) ?></button>
+                    </form>
+                    <?php endforeach ?>
+                </div>
+                <?php endif ?>
                 <?php if ($grant['events_allowed'] !== null && ($grant['events_allowed'] || ($eventsAvailable && $grant['connected']))):
                     $enabled = $grant['events_allowed'];
                     $status = !$enabled ? 'wakeOff' : (!$eventsAvailable || !$grant['connected'] ? 'wakeUnavailable'
