@@ -496,6 +496,7 @@
     "chatExisting": "Conversation privée",
     "wakeOff": "Réveil désactivé",
     "wakePending": "Réveil autorisé · En attente d’abonnement",
+    "wakeLapsed": "Réveil interrompu · Demande à ton assistant de renouveler son abonnement.",
     "wakeActive": "Réveil autorisé · Abonnement personnel actif",
     "wakeUnavailable": "Réveil autorisé · Connexion indisponible",
     "wakeDisclosure": "Le service reçoit une référence à chaque nouveau message des fils autorisés, sans le texte. Les assistants qui partagent cette connexion peuvent en être prévenus.",

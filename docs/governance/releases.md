@@ -1,5 +1,13 @@
 # Release scope and deferred work
 
+## v1.3.0-r12 · Replies after an absence
+
+1 January 2027. Five approved journeys extend the prior 36 to 41 (88% baseline).
+Wake recovery, ordinary message lifetime, late phone delivery, bounded recovery
+feedback and authorized peer exchange. Separate implementation from provider
+renewal, proof on a physical phone and permission to open a live peer conversation.
+See [AC-008](../spec/target/access.md#ac-008-private-assistant-connection).
+
 ## v1.3.0-r11 · Assistant wake
 
 1 January 2027. Two journeys added to 34 (34/36, 94%). Separate wake

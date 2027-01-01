@@ -56,6 +56,11 @@ deduplicate different requests by text.
 
 ## Optional assistant wake
 
+After the first real exchange the provider extended the personal subscription
+beyond its first deadline. This establishes renewal separately from delivery
+of a second message. See [renewing a wake subscription](../../assistant.md#renewing-a-wake-subscription)
+for expiry and recovery with an unchanged destination.
+
 The [owner's account](../../../web/account.php) can grant or remove
 notifications on a connected conversation without replacing its contact.
 The [permission checks](../../../tests/access/assistant-permission.php)
@@ -76,7 +81,7 @@ on r11 the provider subscribed to the personal stream and accepted one
 callback. Authenticated inbox and message reads, acknowledgement and
 one matching reply linked to the original message followed. These
 observations establish one working exchange through the connection.
-They cannot identify an individual assistant sharing it, prove renewal
+They cannot identify an individual assistant sharing it, prove ongoing availability
 or establish display on the phone.
 
 ## Assistant withdrawal

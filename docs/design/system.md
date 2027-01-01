@@ -3,7 +3,8 @@
 ### Assistant wake
 
 Reuse account rows and compact buttons. Group the connection, permission,
-and subscription state. Use an explicit verb for each action. Keep the
+and subscription state. For an expired subscription, give the next action
+in the existing status slot and keep the permission switch unchanged. Use an explicit verb for each action. Keep the
 revocation button visually separate. See [the French example](assistant-wake.php).
 
 ## [Assistant setup](assistant-link.html)

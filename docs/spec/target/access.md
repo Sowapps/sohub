@@ -69,11 +69,17 @@ Resolve the actor, represented person, client and organization from verified aut
 - Source: [1 January decision](../decisions-2027-01-01.md#private-assistant) and [durable connection](../decisions-2027-01-01.md#durable-connection)
 - Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
 
+The r12 follow-up covers unattended renewal gaps, durable ordinary replies,
+retrieval after absence, a bounded loading state and a separately authorized
+peer trial. A technical write deadline cannot silently become the lifetime
+of a chat message. Keep sender-selected expiry and decision deadlines distinct.
+Show a lapsed subscription separately from a first subscription. A renewed
+destination may recover unsent references only with its original authority.
+
 For [r11 wake](../decisions-2027-01-01.md#event-delivery-on-an-existing-connection)
 on the r10 connection, retain the two isolated provider configurations.
 After the [first live reply](../current/access.md#optional-assistant-wake),
-verify renewal across the first subscription deadline and a further
-unattended receipt after renewal. Confirm natural browser
+verify a further unattended receipt after the observed first renewal. Confirm natural browser
 expiry and explicit revocation separately, without revoking a live user's
 access for a test. Another live provider requires separate approval.
 

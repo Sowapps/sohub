@@ -94,8 +94,8 @@ final readonly class Delegations
     {
         return $this->db->run("SELECT a.id, r.name, coalesce(n.name,c.organization_id::text) AS organization,
                 a.last_used_at, ch.peer_allowed, ch.events_allowed,
-                EXISTS (SELECT FROM assistant_subscription s WHERE s.consent_id=a.id
-                    AND s.stream='personal' AND s.expires_at>clock_timestamp()) AS subscribed,
+                (SELECT s.expires_at>statement_timestamp() FROM assistant_subscription s
+                    WHERE s.consent_id=a.id AND s.stream='personal') AS subscribed,
                 EXISTS (SELECT FROM app_grant g WHERE g.consent_id=a.id AND g.revoked_at IS NULL)
                     AND NOT EXISTS (SELECT FROM unavailable_session u WHERE u.contact_id=ch.contact_id) AS connected,
                 string_agg(o.operation, ', ' ORDER BY o.operation) AS tools

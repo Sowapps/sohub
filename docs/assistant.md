@@ -200,6 +200,17 @@ schema. The peer agent's own terminal tools are [different](agent.md).
 Stop at discovery if the selected tools are missing or an unselected
 group appears. Personal-only access must never list the peer tools.
 
+### Renewing a wake subscription
+
+The provider renews its own subscription. A timely refresh keeps the original
+start and prior receipts. If renewal lapses, the account shows the interruption
+on its next read. Ask the assistant to renew the existing subscription. No
+event leaves while expired. The worker clears the sealed destination and
+keeps only the subscription identity, timestamps and delivery bookkeeping.
+A fresh challenge to the same destination can wake pending messages received
+in the gap. A replacement destination starts now. Unsubscribing or withdrawing
+permission removes the old boundary and receipts. See the [gap checks](../tests/access/assistant-events.php).
+
 ## Trial diagnostics
 
 The [guided page](design/assistant-link.html) uses examples in the repository.

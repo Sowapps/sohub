@@ -146,7 +146,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <?php if ($grant['events_allowed'] !== null && ($grant['events_allowed'] || ($eventsAvailable && $grant['connected']))):
                     $enabled = $grant['events_allowed'];
                     $status = !$enabled ? 'wakeOff' : (!$eventsAvailable || !$grant['connected'] ? 'wakeUnavailable'
-                        : ($grant['subscribed'] ? 'wakeActive' : 'wakePending')); ?>
+                        : match ($grant['subscribed']) {
+                            true => 'wakeActive', false => 'wakeLapsed', default => 'wakePending',
+                        }); ?>
                 <form method="post" class="wake" action="/home">
                     <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
                     <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">

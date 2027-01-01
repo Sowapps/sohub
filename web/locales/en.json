@@ -496,6 +496,7 @@
     "chatExisting": "Private conversation",
     "wakeOff": "Wake disabled",
     "wakePending": "Wake allowed · Waiting for a subscription",
+    "wakeLapsed": "Wake interrupted · Ask your assistant to renew its subscription.",
     "wakeActive": "Wake allowed · Personal subscription active",
     "wakeUnavailable": "Wake allowed · Connection unavailable",
     "wakeDisclosure": "The service receives a reference to each new message in permitted conversations, without the text. Assistants sharing this connection may be notified.",

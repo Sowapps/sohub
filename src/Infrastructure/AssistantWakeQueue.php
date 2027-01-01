@@ -67,7 +67,10 @@ final readonly class AssistantWakeQueue
 
     public function tick(): void
     {
-        $this->db->run('DELETE FROM assistant_subscription WHERE expires_at<=now()');
+        // Expiry removes the destination and signing material. Keep the stream
+        // boundary and accepted IDs for a verified renewal of the same endpoint.
+        // Withdrawal and unsubscribe still remove the whole row and receipts.
+        $this->db->run("UPDATE assistant_subscription SET sealed='' WHERE expires_at<=now() AND sealed<>''");
         $job = $this->db->transaction(fn () => $this->claim());
         if (!$job) return;
         $status = $this->subscriptions->send($job);

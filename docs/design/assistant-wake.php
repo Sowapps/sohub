@@ -10,9 +10,9 @@ declare(strict_types=1);
 </style>
 <main><section class="sheet" id="page-home">
 <div class="side"><div class="brand">Sowapps <span>Compte</span></div>
-<p class="soft">Démonstration · Trois états du même réglage</p></div>
+<p class="soft">Démonstration · Quatre états du même réglage</p></div>
 <div class="body"><div class="group"><h2>Assistants autorisés</h2><ul class="rows">
-<?php foreach (['Réveil désactivé','Réveil autorisé · En attente d’abonnement','Réveil autorisé · Abonnement actif'] as $i=>$state): ?>
+<?php foreach (['Réveil désactivé','Réveil autorisé · En attente d’abonnement','Réveil autorisé · Abonnement actif','Réveil interrompu · Demande à ton assistant de renouveler son abonnement.'] as $i=>$state): ?>
 <li><span>Assistant · Studio</span><button class="quiet small" disabled>Retirer l’accès</button>
 <div class="wake"><strong><?= $state ?></strong>
 <small>Le service reçoit une référence à chaque nouveau message des fils autorisés, sans le texte. Les assistants qui partagent cette connexion peuvent en être prévenus.</small>

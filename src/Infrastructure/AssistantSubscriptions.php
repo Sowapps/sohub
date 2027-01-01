@@ -87,8 +87,11 @@ final readonly class AssistantSubscriptions implements AssistantEvents
             $current = (new CurrentAccess($this->db))->current($caller->id);
             $this->db->run('SELECT 1 FROM assistant_channel WHERE consent_id=? FOR UPDATE',[$current->delegation]);
             if (!in_array($stream,$this->streams($current),true)) throw Fault::denied();
-            $this->db->run('DELETE FROM assistant_subscription WHERE consent_id=? AND stream=? AND expires_at<=now()',
-                [$current->delegation,$stream]);
+            // A changed endpoint must never inherit earlier events. Resuming the
+            // identical subscription preserves its starts_at and deduplication log.
+            $this->db->run('DELETE FROM assistant_subscription
+                WHERE consent_id=? AND stream=? AND expires_at<=now() AND id<>?',
+                [$current->delegation,$stream,$id]);
             $expiry = $this->db->run(<<<'SQL'
                 INSERT INTO assistant_subscription (id,consent_id,stream,sealed,verified_at,expires_at)
                 SELECT ?,?, ?,?,coalesce(?::timestamptz,now()),least(expires_at,now()+make_interval(secs=>?))

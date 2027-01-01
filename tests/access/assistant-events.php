@@ -119,17 +119,39 @@ $queue->tick();
 $f->check(count($receiver->attempts)===3,'No duplicate after callback acceptance');
 $f->check($latest()['wake']==='callback accepted' && $latest()['latest']==='waiting for receipt',
     'Accepted callback does not imply receipt');
-$unread = $tool($access,Operation::Inbox,['scope'=>'all'])['items'][0];
+// The provider misses renewal. No destination may be used during the gap.
+$f->sql("UPDATE assistant_subscription SET expires_at=now() WHERE id=?",[$accepted['id']]);
+$missed = $call(Operation::Send,$send($subject->source,'While disconnected'),202);
+$queue->tick();
+$f->check($latest()['wake']==='expired' && count($receiver->attempts)===3
+    && $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn()==='',
+    'Expired wake is visible without keeping the destination secret');
+$receiver->echo = false;
+$f->check(isset($subscribe($subscription)['error']) && $latest()['wake']==='expired','A late renewal needs a new challenge');
+$receiver->echo = true;
+$f->check($subscribe($subscription)['result']['id']===$accepted['id'],'Renew the same destination after a gap');
+$queue->tick();
+$queue->tick();
+$f->check(count($receiver->attempts)===6
+    && json_decode($receiver->attempts[5][1],true)['data']['message_id']===$missed['id'],
+    'Only the missed message wakes the renewed subscription');
+$both = $tool($access,Operation::Inbox,['scope'=>'all'])['items'];
+$byMessage = array_column($both,null,'message_id');
+$late = $byMessage[$missed['id']];
+$tool($access,Operation::Receive,['expected_revision'=>$late['revision']]
+    + $write('event.recovered',['delivery_id'=>$late['id']]));
+$unread = $byMessage[$signal['id']];
 $f->check($unread['message_id']===$signal['id'], 'Webhook acceptance does not acknowledge the message');
 $tool($access,Operation::Receive,['expected_revision'=>$unread['revision']]
     + $write('event.accept',['delivery_id'=>$unread['id']]));
 $f->check(!$tool($access,Operation::Inbox,['scope'=>'all'])['items'],'Only explicit receipt consumes the delivery');
 $expireTrial($signal['id']);
-$f->check($latest()['latest']==='receipt recorded','Deadline preserves an explicit receipt');
+$f->check($latest()['latest']==='receipt recorded' && count($both)===2,'Deadline preserves an explicit receipt');
+$record = $f->sql('SELECT sealed FROM assistant_subscription WHERE id=?',[$accepted['id']])->fetchColumn();
 $leased = ['id'=>$accepted['id'],'sealed'=>$record,'context'=>$subject->id,
     'message_id'=>$signal['id'],'occurred'=>$event['timestamp']];
 $f->sql('UPDATE assistant_channel SET events_allowed=false WHERE consent_id=?',[$subject->delegation]);
-$f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===3,
+$f->check($subscriptions->send($leased)===0 && count($receiver->attempts)===6,
     'Event withdrawal between claim and dispatch blocks the leased callback');
 $f->sql('UPDATE assistant_channel SET events_allowed=true WHERE consent_id=?',[$subject->delegation]);
 $stop = $subscription;
@@ -141,7 +163,7 @@ foreach (['=?base64?'.base64_encode('message.created').'?=',null] as $name) {
 }
 $call(Operation::Send,$send($subject->source,'Recover later'),202);
 $queue->tick();
-$f->check(count($receiver->attempts)===3 && count($tool($access,Operation::Inbox,['scope'=>'all'])['items'])===1,
+$f->check(count($receiver->attempts)===6 && count($tool($access,Operation::Inbox,['scope'=>'all'])['items'])===1,
     'No subscription required for recovery');
 $expireTrial($call(Operation::Send,$send($subject->source,'No receipt'),202)['id']);
 $f->check($latest()['latest']==='expired','Report an elapsed deadline on an unanswered message');
