@@ -83,6 +83,10 @@ in the target workspace, including the provider's callback destination.
 Distinguish callback acceptance from a real turn and its answer.
 Repeat [withdrawal](../current/access.md#assistant-withdrawal) on the connected provider and phone.
 
+Record each outcome in the [workstation-off trial](../../assistant.md#phone-trial-with-the-workstation-off).
+The isolated phone identity and test agent do not establish which plugins
+a particular assistant can access in a live workspace.
+
 ## AC-007 Provider connection and wake experiment
 
 - Status: proposed
@@ -97,9 +101,3 @@ External proposal for AC-006, subject to qualification. Verify support, terms an
 - **Tools.** Compare existing versioned device, contact and message operations with separate rights for discovery, history, receipt, sending and subscription. Check parent, author, timestamps, state, cursors and request correlation. Specify input and result schemas, structured results with readable text, truthful read-only hints and denial cases. Reuse the registry. Never simulate a terminal or extend registered-session peer powers implicitly.
 - **Wake.** Test actual provider support for discovery, subscription, renewal and removal of a message-created event. Restrict it to the authorized organization, recipient and dialogue. Send minimal references and fetch content under fresh authorization. Validate callback destinations, reject redirects and private targets, protect signing material and verify signed notifications. Check stable event identity across retries, reordered delivery, duplicate suppression, cursor recovery, restart, expiry and self-reply loops. Show an actual awakened turn and authorized read, separately from webhook acceptance.
 - **Fallback.** If the provider cannot wake, qualify a scheduled inbox check only with explicit scheduling authority. Report its delay. No permanent process, inbound socket, token store in assistant memory or autonomous wake is presumed.
-
-### Workspace trial evidence for AC-008
-
-Record each outcome in the [workstation-off trial](../../assistant.md#phone-trial-with-the-workstation-off).
-The isolated phone identity and test agent do not establish which plugins
-a particular assistant can access in a live workspace.
