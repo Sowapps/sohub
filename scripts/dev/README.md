@@ -22,6 +22,12 @@ Record unresolved blockers under `review.blockers` as objects containing nonempt
 
 ## Unattended diagnostics
 
+For private assistant discovery on the Forge use `python3 -IB scripts/dev/assistant.py installed`
+on the host, then `python3 -IB scripts/dev/assistant.py ingress`. Neither
+sends credentials or follows redirects. A nonzero result on ingress is
+expected while browser sign-in protects the public hosts. Never turn off
+that protection. Compare [the setup stages](../../docs/assistant.md).
+
 Run `python3 -IB scripts/dev/preflight.py` inside the primary supervisor session. The SoHub MCP line distinguishes a local bridge inventory, options observed in the running process and tools with restrictions. Missing options, an unidentified process or a failed check leave access unverified. Confirm the required tools in that client and follow the [session procedure](../../docs/agent.md#session-tools) before depending on mobile delivery. Keep explicit refusals in force. See [coverage and limitations](../../docs/clients.md#managed-tool-access).
 
 - `python3 -IB scripts/dev/review.py plan` includes `python3 -IB scripts/dev/preflight.py`. It submits fixed argument lists to the installed Codex policy reader. It never executes the listed commands. An explicit local allow is an indication only. Environment rules, access and the active plan still apply. Unknown includes a missing reader or rules, and unmatched arguments. Claude must check its own permissions.

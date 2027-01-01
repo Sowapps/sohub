@@ -62,6 +62,21 @@ Try reading project state, contacting one authorized agent and requesting a serv
 
 Resolve the actor, represented person, client and organization from verified authority. Determine whether the provider can distinguish one assistant from another using the same account. If it cannot, disclose that boundary and withhold individual authority. A name or free text cannot establish identity. An agent message cannot authorize a plan.
 
+## AC-008 Private assistant connection
+
+- Status: approved
+- Horizon: v1.3.0-r9
+- Source: [1 January decision](../decisions-2027-01-01.md#private-assistant)
+- Evidence: [MCP access](../current/access.md#calling-an-operation) and [provider qualification](#ac-007-provider-connection-and-wake-experiment)
+
+Qualify a private connection, organization-specific consent and renewal,
+two isolated conversations, recovery after interruption, notification,
+authorized read and answer, immediate withdrawal and stage-specific
+diagnosis. Exercise with synthetic data before the phone trial. Validate
+actual assistant identity independently of the connection label. Record
+the boundary if the provider shares an installation across assistants.
+Leave unrelated service authority, other providers and public hosting out.
+
 ## AC-007 Provider connection and wake experiment
 
 - Status: proposed

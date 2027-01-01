@@ -1,0 +1,35 @@
+# Private assistant connection
+
+[Identity](protocol/identity.md) · [Scope](spec/target/access.md#ac-008-private-assistant-connection)
+
+## Check the path before adding a plugin
+
+Run the [read-only diagnosis](../scripts/dev/README.md#unattended-diagnostics)
+from the development host. Check each observation independently.
+
+| Stage | Expected result | If it fails |
+| --- | --- | --- |
+| Challenge | HTTP 401 naming the protected resource metadata | Check the MCP virtual host and original scheme. |
+| Resource | HTTP 200 with the canonical HTTPS audience and exact issuer | Check the installation's MCP and account origins. |
+| Issuer | HTTP 200 with the expected browser consent, token, revocation, S256 and refresh endpoints | Check issuer routing before requesting a grant. |
+
+A redirect to a human sign-in page cannot serve a machine. Compare the
+installed result with ingress. A working internal path and a redirect on the
+public path require a separate private transport. Do not copy browser
+cookies or weaken the entry service. None of these probes sends credentials
+or demonstrates a successful token exchange, tool call or wake.
+
+## Private transport boundary
+
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+requires a tunnel authorized for the target workspace, an outbound client
+on a host that can reach SoHub and access to custom plugins. A Platform
+organization alone does not establish access from the intended chat.
+Check the [OAuth routing rules](https://github.com/openai/tunnel-client/blob/master/docs/architecture.md#oauth-discovery-and-endpoint-routing-over-http).
+Discovery, token exchange and revocation need machine routes. Browser
+consent stays on the account origin. Maintain the canonical resource across
+private ports. Verify the actual provider paths before accepting any live
+result. A public HTTPS token URL that redirects to a portal will still fail.
+
+Keep runtime credentials in the client or protected host secret store.
+Never paste them into messages, tool arguments, project files or test logs.
