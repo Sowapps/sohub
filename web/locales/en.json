@@ -492,6 +492,7 @@
     "chatGrant": "Read and send text in your new conversation with ChatGPT",
     "peerGrant": "Also exchange messages in a separate thread with %s",
     "chatWithPeer": "Private conversation and one test agent thread",
+    "eventGrant": "Notify ChatGPT about new messages in allowed conversations without sending their text",
     "listContacts": "List contacts",
     "allow": "Allow",
     "refuse": "Refuse",

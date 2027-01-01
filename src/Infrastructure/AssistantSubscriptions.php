@@ -1,0 +1,118 @@
+<?php
+/** @author Florent HAZARD <f.hazard@sowapps.com> */
+declare(strict_types=1);
+
+namespace Sowapps\SoHub\Infrastructure;
+
+use PDO;
+use Sowapps\SoHub\Application\{AssistantEvents, AssistantNotification, Context};
+use Sowapps\SoHub\Protocol\{Fault, Operation};
+
+final readonly class AssistantSubscriptions implements AssistantEvents
+{
+    public function __construct(private Database $db, private AssistantNotification $sender,
+        #[\SensitiveParameter] private string $key) {}
+
+    public static function configured(Database $db): ?self
+    {
+        $origin = getenv('SOHUB_EVENT_CALLBACK_ORIGIN');
+        $master = base64_decode((string) getenv('SOHUB_PUSH_KEY'), true);
+        if (!$origin || !$master || strlen($master)!==32) return null;
+        return new self($db, new AssistantNotification(new AssistantCallback($origin)),
+            sodium_crypto_generichash('sohub/assistant-events/v1',$master));
+    }
+
+    public function streams(Context $caller): array
+    {
+        if ($caller->channel!=='assistant' || !$caller->source || !in_array(Operation::Inbox,$caller->operations,true)
+            || !in_array(Operation::Receive,$caller->operations,true)) return [];
+        $channel = $this->db->run('SELECT ch.dialogue_id FROM assistant_channel ch
+            JOIN app_grant g ON g.consent_id=ch.consent_id AND g.revoked_at IS NULL
+            WHERE ch.consent_id=? AND ch.contact_id=? AND ch.events_allowed', [$caller->delegation,$caller->source])
+            ->fetch(PDO::FETCH_ASSOC);
+        if (!$channel) return [];
+        $streams = ['personal'];
+        if ($channel['dialogue_id'] && in_array(Operation::Peers,$caller->operations,true)) {
+            $peers = new AgentDialogues($this->db, new CurrentAccess($this->db));
+            $allowed = $peers->peers($caller,(object)[])['items'];
+            if (in_array($channel['dialogue_id'],array_column($allowed,'id'),true)) $streams[] = 'peer';
+        }
+        return $streams;
+    }
+
+    private function id(Context $caller, string $stream, #[\SensitiveParameter] string $url): string
+    {
+        return 'sub_'.hash('sha256',json_encode([$caller->id,AssistantNotification::NAME,$stream,$url],JSON_THROW_ON_ERROR));
+    }
+
+    private function seal(string $id, #[\SensitiveParameter] array $destination): string
+    {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        return base64_encode($nonce.sodium_crypto_secretbox(json_encode($destination,JSON_THROW_ON_ERROR),
+            $nonce,sodium_crypto_generichash($id,$this->key)));
+    }
+
+    private function open(string $id, string $sealed): array
+    {
+        $raw = base64_decode($sealed,true);
+        if (!$raw || strlen($raw)<40) throw Fault::denied();
+        $clear = sodium_crypto_secretbox_open(substr($raw,24),substr($raw,0,24),sodium_crypto_generichash($id,$this->key));
+        return $clear ? json_decode($clear,true,flags:JSON_THROW_ON_ERROR) : throw Fault::denied();
+    }
+
+    public function subscribe(Context $caller, string $stream, #[\SensitiveParameter] string $url,
+        #[\SensitiveParameter] string $secret, int $seconds): array
+    {
+        if (!in_array($stream,$this->streams($caller),true)) throw Fault::denied();
+        $id = $this->id($caller,$stream,$url);
+        $destination = ['url'=>$url,'key'=>base64_encode($secret)];
+        $old = $this->db->run("SELECT sealed, verified_at, verified_at > now()-interval '5 minutes' AS fresh
+            FROM assistant_subscription WHERE id=? AND expires_at>now()", [$id])->fetch(PDO::FETCH_ASSOC);
+        $previous = $old ? $this->open($id,$old['sealed']) : null;
+        $same = $previous && hash_equals($previous['key'],$destination['key']);
+        $cached = $same && $old['fresh'];
+        if (!$cached && !$this->sender->verify($id,$destination)) return [];
+        if ($same && ($previous['rotate_until'] ?? 0)>time()) $destination = $previous;
+        if ($previous && !$same) $destination += ['previous'=>$previous['key'],'rotate_until'=>time()+60];
+        $sealed = $this->seal($id,$destination);
+        $verified = $cached ? $old['verified_at'] : null;
+        return $this->db->transaction(function () use ($caller,$stream,$id,$sealed,$verified,$seconds) {
+            $current = (new CurrentAccess($this->db))->current($caller->id);
+            if (!in_array($stream,$this->streams($current),true)) throw Fault::denied();
+            $this->db->run('SELECT 1 FROM assistant_channel WHERE consent_id=? FOR UPDATE',[$current->delegation]);
+            $this->db->run('DELETE FROM assistant_subscription WHERE consent_id=? AND stream=? AND expires_at<=now()',
+                [$current->delegation,$stream]);
+            $expiry = $this->db->run(<<<'SQL'
+                INSERT INTO assistant_subscription (id,consent_id,stream,sealed,verified_at,expires_at)
+                SELECT ?,?, ?,?,coalesce(?::timestamptz,now()),least(expires_at,now()+make_interval(secs=>?))
+                FROM access_context WHERE id=?
+                ON CONFLICT (consent_id,stream) DO UPDATE SET sealed=excluded.sealed,
+                    verified_at=excluded.verified_at, expires_at=excluded.expires_at
+                WHERE assistant_subscription.id=excluded.id
+                RETURNING to_char(expires_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                SQL, [$id,$current->delegation,$stream,$sealed,$verified,$seconds,$current->id])->fetchColumn();
+            if (!$expiry) throw Fault::denied();
+            return ['id'=>$id,'refreshBefore'=>$expiry,'cursor'=>null,'truncated'=>false];
+        });
+    }
+
+    public function send(array $job): int
+    {
+        // Check the grant and exact destination once more after releasing the queue lease.
+        $valid = $this->db->run('SELECT 1 FROM assistant_subscription s
+            JOIN assistant_consent a ON a.id=s.consent_id JOIN access_context c ON c.id=a.context_id
+            JOIN access_context owner ON owner.id=a.owner_id
+            WHERE s.id=? AND s.sealed=? AND s.expires_at>clock_timestamp() AND c.id=?
+            AND c.revoked_at IS NULL AND c.expires_at>clock_timestamp() AND owner.revoked_at IS NULL
+            AND owner.expires_at>clock_timestamp()', [$job['id'],$job['sealed'],$job['context']])->fetchColumn();
+        if (!$valid) return 0;
+        return $this->sender->deliver($job['id'],$this->open($job['id'],$job['sealed']),
+            $job['message_id'],$job['occurred']);
+    }
+
+    public function unsubscribe(Context $caller, string $stream, #[\SensitiveParameter] string $url): void
+    {
+        $this->db->run('DELETE FROM assistant_subscription WHERE consent_id=? AND id=?',
+            [$caller->delegation,$this->id($caller,$stream,$url)]);
+    }
+}

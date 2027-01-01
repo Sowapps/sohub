@@ -78,6 +78,9 @@ the boundary if the provider shares an installation across assistants.
 Leave unrelated service authority, other providers and public hosting out.
 Confirm the [dedicated consent](../current/access.md#identity-and-consent)
 with the actual provider and test both peer choices on the phone.
+Verify the [optional wake](../current/access.md#optional-assistant-wake)
+in the target workspace, including the provider's callback destination.
+Distinguish callback acceptance from a real turn and its answer.
 
 ## AC-007 Provider connection and wake experiment
 

@@ -24,6 +24,7 @@ final readonly class Transport
         private IdentityProvider $identity,
         private LegacySessions $sessions,
         private array $origins,
+        private ?\Sowapps\SoHub\Application\AssistantEvents $events = null,
     ) {
         $this->tools = new Tools($registry);
     }
@@ -100,6 +101,10 @@ final readonly class Transport
         $params = $rpc->params ?? new stdClass();
         $modern = Metadata::modern($headers, $method, $params);
         $responseHeaders = [];
+        $capabilities = ['tools'=>new stdClass()];
+        if ($chat && in_array($method,['initialize','server/discover'],true) && $this->events?->streams($caller)) {
+            $capabilities['events'] = new stdClass();
+        }
         if (!$modern && $method === 'initialize') {
             if ($notify || $session !== null || !is_string($params->protocolVersion ?? null)
                 || !(($params->capabilities ?? null) instanceof stdClass)) {
@@ -108,7 +113,7 @@ final readonly class Transport
             Metadata::client($params->clientInfo ?? null);
             $result = [
                 'protocolVersion' => Metadata::LEGACY,
-                'capabilities' => ['tools' => new stdClass()],
+                'capabilities' => $capabilities,
                 'serverInfo' => self::INFO,
             ];
             $responseHeaders['Mcp-Session-Id'] = $this->sessions->open($context);
@@ -131,9 +136,12 @@ final readonly class Transport
             }
             $result = match ($method) {
                 'server/discover' => $modern ? [
-                    'supportedVersions' => Metadata::VERSIONS, 'capabilities' => ['tools' => new stdClass()],
+                    'supportedVersions' => Metadata::VERSIONS, 'capabilities' => $capabilities,
                 ] : throw new RpcError(-32601, 'Method not found', 200),
                 'ping' => new stdClass(),
+                'events/list','events/subscribe','events/unsubscribe' => $this->events && $chat
+                    ? (new EventMethods($this->events))->handle($caller,$method,$params)
+                    : throw new RpcError(-32601,'Method not found',$modern ? 404 : 200),
                 'tools/list' => $this->tools->listing($visible, $params, $chat),
                 'tools/call' => $this->tools->call($context, $visible, $params),
                 default => throw new RpcError(-32601, 'Method not found', $modern ? 404 : 200),

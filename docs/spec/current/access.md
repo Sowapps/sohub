@@ -48,3 +48,13 @@ lost receipts and replies, a 21-item queue, large text across short pages
 and the same phone after sign-in. [Recovery instructions](../../assistant.md#resume-after-interruption)
 require stable request identities. An unknown new client task cannot
 deduplicate different requests by text.
+
+## Optional assistant wake
+
+With a configured receiver and explicit event consent, the
+[subscription adapter](../../../src/Infrastructure/AssistantSubscriptions.php)
+supports discovery, verification, refresh and removal per stream.
+The [queue](../../../src/Infrastructure/AssistantWakeQueue.php) sends
+message references. [Local checks](../../../tests/access/assistant-events.php)
+distinguish transport acceptance from actual receipt. Provider installation
+and an external wake are outstanding.

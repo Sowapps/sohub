@@ -67,7 +67,8 @@ function handleRequest(Request $request): Response
         if ($path !== '/mcp') {
             return new Response('', 404);
         }
-        $door = new Transport($registry, new BearerIdentity($db, $mcp.'/mcp'), new McpSessions($db), []);
+        $door = new Transport($registry, new BearerIdentity($db, $mcp.'/mcp'), new McpSessions($db), [],
+            \Sowapps\SoHub\Infrastructure\AssistantSubscriptions::configured($db));
         $result = $door->handle($request);
         if ($result->getStatusCode() === 401) {
             $result->headers->set('WWW-Authenticate', 'Bearer resource_metadata="'.$mcp.$metadata.'"');

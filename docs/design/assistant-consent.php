@@ -20,6 +20,7 @@ declare(strict_types=1);
 <div class="checks">
 <label><input required type="checkbox">Lire et envoyer du texte dans votre nouvelle conversation avec ChatGPT</label>
 <label><input type="checkbox">Échanger aussi dans un fil séparé avec Agent de test</label>
+<label><input type="checkbox">Prévenir ChatGPT des nouveaux messages dans les fils autorisés, sans transmettre leur texte</label>
 </div>
 <p class="soft">Vous pouvez retirer cet accès à tout moment depuis votre compte.</p>
 <div class="answers"><button type="button" class="quiet" onclick="this.form.reset()">Refuser</button><button>Autoriser</button></div>

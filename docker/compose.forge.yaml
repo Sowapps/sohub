@@ -75,6 +75,7 @@ x-runtime: &runtime
     SOHUB_PUSH_KEY: ${SOHUB_PUSH_KEY:?Private notification key required}
     SOHUB_PUSH_PEM: ${SOHUB_PUSH_PEM:-}
     SOHUB_PUSH_CONTACT: ${SOHUB_PUSH_CONTACT:-}
+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}
   security_opt: [no-new-privileges:true]
   depends_on:
     database:

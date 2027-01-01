@@ -21,7 +21,7 @@ final readonly class Delegations
     {
         $registration = new AssistantRegistration($this->db);
         $chat = $registration->offer($client, $user['actor_id']);
-        if (!$tools || array_diff($tools, $chat ? ['chat', 'peer'] : array_keys(self::TOOLS)) || !Uuid::isValid($org)
+        if (!$tools || array_diff($tools, $chat ? ['chat', 'peer', 'events'] : array_keys(self::TOOLS)) || !Uuid::isValid($org)
             || ($chat && ($chat['organization_id'] !== $org || !in_array('chat', $tools, true)))) {
             throw Fault::invalid();
         }
@@ -45,7 +45,8 @@ final readonly class Delegations
         $this->db->run('INSERT INTO assistant_consent (id, owner_id, context_id, resource) VALUES (?,?,?,?)',
             [$id, $person->id, $context, $resource]);
         if ($chat) {
-            $registration->reserve($chat, $person, $id, $context, $actor, in_array('peer', $tools, true));
+            $registration->reserve($chat, $person, $id, $context, $actor,
+                in_array('peer', $tools, true), in_array('events', $tools, true));
         }
         foreach ($chat ? [] : array_unique($tools) as $tool) {
             $op = self::TOOLS[$tool];

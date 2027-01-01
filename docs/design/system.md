@@ -6,6 +6,8 @@ Use the account card, organization field, optional checkboxes and refusal
 action. Show the provider identity boundary before asking for access.
 Name the exact test peer separately. Never preselect a permission or show
 directory scopes for a conversation registration.
+Show the optional event checkbox only when a verified destination can be
+configured. Keep it separate from reading and sending.
 
 ## [Lot and overall progress](progress-r8.html)
 

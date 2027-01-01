@@ -92,3 +92,35 @@ must be explicitly selected in a new consent.
 5. The same browser may recover a living contact while consent still
    holds. Another browser cannot import it by signing in as the same user.
    A fresh grant starts empty.
+
+## Optional events
+
+Follow [MCP Events](https://developers.openai.com/plugins/build/mcp-events).
+Obtain the exact, dedicated HTTPS callback origin from the provider
+administrator first. Set `SOHUB_EVENT_CALLBACK_ORIGIN` on the application
+and worker only after approval. Leave it empty if unknown, multi-tenant
+with untrusted endpoints or inaccessible. No wildcard, user information,
+path, port or trailing slash. Check public IPv4 connectivity, TLS trust
+and the installation notification key. Consent with notification selected
+is separate from text access. Old grants remain unchanged.
+
+On initialize or discovery, look for events, then list subscriptions
+available with `events/list`. Request `message.created` for one stream,
+`personal` or the explicitly permitted `peer`, by `events/subscribe`.
+Only the provider supplies the callback and secret. Never expose them to
+a model. The adapter verifies a signed challenge and seals the destination
+and key under a domain-separated key. Verification is reusable for five
+minutes. A rotated secret signs alongside its predecessor for one minute.
+One destination per stream, finite TTL up to one hour, bounded by the
+grant. Renew before refreshBefore. Unsubscribe the original destination
+before switching. No protocol replay cursor. Use normal inbox recovery.
+
+Incoming messages after subscription may produce a signed reference.
+The worker sends at most one per tick and retries transient failures up
+to five total attempts using the same event ID. A 410 retires the subscription.
+There is no redirect. A 413 stops this event. A successful callback
+only proves transport acceptance. Require a separate authenticated read,
+receipt and correlated response before claiming the assistant actually ran.
+If a provider cannot subscribe, the connection can still read on demand.
+The isolated [adapter test](../tests/access/assistant-events.php) uses no
+external receiver. It does not certify DNS, TLS or provider capabilities.

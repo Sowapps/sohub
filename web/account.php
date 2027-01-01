@@ -88,6 +88,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                 <?php if ($chat): ?>
                 <label><input type="checkbox" name="tools[]" value="chat" required><?= $t('chatGrant') ?></label>
                 <label><input type="checkbox" name="tools[]" value="peer"><?= $e(sprintf($copy['peerGrant'], $chat['peer_name'])) ?></label>
+                <?php if ($events): ?>
+                <label><input type="checkbox" name="tools[]" value="events"><?= $t('eventGrant') ?></label>
+                <?php endif ?>
                 <?php else: ?>
                 <label><input type="checkbox" name="tools[]" value="devices"><?= $t('listDevices') ?></label>
                 <label><input type="checkbox" name="tools[]" value="contacts"><?= $t('listContacts') ?></label>

@@ -492,6 +492,7 @@
     "chatGrant": "Lire et envoyer du texte dans ta nouvelle conversation avec ChatGPT",
     "peerGrant": "Échanger aussi dans un fil séparé avec %s",
     "chatWithPeer": "Conversation privée et échange avec un agent de test",
+    "eventGrant": "Prévenir ChatGPT des nouveaux messages dans les fils autorisés, sans transmettre leur texte",
     "listContacts": "Consulter les contacts",
     "allow": "Autoriser",
     "refuse": "Refuser",

@@ -227,6 +227,8 @@ final readonly class AccountSite
                 }
                 $direct = !$post && $app['kind'] === 'hub' && count($organizations) === 1;
                 $chat = $assistant ? (new \Sowapps\SoHub\Identity\AssistantRegistration($this->db))->offer($app['id'], $actor) : null;
+                $events = $chat && \Sowapps\SoHub\Infrastructure\AssistantSubscriptions::configured($this->db);
+                if (!$events && $post && in_array('events', $data->all('tools'), true)) throw Fault::denied();
                 if ($chat) {
                     $organizations = array_values(array_filter($organizations,
                         static fn ($org) => $org['id'] === $chat['organization_id']));

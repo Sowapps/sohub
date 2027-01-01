@@ -41,7 +41,18 @@ try {
     $captures->purge();
     $nextCapturePurge = time() + 5;
     $push = \Sowapps\SoHub\Infrastructure\WebPush::configured($db);
+    $subscriptions = \Sowapps\SoHub\Infrastructure\AssistantSubscriptions::configured($db);
+    $wake = $subscriptions ? new \Sowapps\SoHub\Infrastructure\AssistantWakeQueue($db, $subscriptions) : null;
+    $notify = static function () use ($wake) {
+        try {
+            $wake?->tick();
+        } catch (Throwable $failure) {
+            // Optional notification failure must not stop ordinary mobile delivery.
+            fwrite(STDERR,"Assistant notification unavailable (".$failure::class.").\n");
+        }
+    };
     $push?->tick();
+    $notify();
     if ($argc === 1) {
         // Recycle under the process supervisor.
         $stop = hrtime(true) + 3600_000_000_000;
@@ -61,6 +72,7 @@ try {
                 $nextPurge = time() + 60;
             }
             $push?->tick();
+            $notify();
             sleep(1);
         }
     }

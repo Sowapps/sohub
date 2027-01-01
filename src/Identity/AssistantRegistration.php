@@ -45,7 +45,8 @@ final readonly class AssistantRegistration
 
     // Reserve an isolated principal at consent. Do not expose it on the phone
     // until the registered client has successfully redeemed the one-use code.
-    public function reserve(array $offer, Context $person, string $consent, string $context, string $actor, bool $peer): void
+    public function reserve(array $offer, Context $person, string $consent, string $context, string $actor,
+        bool $peer, bool $events): void
     {
         if (!$person->canChooseTiming() || $person->source !== $offer['phone_id']) throw Fault::denied();
         $contact = $this->db->insert(<<<'SQL'
@@ -53,8 +54,8 @@ final readonly class AssistantRegistration
             VALUES (:id,:org,:actor,:instance,'ChatGPT','["text.receive.v1","text.reply.v1"]')
             SQL, ['org'=>$person->organization, 'actor'=>$actor, 'instance'=>(string) Uuid::v7()]);
         $this->db->run('UPDATE access_context SET source_id=? WHERE id=?', [$contact, $context]);
-        $this->db->run('INSERT INTO assistant_channel (consent_id,client_id,contact_id,peer_allowed) VALUES (?,?,?,?)',
-            [$consent, $offer['client_id'], $contact, $peer ? 'true' : 'false']);
+        $this->db->run('INSERT INTO assistant_channel (consent_id,client_id,contact_id,peer_allowed,events_allowed)
+            VALUES (?,?,?,?,?)', [$consent, $offer['client_id'], $contact, $peer ? 'true' : 'false', $events ? 'true' : 'false']);
         $this->db->run('INSERT INTO allowed_contact VALUES (?,?,?)', [$person->organization, $context, $person->source]);
         foreach (AssistantRights::select($person, $peer) as $op) {
             $this->db->run('INSERT INTO allowed_operation VALUES (?,?,?)', [$context, $op->operation(), $op->major()]);
