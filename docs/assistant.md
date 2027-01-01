@@ -134,3 +134,43 @@ that the old client cannot list tools, renew, read or write, that no new
 callback starts and that the phone cannot send to the old contact.
 A completed transfer and a request already on the wire cannot be recalled.
 Other grants remain independent. Closing the grant does not erase history.
+
+## Phone trial with the workstation off
+
+Use a test-only grant. Never send real project instructions. Record a
+timestamp, stage and outcome for each step. Retain private identifiers only
+in the protected evidence log. The connection is named ChatGPT, even if a
+specific assistant initiates the trial.
+
+1. With the PC off, check [tunnel access](https://platform.openai.com/settings/organization/tunnels)
+   and [custom plugin access](https://chatgpt.com/plugins). The tunnel
+   must include the same workspace. If access is missing, record the
+   prerequisite and stop. A reachable public login is insufficient.
+2. The operator and maintainer confirm a disposable agent and the exact
+   provider callback. Follow [registration](#dedicated-trial-registration)
+   and [private setup](assistant-tunnel.md). Verify a ready private client
+   before browser consent. Never forward a key in chat.
+3. Start with personal chat only. Check which tools the intended assistant
+   can actually list. A different client must fail. If another assistant on
+   the same installation can use the tools, report shared authority and
+   withhold any personal or project data.
+4. Send a new random marker from the phone. Ask the assistant to inspect
+   the inbox, acknowledge that delivery and reply in the same conversation
+   with the marker once. Reopen the app. Check the original parent, one
+   reply and no remaining pending copy. Repeat after access renewal.
+5. Withdraw the test grant. Reconnect with the separate peer permission.
+   Ask the assistant to send a second marker to that one agent. Have the
+   test agent read it and reply to the peer parent. Check both endpoints.
+   Each marker belongs to its own conversation. Never relay an approval.
+6. Only if the workspace exposes events and a verified callback origin,
+   reconnect with event consent. Check subscription, then send another
+   marker without prompting the assistant. Record the callback, receipt
+   and reply separately. On failure check the inbox explicitly.
+7. [Withdraw](#stop-the-trial), attempt another read and check the refusal.
+   Retire the disposable session and private client after the trial.
+
+For the inbox the MCP tools are `sohub_1_messages_inbox_v1`,
+`sohub_1_messages_receive_v1` and `sohub_1_messages_send_v1`. For the peer
+use `sohub_1_agents_list_v1` and `sohub_1_agents_send_v1`. Use the live
+schema. The peer agent's own terminal tools are [different](agent.md).
+If the assistant cannot list these tools, stop at discovery.
