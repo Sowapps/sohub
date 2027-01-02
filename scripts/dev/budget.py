@@ -35,14 +35,19 @@ def crossed(counts, budget):
 
 def lot_forecast(report, budget, lots):
     """Split once using the approved durations. Never silently allocate shared work."""
+    def unavailable(reason):
+        return dict(gaps=[*report['gaps'],reason], observed=report['lots'],
+                    plan_warnings=crossed(report['total'],budget))
+    if not lots:
+        return unavailable('missing lot durations')
     weights = []
     for lot in lots:
         match = re.fullmatch(r'(?:(\d+)\s*h\s*)?(?:(\d+)\s*(?:min)?)?',lot['duration'].strip())
         if not match:
-            return dict(gaps=['unsupported lot duration'])
+            return unavailable('unsupported lot duration')
         weight = 60*int(match[1] or 0)+int(match[2] or 0)
         if not weight:
-            return dict(gaps=['missing lot duration'])
+            return unavailable('missing lot duration')
         weights.append(weight)
     values = report['lots']
     gaps = list(report['gaps'])
@@ -66,7 +71,7 @@ def lot_forecast(report, budget, lots):
 
 def forecast(root, record, report):
     if not record.get('baseline'):
-        return dict(gaps=['missing scope'])
+        return lot_forecast(report,settings(record),[])
     evidence = runpy.run_path(str(DEV/'evidence.py'))
     scope = evidence['baseline'](root/'local/supervisor',record)
     return lot_forecast(report,settings(record),scope['card']['lots'])

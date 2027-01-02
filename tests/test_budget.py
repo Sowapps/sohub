@@ -27,7 +27,11 @@ class Budget(unittest.TestCase):
         self.assertEqual(sum(r['target']['calls'] for r in result['lots'].values()),10)
         report['lots']['unallocated'] = observed
         self.assertTrue(api['lot_forecast'](report,self.budget,lots)['gaps'])
-        self.assertTrue(api['lot_forecast'](report,self.budget,[dict(duration='later')])['gaps'])
+        report.update(gaps=['partial'],total=dict(observed,calls=9))
+        missing = api['lot_forecast'](report,self.budget,[dict(duration='later')])
+        self.assertEqual(missing['gaps'],['partial','unsupported lot duration'])
+        self.assertEqual(missing['observed'],report['lots'])
+        self.assertEqual(missing['plan_warnings'],['calls'])
 
     def setUp(self):
         tree = tempfile.TemporaryDirectory()
