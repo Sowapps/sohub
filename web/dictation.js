@@ -141,11 +141,25 @@ function voiceOrigin(draft) {
     const owner = () => composer ? active : null;
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LIVE_PART = 15*RATE, LONGEST = 58*RATE;
+    // Milliseconds: one answer (permission or service), everything left to
+    // write after Stop, and the first sound of an open microphone.
+    const ANSWER = 30000, BOUND = 45000, READY = 5000;
     const erase = document.querySelector('#eraseDictation');
     const history = document.querySelector('#voiceHistory'), undo = document.querySelector('#voiceUndo');
     undo?.prepend(touch.icon('voiceUndo'));
     let session = null, comment = null, known = 0, live = false;
     const indicator = composer ? voiceFields.control(button) : null;
+    const error = composer ? voiceFields.failure(() => start()) : null;
+    let failed = null;
+    if (error) (button.closest('.compose') || button).after(error.box);
+    // The error only shows in the conversation whose take failed.
+    function reveal() {
+        if (failed) error.box.hidden = !(active && belongs(failed,active) && shown(active));
+    }
+    function forget() {
+        failed = null;
+        error.show('');
+    }
 
     // The service can be absent. The button only shows when it answers.
     async function look() {
@@ -336,7 +350,7 @@ function voiceOrigin(draft) {
         keep(job,new Int16Array(0));
         job.tail = job.after = '';
         job.where = null;
-        job.lost = false;
+        job.lost = job.said = false;
         if (job.port?.postMessage) {
             job.reset = job.segment;
             job.port.postMessage({erase:job.reset});
@@ -389,6 +403,7 @@ function voiceOrigin(draft) {
             chat.voice.change = job.take.rollback(field.selectionStart);
             field.dispatchEvent(new Event('input',{bubbles:true}));
         }
+        if (text) job.said = true;
         job.where = chat;
         job.at = from;
         job.tail = last ? '' : added;
@@ -452,14 +467,24 @@ function voiceOrigin(draft) {
         return text.replace(/(?<![\p{L}\p{M}\p{N}_@./-])(?:so[ -]?hub|sow[ -]?apps|codex|claude|omniscenda)(?![\p{L}\p{M}\p{N}_@/-]|\.[\p{L}\p{N}])/giu,
             name => spellings[name.toLowerCase().replace(/[ -]/g,'')]);
     }
-    async function ask(sound,signal) {
+    // A provider, or a pause, that ignores cancellation must not hold a take open.
+    function until(promise,signal) {
+        return new Promise((resolve,reject) => {
+            const abort = () => reject(signal.reason);
+            void promise.then(resolve,reject).finally(() => signal.removeEventListener('abort',abort));
+            if (signal.aborted) abort();
+            else signal.addEventListener('abort',abort,{once:true});
+        });
+    }
+    const ask = (sound,signal) => until(recognize(sound,signal),signal);
+    async function recognize(sound,signal) {
         signal.throwIfAborted();
         if (!sound.length) return '';
         // The phone first when the person chose it. Otherwise, or if it does not answer, the installation.
         if (phone.chosen()) try { return names(await phone.write(sound,signal)); } catch {}
         signal.throwIfAborted();
         const answer = await fetch('/app/dictation',{method:'POST',headers:{'X-SoHub-View':scope,'Content-Type':'audio/l16'},body:sound,
-            cache:'no-store',redirect:'error',signal:speechSignal(30000,signal)}).catch(() => null);
+            cache:'no-store',redirect:'error',signal:speechSignal(ANSWER,signal)}).catch(() => null);
         if (answer?.ok) return names((await answer.json()).text);
         throw Object.assign(new Error('unavailable'),{again:!answer || answer.status >= 500 || answer.status === 429});
     }
@@ -467,9 +492,9 @@ function voiceOrigin(draft) {
         const begun = performance.now();
         for (let pause = 800, tries = 0;; pause *= 2, tries++) {
             try { return await ask(sound,signal); } catch (error) {
-                if (signal.aborted || tries >= 4 || performance.now()-begun > 45000 || !error.again) throw error;
+                if (signal.aborted || tries >= 4 || performance.now()-begun > BOUND || !error.again) throw error;
             }
-            await new Promise(resolve => setTimeout(resolve,pause));
+            await until(new Promise(resolve => setTimeout(resolve,pause)),signal);
         }
     }
     // Parts are written in their order, even when one takes longer.
@@ -483,15 +508,16 @@ function voiceOrigin(draft) {
         else job.preview = null;
         const {signal} = job.cancel;
         job.work = job.work.then(async preview => {
-            if (signal.aborted) return;
+            // Past the deadline, go on without the service to mark what is missing.
+            if (signal.aborted && !job.late) return;
             let text = '', failed = false;
             try { text = same && preview != null ? preview : await write(input,signal); } catch { failed = true; }
-            if (signal.aborted) return;
+            if (signal.aborted && !job.late) return;
             if (!text && covered && covered <= all.length) text = job.tail.trim();
             else if (failed) text = '';
             // What could not be written leaves a visible mark in its place.
             const lost = failed && (!text || dictationAudio(all.subarray(covered),RATE).length > 0);
-            if (!lost && !text && input.length && !repair) job.empty = true;
+            if (text) job.said = true;
             if (lost) {
                 job.lost = true;
                 // A failed first passage is an alert, never a replacement for selected text.
@@ -515,7 +541,19 @@ function voiceOrigin(draft) {
     for (const name of ['pointerdown','blur']) field?.addEventListener(name,() => { field.inputMode = ''; });
     // Load the worklet in parallel with permission. Until it is ready, use
     // short Web Audio batches from the same stream. Never open a second mic.
-    async function capture(job,receive,ended) {
+    // Only rejects: permission left unanswered, no sound at all, or a failed
+    // capture. A stream granted too late is released by `capture`.
+    function listen(job,receive,ended) {
+        return new Promise((_,reject) => {
+            const expect = time => {
+                clearTimeout(job.watch);
+                job.watch = setTimeout(() => reject(new Error('silent')),time);
+            };
+            expect(ANSWER);
+            capture(job,chunk => { clearTimeout(job.watch); receive(chunk); },ended,() => expect(READY)).catch(reject);
+        });
+    }
+    async function capture(job,receive,ended,opened) {
         const context = job.context = new AudioContext({sampleRate:RATE});
         let installed = false;
         const ready = context.audioWorklet.addModule('/app/recorder.js').then(()=>installed=true,()=>false);
@@ -524,6 +562,7 @@ function voiceOrigin(draft) {
             for (const track of job.stream.getTracks()) track.stop();
             return;
         }
+        opened();
         for (const track of job.stream.getTracks()) track.addEventListener('ended',()=>{
             if (!job.stopped) ended();
         },{once:true});
@@ -552,7 +591,7 @@ function voiceOrigin(draft) {
         if (job.stopped) return;
         // Bound capture during a stalled module download to five seconds.
         // On failure the usual finish path still transcribes those samples.
-        const limit = new Promise(resolve=>{job.limit = setTimeout(()=>resolve(false),5000);});
+        const limit = new Promise(resolve=>{job.limit = setTimeout(()=>resolve(false),READY);});
         const loaded = await Promise.race([ready,limit]);
         clearTimeout(job.limit);
         if (job.stopped) return;
@@ -583,9 +622,10 @@ function voiceOrigin(draft) {
         if (!selection || selection.chat!==chat || selection.text!==field.value) return;
         const job = session = {chat, cancel:new AbortController(), chunks:[], length:0, samples:0, stopped:false, work:Promise.resolve(), lost:false,
             take:voiceTake(field.value,selection.from,selection.to,draft(chat)), segment:0, tried:0, covered:0, tail:'', after:'', at:0};
+        forget();
         room();
         draw();
-        void capture(job,chunk=>{
+        void listen(job,chunk=>{
             job.samples += chunk.length;
             if (!job.heard) { job.heard = true; draw(); follow(job); if (live) void speak(job); }
             job.chunks.push(chunk);
@@ -596,7 +636,7 @@ function voiceOrigin(draft) {
             split(job,all,place);
         },()=>void finish(job)).catch(error=>{
             if (job.stopped) return;
-            touch.say(error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent);
+            job.failure = error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent;
             void finish(job);
         });
     }
@@ -641,13 +681,14 @@ function voiceOrigin(draft) {
             onWriting?.();
             const sound = dictationAudio(pcm(chunks,length),RATE);
             chunks.length = 0;
-            if (length<=RATE/4) resolve('');
-            else work.then(text=>{
+            if (length<=RATE/4) return resolve('');
+            const late = setTimeout(()=>job.cancel.abort(),BOUND);
+            work.then(text=>{
                 job.cancel.signal.throwIfAborted();
                 return text!==null && matches(previous,sound) ? text : write(sound,job.cancel.signal);
-            }).then(resolve,reject);
+            }).then(resolve,reject).finally(()=>clearTimeout(late));
         };
-        void capture(job,chunk=>{
+        void listen(job,chunk=>{
             const part = chunk.subarray(0,20*RATE-length);
             chunks.push(part);
             length += part.length;
@@ -678,6 +719,7 @@ function voiceOrigin(draft) {
         job.stopped = true;
         clearTimeout(job.timer);
         clearTimeout(job.limit);
+        clearTimeout(job.watch);
         for (const track of job.stream?.getTracks() || []) track.stop();
         void job.context?.close().catch(() => {});
     }
@@ -688,17 +730,24 @@ function voiceOrigin(draft) {
     async function finish(job) {
         stop(job);
         draw();
+        // One bound for the queue, the providers and their retries.
+        job.deadline = setTimeout(() => { job.late = true; job.cancel.abort(); },BOUND);
         if (job.length > RATE/4 && (job.covered !== job.length || !shown(job.chat))) hand(job,pcm(job.chunks,job.length));
         job.preview = null;
         job.chunks = [];
         await written(job);
+        clearTimeout(job.deadline);
         if (session !== job) return;
-        if (job.lost) touch.say(t.dictateFailed);
-        else if (job.empty && !job.cancel.signal.aborted) touch.say(t.voiceNoText);
         idle();
+        const message = job.lost ? t.dictateFailed : job.failure || (job.heard && !job.said ? t.voiceNoText : '');
+        if (!message) return;
+        failed = {chat:job.chat};
+        error.show(message);
+        reveal();
     }
     function discard() {
         stop(session);
+        clearTimeout(session.deadline);
         session.cancel.abort();
         session.preview = null;
         session.chunks = [];
@@ -714,6 +763,7 @@ function voiceOrigin(draft) {
             words.splice(i,1);
         }
         if (session && (!chat || belongs(session,chat))) discard();
+        if (failed && (!chat || belongs(failed,chat))) forget();
     }
     // The formatting tool knows which characters survive verbatim. Ordinary
     // input diffing cannot disambiguate a wrapped phrase repeated in the draft.
@@ -763,6 +813,7 @@ function voiceOrigin(draft) {
         if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
         if (comment && (blocked || active!==comment.chat)) comment.abort();
         if (words.length) place();
+        reveal();
     },300);
     document.addEventListener('sohub-ended',() => { comment?.abort(); abandon(); });
     draw();

@@ -55,8 +55,7 @@ project list to an unapproved provider. This is a study, implementation pending.
 - Evidence: [dictation.md](../../dictation.md)
 
 Measure silent failures from capture through the readiness probe and
-recognizer. Keep the editor usable with a bounded wait, indicate the actual
-cause locally and offer recovery without overwriting corrections. Check
+recognizer. Check [local recovery](../current/mobile.md) on Android with a real provider and investigate
 the case where an overloaded host misses health deadlines even while an
 individual phrase succeeds.
 

@@ -633,6 +633,8 @@
     "showMarkdown": "Show Markdown",
     "voiceNoText": "No speech recognized. Check your microphone and try again.",
     "voiceFieldLimit": "Text too long for this field.",
+    "voiceFailed": "The dictation could not be written.",
+    "voiceRestart": "New take",
     "dictate": "Dictate",
     "dictateStop": "Finish dictation",
     "dictateWriting": "Writing…",

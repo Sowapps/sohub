@@ -140,7 +140,9 @@ textarea { flex: 1; font-size: 1rem; line-height: 22px; min-height: 44px; max-he
 .voiceInput > label { grid-area:1/1; margin-bottom:4px }
 .voiceInput > :is(input,textarea) { min-width:0; width:100%; grid-area:2/1 }
 .voiceInput > [role=status] { grid-area:4/1; font-size:.875rem; overflow-wrap:anywhere }
-.voiceInput > [role=status]:empty { display:none }
+.voiceInput > [role=status]:empty, .voiceError:empty { display:none }
+.voiceError:not(:empty) { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px 12px; font-size:.875rem; overflow-wrap:anywhere }
+.voiceError button { min-height:44px; padding:0 12px; border:1px solid var(--accent); border-radius:10px; background:transparent; color:var(--accent) }
 .voiceInput > button.fieldMic { display:none; grid-area:2/1; z-index:1; justify-self:end; align-self:end; margin:1px; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:var(--accent) }
 .hasFieldVoice .voiceInput > :is(input,textarea):not(:disabled,[readonly]) + .fieldMic { display:grid }
 .hasFieldVoice body .voiceInput > :is(input,textarea):not(:disabled,[readonly]) { padding-inline-end:50px; min-height:46px }

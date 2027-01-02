@@ -50,26 +50,44 @@ window.voiceFields = (() => {
         return {show,update};
     }
 
+    // A local error stays beside its microphone. Restarting is a fresh take:
+    // no sound is kept and the text, corrections included, is left as it is.
+    // Emptied rather than hidden, which would hide the whole .voiceInput.
+    function failure(restart) {
+        const box = document.createElement('span'), message = document.createElement('span');
+        const again = document.createElement('button');
+        box.className = 'voiceError';
+        box.setAttribute('role','status');
+        again.type = 'button';
+        again.textContent = t.voiceRestart;
+        again.onclick = restart;
+        function show(text, retry = true) {
+            message.textContent = text;
+            box.replaceChildren(...(text ? [message,...(retry ? [again] : [])] : []));
+        }
+        return {box,show};
+    }
+
     function wrap(field, title, limit = 0) {
         if (!['text','textarea','search'].includes(field.type) || field.readOnly || field.pattern) return field;
         const row = document.createElement('span'), mic = document.createElement('button');
-        const status = document.createElement('span');
+        const status = failure(() => mic.onclick());
         row.className = 'voiceInput';
-        status.setAttribute('role','status');
         mic.type = 'button';
         mic.className = 'fieldMic';
         mic.append(document.querySelector('#fieldMicrophone').content.cloneNode(true));
         const indicator = control(mic,title);
         if (field.parentNode) field.replaceWith(row);
-        row.append(field,mic,status);
+        row.append(field,mic,status.box);
         let recording;
         mic.onclick = async () => {
             if (recording) {
                 recording.stop();
                 indicator.show('writing');
-                status.textContent = t.dictateWriting;
+                status.show(t.dictateWriting,false);
                 return;
             }
+            let warning = '', retry = true, heard = false;
             const cancel = new AbortController();
             const before = field.value;
             // Keep the suffix and the user's selection. An untouched input
@@ -91,10 +109,13 @@ window.voiceFields = (() => {
                 const value = left + phrase + right;
                 if ((limit && Array.from(value).length > limit) ||
                     (field.maxLength >= 0 && value.length > field.maxLength)) {
-                    status.textContent = t.voiceFieldLimit;
+                    warning = t.voiceFieldLimit;
+                    retry = false;
+                    status.show(warning,retry);
                     return;
                 }
-                status.textContent = '';
+                warning = '';
+                retry = true;
                 if (value === current) return;
                 field.value = current = value;
                 field.setSelectionRange(start+phrase.length,start+phrase.length);
@@ -102,13 +123,13 @@ window.voiceFields = (() => {
                 try { field.dispatchEvent(new Event('input',{bubbles:true})); }
                 finally { inserting = false; }
             }
-            status.textContent = '';
+            status.show('');
             indicator.show('opening');
             recording = capture({signal:cancel.signal,onPreview:insert,onLevel:indicator.update,
-                onReady:()=>indicator.show('listening'),onWriting:()=>indicator.show('writing')});
+                onReady:()=>{heard=true; indicator.show('listening');},onWriting:()=>indicator.show('writing')});
             if (!recording) {
                 indicator.show('idle');
-                status.textContent = t.dictateAbsent;
+                status.show(t.dictateAbsent);
                 return;
             }
             // A fast return may reuse the same field before the visibility
@@ -122,21 +143,20 @@ window.voiceFields = (() => {
             const check = setInterval(()=>{ if (!valid()) cancel.abort(); },200);
             try {
                 const result = await recording.result;
-                if (valid() && !result?.trim()) status.textContent = t.voiceNoText;
+                if (valid() && !result?.trim()) warning = t.voiceNoText;
                 else insert(result);
             } catch (error) {
-                if (!cancel.signal.aborted) status.textContent = error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent;
+                warning = error?.name === 'NotAllowedError' ? t.dictateDenied : heard ? t.voiceFailed : t.dictateAbsent;
             } finally {
                 clearInterval(check);
-                const warning = !cancel.signal.aborted && status.textContent !== t.dictateWriting ? status.textContent : '';
+                status.show(cancel.signal.aborted ? '' : warning,retry);
                 cancel.abort();
                 recording = null;
                 indicator.show('idle');
-                status.textContent = warning;
             }
         };
         field.addEventListener('focus',()=>{field.dataset.voiceCaret='1';});
         return row;
     }
-    return {connect,available,control,wrap};
+    return {connect,available,control,failure,wrap};
 })();

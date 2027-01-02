@@ -633,6 +633,8 @@
     "showMarkdown": "Afficher le Markdown",
     "voiceNoText": "Aucune parole reconnue. Vérifie le micro et réessaie.",
     "voiceFieldLimit": "Texte trop long pour ce champ.",
+    "voiceFailed": "La dictée n’a pas pu être écrite.",
+    "voiceRestart": "Nouvelle prise",
     "dictate": "Dicter",
     "dictateStop": "Terminer la dictée",
     "dictateWriting": "Écriture en cours…",

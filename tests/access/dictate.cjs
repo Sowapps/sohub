@@ -575,6 +575,57 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
             await page.evaluate(() => window.denyMic());
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.equal(await mic.evaluate(node => node.offsetWidth),compact);
+            const sent = sends.length;
+            const error = page.locator('#conversation .voiceError');
+            const restart = error.locator('button');
+            const shows = async message => {
+                await error.getByText(message).waitFor();
+                assert.equal(await mic.getAttribute('data-state'),'idle');
+                assert.equal(await field.inputValue(),'Correction tapée');
+            };
+            await field.fill('Correction tapée');
+            await shows(labels.dictateDenied);
+            // Unanswered permission ends by itself. A stream granted later is released.
+            await page.evaluate(() => {
+                const real = window.setTimeout;
+                window.setTimeout = (run,time,...rest) => real(run,time >= 5000 ? 2000 : time,...rest);
+                navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+                    window.grantMic = () => resolve({getTracks:() => [{stop:() => { window.lateReleased = true; }}]});
+                });
+            });
+            await restart.tap();
+            await shows(labels.dictateAbsent);
+            await page.evaluate(() => window.grantMic());
+            await page.waitForFunction(() => window.lateReleased);
+            // A granted microphone that never delivers a sample.
+            await page.evaluate(() => {
+                delete navigator.mediaDevices.getUserMedia;
+                window.AudioWorkletNode = class extends GainNode {
+                    constructor(context) { super(context); this.port = {}; }
+                };
+            });
+            await restart.tap();
+            await shows(labels.dictateAbsent);
+            // A provider that never answers, nor listens to cancellation.
+            await page.evaluate(() => {
+                window.restorePhone = {...phone};
+                phone.chosen = () => true;
+                phone.write = () => new Promise(() => {});
+                window.AudioWorkletNode = class extends GainNode {
+                    constructor(context) {
+                        super(context);
+                        this.port = {};
+                        queueMicrotask(() => this.port.onmessage({data:new Float32Array(16000).fill(.1)}));
+                    }
+                };
+            });
+            await restart.tap();
+            await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
+            assert.equal(await restart.count(),0);
+            await mic.tap();
+            await shows(labels.dictateFailed);
+            assert.equal(sends.length,sent);
+            await page.evaluate(() => Object.assign(phone,window.restorePhone));
             await field.fill('Avant après');
             live = false;
             await page.reload();

@@ -62,6 +62,8 @@ The [Android package and web manifest](../../android.md) declare multipart docum
 
 [Local dictation](../../dictation.md) supports installation-hosted recognition and optional Android recognition. The app can fall back to the installation when the phone service is unavailable. The [composer](../../../web/dictation.js) tracks the insertion range, streaming results and intervening edits. Undo can cancel recognition and restore a draft. Recovery preserves text origin without draft audio. Sending clears the local undo snapshots. Silence checks cannot reliably decide what the speaker intended.
 
+An unanswered microphone request and missing first samples have separate deadlines. After Stop a single deadline covers pending previews, both providers and retries. The [local recovery control](../../../web/voice-field.js) starts a new take. It cannot submit a form. A late permission grant releases the stream. See [interruption cases](../../../tests/access/dictate.cjs).
+
 See [service entry](../../../src/Http/Dictation.php), [streaming tests](../../../tests/speech-live.cjs), [edit tests](../../../tests/dictation-edits.cjs) and [model checks](../../../tests/speech-model.py).
 
 [Field dictation](../../dictation.md#speaking-into-a-field) covers text
