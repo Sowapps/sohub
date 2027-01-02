@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Application;
 
-use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\{Fault,WorkProgress};
 use stdClass;
 
 /** The opening message identifies the work throughout its lifetime. */
@@ -44,7 +44,7 @@ final readonly class OngoingWork
     {
         if ($source !== $this->author || !$this->report || $this->closed()) return null;
         $lots = LotProgress::snapshots($this->lots);
-        $open = array_filter($lots,static fn ($lot)=>in_array($lot['state'],['running','waiting'],true));
+        $open = array_filter($lots,static fn ($lot)=>in_array($lot['state'],WorkProgress::OPEN,true));
         $work = $this->visible() + ['lots'=>$lots];
         // Once the last lot closes, the outstanding commitment is the operation itself.
         foreach ($open ?: [$this->report] as $entry) {
@@ -66,6 +66,6 @@ final readonly class OngoingWork
 
     private function closed(): bool
     {
-        return $this->report && !in_array($this->report['state'],['running','waiting'],true);
+        return $this->report && !in_array($this->report['state'],WorkProgress::OPEN,true);
     }
 }

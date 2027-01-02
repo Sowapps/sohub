@@ -290,13 +290,13 @@ In Codex and Claude, compare the fields your client offers with the server's `to
 
 When the client and server support [lot identity](protocol/operations.md#lot-identity), give each lot its own lowercase UUID. Keep it with the work record and repeat `operation.lot` with that ID and name on every report for this lot, even after a restart. Two lots named “Launch checks” need different IDs. When combining a finish and a start, identify the new lot. If the lot is unknown or unsupported, omit the entire object.
 
-For a numbered plan, start the lot name with the known position and count, such as `2/4 · Launch checks`. Leave out unknown numbers. Use `running` with a short `label` naming a distinct step. Avoid repeating the name or plan title. When blocked, use `waiting`, put the cause in the label and say why work stopped and who does what next in the message. Add the parent and the routing fields for your client to this example.
+For a numbered plan, start the lot name with the known position and count, such as `2/4 · Launch checks`. Leave out unknown numbers. Use `running` with a short `label` naming a distinct step. Avoid repeating the name or plan title. Use `blocked` for a recoverable obstacle. Reserve `waiting` for an expected pause or a legacy client without `blocked`. Put the cause in the label and say why work stopped and who does what next in the message. Add the parent and the routing fields for your client to this example.
 
 ```json
 {
   "message": "Atlas. I verified the build. Please reconnect the phone so I can test launch. Estimated finish 14:30.",
   "operation": {
-    "state": "waiting",
+    "state": "blocked",
     "lot": {"id": "a9b08388-fe32-4e8c-a779-24877eb3f38b", "name": "2/4 · Launch checks"},
     "label": "Phone offline",
     "percent": 25
@@ -314,5 +314,10 @@ state `running` at actual acceptance. Keep the outer mobile ID in `reply`
 and use `short` set to `update` with that title through closure. On resumption
 read `sohub_tasks` with `work=true` alone on the same live binding. A read
 grants no reply or execution rights.
+
+With measured reports, close every lot explicitly before sending a separate
+success summary without a lot. Leave a failed or cancelled lot
+closed. Check [private reminders](protocol/operations.md#private-reminders)
+against the current report before updating anything.
 
 Only a session authorized to initiate can open independent work without an input. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.

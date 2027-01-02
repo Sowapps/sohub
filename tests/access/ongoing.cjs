@@ -130,6 +130,13 @@ module.exports=async function ongoingTest(context,base) {
         assert.equal(await status.innerText(),'Refroidissement');
         assert.equal(await status.getAttribute('title'),'Appareil · Refroidissement');
         assert.equal(await status.getAttribute('data-state'),'waiting');
+        const obstacle=update('Refroidissement','blocked');
+        obstacle.in_reply_to=wait.id;
+        items.unshift(obstacle);
+        ongoing={...ongoing,report_id:obstacle.id,state:'blocked'};
+        await page.evaluate(()=>syncHistory(false,true));
+        assert.equal(await status.innerText(),t.workBlocked+' · Refroidissement');
+        assert.equal(await status.getAttribute('title'),'Appareil · '+t.workBlocked+' · Refroidissement');
         assert((await status.boundingBox()).height <= 48);
         await page.locator('#attach').tap();
         await ask.waitFor();
@@ -145,7 +152,7 @@ module.exports=async function ongoingTest(context,base) {
         await page.locator('#back').click();
         await page.locator('#rows .row').first().click();
         await page.waitForFunction(()=>active.initialized && !active.syncing);
-        assert.equal(await reports.count(),5,'Closed reports survive re-entry without a live action');
+        assert.equal(await reports.count(),6,'Closed reports survive re-entry without a live action');
         assert.equal(await reports.locator('#operationStatus').count(),0);
         assert.match(await reports.last().innerText(),/Finished details/);
         // No GO or work report. Observe actual terminal activity without producing a request.

@@ -240,6 +240,12 @@ module.exports = async function lots(context,base) {
         assert.equal(await spinning.count(),0);
         await page.evaluate(()=>workLots.refresh(active,workSummary(active)));
         assert.equal(await spinning.count(),2);
+        const blockedLot=measured(2,'blocked');
+        items.unshift(blockedLot);
+        ongoing=snapshot(blockedLot);
+        await sync();
+        assert.equal(await spinning.count(),1);
+        assert.match(await steps.last().innerText(),/Bloqué/);
         const next=measured(2);
         next.content.operation.lot.completed_lot_id=first.id;
         next.content.operation.percent=33;

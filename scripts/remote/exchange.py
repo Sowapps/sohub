@@ -628,11 +628,13 @@ def proposal(plan, commentary=None):
     return [field], fallback
 
 
+OPEN_WORK = ('running','waiting','blocked')
+WORK_STATES = [*OPEN_WORK,'completed','failed','cancelled']
 OPERATION = {
     'type': 'object', 'additionalProperties': False, 'required': ['state'],
     'description': 'Report progress in the conversation. For updates, reply to the GO answer or original opening.',
     'properties': {
-        'state': {'type': 'string', 'enum': ['running', 'waiting', 'completed', 'failed', 'cancelled'],
+        'state': {'type': 'string', 'enum': WORK_STATES,
                   'description': 'Report the actual state. A stop request alone does not confirm cancellation.'},
         'title': {'type': 'string', 'minLength': 1, 'maxLength': 120,
                   'description': 'Fixed work title. Omit for a plan.'},
@@ -649,7 +651,7 @@ OPERATION = {
                 'position': {'type':'integer','minimum':1,'maximum':12},
                 'total': {'type':'integer','minimum':1,'maximum':12},
                 'phase': {'enum':['Analyse','Conception','Développement','Recette','Review','Livraison','Ouverture','Blocage']},
-                'state': {'enum':['running','waiting','completed','failed','cancelled']},
+                'state': {'enum':WORK_STATES},
                 'completed_lot_id': {'type':'string','format':'uuid',
                                      'description':'Optional simultaneous completion of one other open lot.'},
             },
@@ -668,9 +670,11 @@ OPERATION_GUIDE = (
     'identical names. With extended lots use the exact name, position, total, phase and lot.state. Label '
     '“Lot n/N · phase”, percent=floor(100*completed/total). Set lot.state=completed to finish one lot only. '
     'On adjacent boundaries use the new lot and its completed_lot_id for the one just finished. '
-    'Terminal operation states close the whole operation. '
-    'Use state running with a short label naming the current step. When blocked use waiting, label the cause '
-    'and give the reason and next action in message. Omit percent unless measured. '
+    'Use blocked for an unresolved obstacle. Close each measured lot before reporting overall success '
+    'in a separate summary. Terminal operation states close the whole operation. '
+    'Use state running with a short label naming the current step. Reserve waiting for an expected pause '
+    'or a legacy client without blocked. Label the cause and give the reason and next action in message. '
+    'Omit percent unless measured. '
     'Close once with completed, failed or cancelled after confirming the outcome. Never duplicate the update in chat. '
     'Reporting grants no execution rights. For text the person must forward or paste, put only the exact '
     'payload inside one fenced text block per destination. Keep instructions outside it. Never include secrets.'
@@ -693,12 +697,12 @@ def work_receipt(work):
         seconds(row.get('reported_at'))
         if row is data:
             operation_report({k:v for k,v in row.items() if k not in ('report_id','reported_at')}, opening=False)
-            check(row.get('state') in ('running','waiting'))
+            check(row.get('state') in OPEN_WORK)
         else:
             check(set(row)=={'id','name','state','position','total','phase','report_id','reported_at'})
             operation_report(dict(state='running',percent=0,label=f"Lot {row['position']}/{row['total']} · {row['phase']}",
                                   lot={k:v for k,v in row.items() if k not in ('report_id','reported_at')}))
-    eligible = {row['report_id'] for row in lots if row['state'] in ('running','waiting')} or {work['report_id']}
+    eligible = {row['report_id'] for row in lots if row['state'] in OPEN_WORK} or {work['report_id']}
     check(isinstance(reminders,list) and all(identifier(item) in eligible for item in reminders)
           and len(set(reminders))==len(reminders))
 
@@ -709,7 +713,7 @@ def reminder_text(answer):
     due = work.get('reminders',[])
     if not due:
         return ''
-    positions = {row['report_id']:row['position'] for row in work['lots'] if row['state'] in ('running','waiting')}
+    positions = {row['report_id']:row['position'] for row in work['lots'] if row['state'] in OPEN_WORK}
     labels = [f"lot {positions[key]}" if key in positions else 'operation' for key in due]
     return ('Private reminder: update overdue for '+', '.join(labels)+'. '
             'Recheck sohub_tasks work=true before reporting. No start, replay or approval.')
@@ -722,7 +726,8 @@ def operation_report(value, opening=False):
         check('title' in value and value['state'] in ('running', 'waiting'))
     if 'short' in value:
         check(not opening and 'title' in value and 'lot' not in value and value['short'] in ('start','update')
-              and (value['short']=='update' or value['state']=='running'))
+              and (value['short']=='update' or value['state']=='running')
+              and (value['state']!='completed' or value.get('percent',100)==100))
     for key in ('title', 'label'):
         if key in value:
             line(value[key], fields[key]['maxLength'])
@@ -734,6 +739,7 @@ def operation_report(value, opening=False):
         identifier(lot['id'])
         line(lot['name'], fields['lot']['properties']['name']['maxLength'])
         if len(lot)>2:
+            check(value['state']!='completed')
             check(type(lot.get('position')) is int and type(lot.get('total')) is int
                   and 1<=lot['position']<=lot['total']<=12 and 'percent' in value
                   and all(lot.get(k) in fields['lot']['properties'][k]['enum'] for k in ('phase','state'))

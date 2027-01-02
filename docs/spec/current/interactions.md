@@ -29,6 +29,12 @@ is live. Completion stops its own arc and shows a green check. Missing closure
 is distinct from a successful outcome. Reduced motion keeps the same labels.
 Individual agents still have to publish those states.
 
+The [updated bridge](../../../scripts/remote/exchange.py) separates a
+measured lot completion from global success. A blocked lot stays open,
+stops animating and prevents success until it resumes and completes.
+See the [protocol and legacy compatibility](../../protocol/operations.md#independent-lot-reports)
+and [browser cases](../../../tests/access/lots.cjs).
+
 The personal assistant's [account settings](../../design/assistant-content.html#assistants)
 separate questions and plans from [document access](../../assistant-documents.md).
 Both start disabled and apply to the shared connection. An enabled author can
