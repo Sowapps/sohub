@@ -685,6 +685,7 @@ def work_receipt(work):
         identifier(data.pop('plan_id'))
     check('title' in data and data.pop('pending',True) is True)
     lots = data.pop('lots',None)
+    reminders = data.pop('reminders',[])
     check(isinstance(lots,list) and len(lots)<=12)
     for row in [data,*lots]:
         check(isinstance(row,dict))
@@ -697,6 +698,21 @@ def work_receipt(work):
             check(set(row)=={'id','name','state','position','total','phase','report_id','reported_at'})
             operation_report(dict(state='running',percent=0,label=f"Lot {row['position']}/{row['total']} · {row['phase']}",
                                   lot={k:v for k,v in row.items() if k not in ('report_id','reported_at')}))
+    eligible = {row['report_id'] for row in lots if row['state'] in ('running','waiting')} or {work['report_id']}
+    check(isinstance(reminders,list) and all(identifier(item) in eligible for item in reminders)
+          and len(set(reminders))==len(reminders))
+
+
+def reminder_text(answer):
+    task_receipt('tasks',{'work':True},answer)
+    work = answer['work'] or {}
+    due = work.get('reminders',[])
+    if not due:
+        return ''
+    positions = {row['report_id']:row['position'] for row in work['lots'] if row['state'] in ('running','waiting')}
+    labels = [f"lot {positions[key]}" if key in positions else 'operation' for key in due]
+    return ('Private reminder: update overdue for '+', '.join(labels)+'. '
+            'Recheck sohub_tasks work=true before reporting. No start, replay or approval.')
 
 
 def operation_report(value, opening=False):

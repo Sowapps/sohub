@@ -63,6 +63,11 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check(!$taken['isError'] && $reply($quick,'taken',$parent)===$taken
         && $reply($quick,'duplicate',$parent)['isError'],'One short opening even on retry');
     $f->check($recover($agent['credential'])['work']['id']===$parent,'Recover the stable input before delivery');
+    $age = fn ()=>$f->sql("UPDATE message SET created_at=created_at-interval '21 minutes'
+        WHERE source_id=? OR target_id=?",[$room,$room]);
+    $age();
+    $f->check($recover($agent['credential'])['work']['reminders']===[$taken['structuredContent']['result']['id']]
+        && $recover($enabled['credential'])['work']===null,'Only the overdue author gets a private reminder');
     $accept();
     $f->check($current()==['id'=>$parent]+$quick['operation'],'Short work is visible after delivery');
     $f->check($reply($progress('completed'),'unmarked',$parent)['isError']
@@ -72,6 +77,8 @@ use Sowapps\SoHub\Protocol\Operation;
         'Resume by the same input after a wait');
     $accept();
     $f->check($current()===null && $reply($quick,'reopen',$parent)['isError'],'The input stays closed');
+    $f->check($recover($agent['credential'])['work']===null && $reply($short('running'),'late',$parent)['isError'],
+        'An obsolete reminder cannot restart closed work');
     $card = $text('Proposal')+['form'=>$decision($planOf('WORK',1)),'parts'=>['interaction'],'caption'=>true];
     $plan = $reply($card,'proposal',$request['id'])['structuredContent']['result'];
     $accept();
@@ -187,10 +194,15 @@ use Sowapps\SoHub\Protocol\Operation;
     $parallel['operation']['title']='Parallel';
     $begin = $call(Operation::Send,$to+['content'=>$parallel],202);
     $simulate($begin,$instance,$key);
+    $age();
     $update = fn ($body,$status=202) => $call(Operation::Send,['in_reply_to'=>$begin['id'],'content'=>$body],$status);
     $update($measured($second,2,'running',0));
     for ($i=0;$i<6;$i++) $update($measured($second,2,'running',0));
     $small = $call(Operation::History,$scope+['limit'=>5]);
+    $f->check($small['work']['reminders']===[$begin['id']],'Fresh reports on one lot cannot mask its sibling');
+    $age();
+    $f->check($call(Operation::History,$scope)['work']['reminders']===array_column($small['work']['lots'],'report_id'),
+        'Each overdue lot contributes only its latest report');
     $f->check(count($small['items'])===5 && array_column($small['work']['lots'],'id')===[$first['id'],$second['id']]
         && !in_array($begin['id'],array_column($small['items'],'id'),true),
         'A five-message view recovers both measured lots outside pagination');
@@ -199,6 +211,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $update($measured($first,1,'completed',100,'completed'),400);
     $update($measured($second,1,'completed',50),400);
     $completion = $update($measured($first,1,'completed',50));
+    $f->check($call(Operation::History,$scope)['work']['reminders']===[$small['work']['lots'][1]['report_id']],
+        'Only the open sibling remains due');
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$completion['id']]);
     $f->check(array_column($call(Operation::History,$scope)['work']['lots'],'state')===['completed','running'],
         'An expired delivery does not undo the committed lot state');

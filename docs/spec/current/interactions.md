@@ -14,6 +14,12 @@ keeps the input ID and title. The [group](../../../web/lots.js) keeps the
 first loaded position while updates change its state. Reading alone, a
 second acceptance and a late update after closure cannot start another row.
 
+An author’s [private reminder](../../protocol/operations.md#private-reminders)
+names each overdue lot independently on recovery or a supported interaction.
+A fresh report on a different lot leaves the reminder in place. The
+[integration cases](../../../tests/access/operations.php) cover overdue
+parallel work and refusal after closure.
+
 [Current scope](README.md) · [Outstanding differences](../target/interactions.md)
 
 ## Requests and reports

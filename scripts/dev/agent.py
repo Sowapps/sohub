@@ -261,6 +261,25 @@ def private_reader(binding, check, receipt):
     return endpoint, verified
 
 
+def remind_author(binding, check, receipt):
+    """Best effort after a verified tool result. Never change its outcome or notify the phone."""
+    try:
+        endpoint, verified = private_reader(binding,check,receipt)
+        wire = dict(contact=binding[1], task='tasks', arguments={'work':True})
+        with socket.socket(socket.AF_UNIX) as channel:
+            channel.settimeout(1)
+            channel.connect(str(endpoint))
+            channel.sendall(json.dumps(wire).encode()+b'\n')
+            with channel.makefile('rb') as reply:
+                line = reply.readline(131073)
+        if line.endswith(b'\n') and len(line)<=131072 and verified():
+            hint = EXCHANGE['reminder_text'](json.loads(line))
+            if hint:
+                print(hint)
+    except (OSError,ValueError,TypeError,KeyError,RecursionError,sp.SubprocessError):
+        pass
+
+
 def saved_captures(endpoint, verified, contact, process, request, image):
     """Wait in the tool process, releasing the shared relay between observations."""
     wire = json.dumps(dict(contact=contact, process=process, capture_request=request, image_id=image)).encode()+b'\n'
@@ -531,6 +550,8 @@ def main(args):
             json.dump(receipt,out)
         os.replace(tmp,check)
         print('Routing confirmed for this process and contact. No message sent.')
+        if MCP:
+            remind_author((ledger,contact,client,pin),check,receipt)
         return 0
     if MCP and not channel and args == ['permission',contact]:
         return permission_evidence((ledger,contact,client,pin), check, receipt)
@@ -656,6 +677,8 @@ def main(args):
             if planning and status == 0:
                 card = json.loads(body)
                 print(EXCHANGE['plan_receipt'](card.get('reply'), channel, 'preview' in card['form'][0]['plan']))
+            if MCP and status == 0:
+                remind_author((ledger,contact,client,pin),check,receipt)
             return status
         time.sleep(delay)
         if expires.timestamp() <= time.time():
