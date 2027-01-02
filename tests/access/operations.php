@@ -134,21 +134,28 @@ use Sowapps\SoHub\Protocol\Operation;
     $accept();
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'A linked preview cannot replace the running operation');
     $done = $progress('completed',['percent'=>100,'lot'=>$second]);
-    $final = $reply($done,'finish',$id);
-    $f->check(!$final['isError'] && $reply($done,'finish',$id)===$final && $reply($running,'restart',$id)['isError'],
+    // Same live binding after the session credential rotates as in refreshDriver.
+    $replacement = 'sh_'.bin2hex(random_bytes(32));
+    $f->sql("UPDATE managed_credential SET fingerprint=? WHERE context_id=?", [hash('sha256',$replacement),$agent['id']]);
+    $tool($agent['credential'],Operation::Send,['request_id'=>$f->id('work.retired'),'expires_at'=>$f->ids['write_time'],
+        'input'=>['content'=>$done,'in_reply_to'=>$id]],401);
+    $restored = $recover($replacement)['work'];
+    $f->check($restored['id']===$id && $restored['state']==='waiting','Retired author cannot change the active operation');
+    $final = $reply($done,'finish',$id,$replacement);
+    $f->check(!$final['isError'] && $reply($done,'finish',$id,$replacement)===$final && $reply($running,'restart',$id,$replacement)['isError'],
         'A reply-only session can finish once, including a safe retry');
     $accept();
     $closed = $call(Operation::History,$scope+['limit'=>1]);
     $f->check($closed['ongoing']===null && $closed['items'][0]['content']['operation']==$done['operation'],
         'Closing a tagged operation preserves the final lot in history');
-    $f->check($current()===null && !$reply($card,'next',$request['id'])['isError'],'Completion frees the next proposal');
+    $f->check($current()===null && !$reply($card,'next',$request['id'],$replacement)['isError'],'Completion frees the next proposal');
     $accept();
 
     $start = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->check($current()==['id'=>$start['id'],'pending'=>true]+$opening['operation'],'A device can declare its own operation');
     $call(Operation::Send,$to+['content'=>$opening],409);
     $simulate($start,$instance,$key);
-    $f->check($reply($done,'spoof',$start['id'])['isError'],'The recipient cannot complete the device operation');
+    $f->check($reply($done,'spoof',$start['id'],$replacement)['isError'],'The recipient cannot complete the device operation');
     $cancelled = $call(Operation::Send,['in_reply_to'=>$start['id'],'content'=>$progress('cancelled')],202);
     $simulate($cancelled,$instance,$key);
     $f->check($current()===null,'Cancellation hides the summary without reviving older work');

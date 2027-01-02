@@ -419,7 +419,7 @@ def task_schema(kind, routing, channel=False):
                       cancellable={'type':'boolean'}, withdraw={'type':'boolean'})
         required = ['key','version']
     elif kind == 'tasks':
-        fields = {'task_id':identifier_field, 'work':{'const':True,'description':'Read your open work only.'}}
+        fields = {'task_id':identifier_field, 'work':{'type':'boolean','const':True,'description':'Read your open work only.'}}
         if not channel:
             fields.update(cursor=identifier_field,action_id=identifier_field,
                           guides={'const':True,'description':'Use alone to read adopted plans and night editions '
@@ -432,7 +432,7 @@ def task_schema(kind, routing, channel=False):
                       result={'type':'string','minLength':1,'maxLength':4096})
         required = ['task_id','state','expected_revision']
     return {'type':'object','additionalProperties':False,'properties':dict(routing,**fields),
-            'required':[*routing,*required]}
+            'required':[] if channel and kind=='tasks' else [*routing,*required]}
 
 
 def task_request(kind, payload, request=None, expires=None, reply=None):
@@ -1266,6 +1266,11 @@ class Exchange:
             return json.dumps(receipt)
         if kind in PEER_TOOLS:
             return self._dialogue(kind, arguments)
+        if kind == 'tasks' and arguments.get('work') is True:
+            request = task_request(kind,arguments)
+            answer = self._result(TASK_ROUTES[kind],request)
+            task_receipt(kind,request,answer)
+            return json.dumps(answer,ensure_ascii=False)
         if kind in TASK_ROUTES:
             data = {k:v for k,v in arguments.items() if k not in ('reply','request','expires_at')}
             request = task_request(kind,data,arguments.get('request'),arguments.get('expires_at'),arguments['reply'])
