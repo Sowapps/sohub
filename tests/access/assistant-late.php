@@ -20,6 +20,7 @@ $f->check(!$phoneQueue() && empty($replyPage()['recoverable']), 'Lost sender acc
 $f->sql('INSERT INTO allowed_contact VALUES (?,?,?)',[$org,$cloud->id,$phone]);
 $call(Operation::Receive,$confirm,revision:$entry['revision']);
 $call(Operation::Receive,$confirm,404,revision:$entry['revision']);
+$f->check($latest()['returned']==='client receipt','Recovered response confirmed by phone client');
 $readBack = $replyPage();
 $f->check(!$phoneQueue() && $readBack['recovered'] && $readBack['content']['text']==='Reply'
     && !isset($readBack['recoverable']), 'One original body after a delayed receipt');

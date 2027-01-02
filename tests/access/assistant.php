@@ -83,7 +83,8 @@ $tool($token,Operation::Receive,$receipt);
 $reply = $tool($token,Operation::Send,$answer);
 $f->check($reply['in_reply_to']===$first['id'], 'Exact parent');
 $f->check($latest()===['connection'=>'MCP authenticated','peer'=>'granted','wake'=>'not selected',
-    'latest'=>'reply recorded'],'Report only fixed status labels');
+    'latest'=>'reply recorded','collection'=>'inbox requested','returned'=>'awaiting client receipt',
+    'peer_wake'=>'no subscription','peer_exchange'=>'no incoming message'],'Report only fixed status labels');
 $expireTrial = fn ($key) => $f->sql("UPDATE message SET expires_at=now()-interval '1 second' WHERE id=?",[$key]);
 $expireTrial($first['id']);
 $f->check($latest()['latest']==='reply recorded','Deadline preserves a recorded reply');
@@ -103,6 +104,7 @@ $f->check($rpc($token,Operation::PeerSend,$bad)['isError'], 'Phone cannot parent
 $agentReply = $tool($agent['credential'],Operation::PeerSend,
     $write('from.peer',['dialogue_id'=>$dialogue,'text'=>'Peer only','in_reply_to'=>$note['id']]));
 $notes = $tool($token,Operation::Peers,['dialogue_id'=>$dialogue])['messages'];
+$f->check($latest()['peer_exchange']==='no request observed','Listing the thread is not an explicit receipt');
 $f->check(count($notes)===2 && $notes[1]['in_reply_to']===$note['id'], 'Peer answer correlated');
 $f->check($rpc($token,Operation::Send,$write('bad.chat.parent',
     ['content'=>$content('Wrong'),'in_reply_to'=>$agentReply['id']]))['isError'],'No peer parent in phone chat');

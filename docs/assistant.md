@@ -253,6 +253,11 @@ Never use a discovery result as proof of the Dot's identity or wake.
 For the latest non-silent incoming message, the diagnostic distinguishes
 one correlated reply after receipt from multiple replies. A follow-up
 can be legitimate but requires inspection before certifying a single answer.
+Check `collection` for personal inbox selection and `returned` for the
+phone client's receipt of the single reply. Earlier lookups are unknown.
+Check `peer_wake` and `peer_exchange` separately. Listing a thread does
+not acknowledge its entries. A reply must reference the latest incoming
+entry in the same active dialogue. Neither receipt proves display.
 Never infer receipt from a provider response alone. A new successful code
 exchange or token rotation clears prior tool observations. The guide expects
 all compatible tools including the feature index. Legacy five or seven

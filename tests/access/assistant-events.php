@@ -123,6 +123,7 @@ $owner = $f->sql('SELECT owner_id FROM assistant_consent WHERE id=?',[$subject->
 $deadline = $f->sql('SELECT expires_at FROM access_context WHERE id=?',[$owner])->fetchColumn();
 $f->sql('UPDATE access_context SET expires_at=clock_timestamp() WHERE id=?',[$owner]);
 $queue->tick();
+$f->check($latest()['collection']==='no observation','A wake check is not an inbox read');
 $f->check($tool($access,Operation::Inbox,['scope'=>'all'])['items'][0]['message_id']===$signal['id'],
     'An assistant can collect accepted messages after natural browser expiry');
 $f->sql('UPDATE access_context SET expires_at=? WHERE id=?',[$deadline,$owner]);
