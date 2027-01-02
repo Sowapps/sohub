@@ -63,7 +63,7 @@ ALLOWED = {
     'feature-index': r'(?:src/(?:Application/(?:FeatureIndex|OperationSurface|FolderRuns)|Protocol/(?:AccessAdvice|Fault))|tests/(?:features|integrity|mcp|versioning|access/launches))\.php',
     'work-client': r'(?:scripts/dev/agent|scripts/remote/claude-channel|tests/standalone-channel)\.py|docs/agent\.md|web/live\.js|tests/access/ongoing\.cjs|docs/design/lots-r14\.html',
     'account-page': r'web/account\.(?:css|php)|docs/design/compte-r14\.html',
-    'spoken-input': r'web/(?:(?:voice-field|dictation|forms|form-schema|manage|folder-runs|trees)\.js|(?:app|touch|thread-drawer)\.css)|src/Http/Web\.php|tests/(?:access/(?:forms-r27|dictate|trees)|speech-live)\.cjs|docs/design/(?:champ|dictee|micro)-r14\.html|docs/design/dictee-r15\.html',
+    'spoken-input': r'web/(?:(?:voice-field|dictation|forms|form-schema|manage|folder-runs|trees)\.js|(?:app|touch|thread-drawer)\.css)|src/Http/Web\.php|tests/(?:access/(?:forms-r27|dictate|trees)|speech-live|dictation-edits)\.cjs|docs/design/(?:champ|dictee|micro)-r14\.html|docs/design/dictee-r15\.html',
     # Prefer the specific consumers over the broader, shared PHP adapters.
     'session-storage': r'database/087_session_context\.sql',
     'session-link': r'(?:scripts/link|src/Link/(?:CancelChannel|Cancellation|ContextTarget|HttpsDeliveryTransport|HttpsEndpoint|NativeTranscript|TmuxCancellation|TmuxEditor|TmuxPermission)|tests/cancel)\.php|tests/architecture\.py',
@@ -109,7 +109,7 @@ def deployable(groups):
 
 def patch_id(root, base, head, paths):
     data = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','--binary',
-                            '--no-renames',base,head,'--',*sorted(paths)],cwd=root)
+                            '--full-index','--no-renames',base,head,'--',*sorted(paths)],cwd=root)
     return hashlib.sha256(data).hexdigest()
 
 

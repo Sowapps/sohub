@@ -1,5 +1,26 @@
 # Release scope and deferred work
 
+## v1.3.0-r15 · Development release
+
+The [r15 decisions](../spec/mobile-decisions-r15.md) add four mobile
+increments, growing the scope from 69 to 73 outcomes. The r14 result of 68/69
+now counts as 68/73 (93%). The implementation reaches 72/73 (99%).
+
+- Conversation entry leaves the editor unfocused. An explicit Reply still
+  targets it and preserves the draft.
+- Message loading waits are bounded. Only a recoverable row offers retry,
+  which never sends another reply. Withdrawn access does not expose content.
+- A stalled dictation can be recovered without replacing edits or submitting
+  the form. Retry starts a new recording. No audio is kept for replay.
+- A fresh dictated passage may offer an optional spelling from a permitted
+  project name or the current contact. Typed text and code are not rewritten.
+  This does not add a vocabulary to the speech provider.
+
+Shared assistant identity remains outstanding. Verification on a real Android
+device and of each speech provider's accuracy is pending.
+Browser checks cover the application behavior separately. See the [mobile target](../spec/target/mobile.md). This entry
+provides no APK or tag and does not claim a deployment.
+
 ## v1.3.0-r14 · Day candidate
 
 [Operator decisions](../spec/decisions-2027-01-02.md#approved-outcomes)

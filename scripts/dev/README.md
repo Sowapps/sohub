@@ -281,6 +281,8 @@ dictation to `spoken-input`. Trace their transitive consumers before selecting
 checks. For a speech asset registration the shared HTTP adapter admits only
 the exact insertion and an optional version change. Broader edits need a new
 impact analysis. A full account browser check covers structural style changes.
+The reviewed patch digest uses full Git object identifiers. Local abbreviation
+settings and clone size therefore cannot change it for the same diff.
 
 The `session-mcp` group exercises [relay recovery](../../tests/workstation-exchange.py).
 After a break between emission and acknowledgement, restart from the saved

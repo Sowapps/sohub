@@ -3,6 +3,8 @@
 from pathlib import Path
 import re
 import runpy
+import subprocess
+import tempfile
 from unittest.mock import patch
 
 impact = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/impact.py'))
@@ -36,6 +38,7 @@ for name, expected in {
     'scripts/dev/mcp-install.py': {'session-mcp'},
     'tests/workstation-exchange.py': {'session-mcp'},
     'tests/access/trees.cjs': {'spoken-input'},
+    'tests/dictation-edits.cjs': {'spoken-input'},
     'src/Infrastructure/TerminalCancel.php': {'session-api','session-phone','foxie-api'},
     'src/Application/Actions.php': {'session-phone','message-receipts','session-mcp'},
     'web/shell.php': {'session-phone','message-phone','foxie-api'},
@@ -85,4 +88,23 @@ assert version('src/Http/Web.php', ["-private const string VERSION = 'v1.0.0';",
 assert not version('src/Http/Web.php', ['-host=10.1.2.3','+host=10.1.2.4'])
 assert impact['deployable']({'foxie-api','version-check'})
 assert not impact['deployable']({'version-check','supervisor-unit'})
+# A real repository: the reviewed digest must ignore local object abbreviation.
+with tempfile.TemporaryDirectory() as root:
+    def git(*args):
+        return subprocess.check_output(
+            ['git','-c','user.name=Test','-c','user.email=test@example.invalid',
+             '-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',*args],
+            cwd=root, text=True).strip()
+    git('init','-q')
+    revisions = []
+    for content in ('before\n','after\n'):
+        Path(root,'note.txt').write_text(content)
+        git('add','note.txt')
+        git('commit','-q','-m','Fixture')
+        revisions.append(git('rev-parse','HEAD'))
+    digests = set()
+    for length in ('4','20','40'):
+        git('config','core.abbrev',length)
+        digests.add(impact['patch_id'](root,*revisions,['note.txt']))
+    assert len(digests) == 1
 print('Impact coverage passed.')
