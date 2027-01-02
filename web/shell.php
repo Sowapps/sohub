@@ -290,6 +290,7 @@ $connection = static function () use ($offers, $escape, $label) {
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $symbols['back']['svg'] ?></svg>
             </button>
             <span id="noticeStatus" role="status"><?= $label('loading') ?></span>
+            <button type="button" id="noticeRetry"><?= $label('messageReadRetry') ?></button>
         </section>
         <section id="directory">
             <div class="heading">

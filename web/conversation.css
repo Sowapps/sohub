@@ -75,6 +75,15 @@
 #conversation .heading #sourceStatus { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 #sessionDetails p { font-size: .875rem; line-height: 1.4; color: var(--muted) }
 #conversation #syncStatus:empty, #conversation #notice:empty { display: none }
+/* A refresh keeps the messages: only a small spinner on the right, its text left to screen readers. */
+body #conversation #syncStatus[data-loading] { width:fit-content; margin-left:auto; padding:4px; font-size:0; background:none }
+body #syncStatus[data-loading]::before { display:block; width:14px; height:14px; margin:0 }
+#history .historyState { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:8px; color:var(--muted); font-size:.875rem }
+#history .historyState button { min-height:44px; color:var(--accent); background:var(--soft) }
+#history .historyState[data-state="loading"]::before { content:""; width:14px; height:14px; border:2px solid currentColor; border-top-color:transparent; border-radius:50% }
+@media(prefers-reduced-motion:no-preference) { #history .historyState[data-state="loading"]::before { animation:syncTurn 1s linear infinite } }
+body:not([data-notice="failed"]) #noticeRetry { display:none }
+#noticeRetry { min-height:44px; margin-left:auto }
 @media (max-height: 600px) {
     .shell:has(#conversation:not([hidden])) header { display: none }
     #conversation .heading h1 { font-size: 1rem }

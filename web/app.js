@@ -304,6 +304,58 @@ function requestKeyboard(field) {
     if (document.hidden || document.activeElement !== field || field.readOnly || !navigator.userActivation?.isActive) return;
     try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
 }
+// One row owns what a thread read has to say: first load, refusal or failure.
+function historyState(chat, pending) {
+    const state = chat.refused ? 'refused'
+        : pending ? (chat.history.length ? '' : 'loading')
+        : chat.readFailed && navigator.onLine ? 'failed' : '';
+    const history = $('#history');
+    let row = history.querySelector(':scope > .historyState');
+    if (row && row.dataset.state !== state) { row.remove(); row = null; }
+    if (!state || row) return state;
+    row = element('div','','historyState');
+    row.dataset.state = state;
+    const text = {refused:t.missing, loading:t.loading, failed:t.historyReadFailed}[state];
+    const message = element('span',text);
+    message.setAttribute('role','status');
+    row.append(message);
+    if (state !== 'loading') {
+        const button = element('button',state === 'refused' ? t.backMessages : t.messageReadRetry);
+        button.type = 'button';
+        button.onclick = state === 'refused' ? () => navigate('contacts') : retryHistory;
+        row.append(button);
+    }
+    history.append(row);
+    return state;
+}
+
+function retryHistory() {
+    if (!active || active.refused || blocked) return;
+    active.readFailed = false;
+    if (!active.syncing) return void syncHistory();
+    // A quiet read is already on its way: show it rather than adding another.
+    active.refreshingChat = true;
+    controls();
+}
+
+// A refused thread keeps nothing readable. Its saved draft is neither opened nor erased.
+function withdrawHistory(chat) {
+    chat.refused = true;
+    chat.readFailed = false;
+    chat.authorized = false;
+    chat.history = [];
+    chat.gap = 0;
+    chat.expanded = false;
+    chat.cursor = chat.recent = chat.warm = chat.ongoing = chat.previousDraft = null;
+    chat.updated = chat.historyScope = chat.confirmedTail = undefined;
+    recovery.leave(chat);
+    quotes.clear();
+    $('#threadDrawer')?.close();
+    $('#messageOptions')?.close();
+    $('#mediaDialog')?.close();
+    $('#agentActions')?.close();
+}
+
 function controls() {
     if (!active || blocked) return;
     const chat = active;
@@ -317,12 +369,14 @@ function controls() {
     const update = $('#syncStatus');
     const pending = chat.syncing && chat.refreshingChat && navigator.onLine;
     update.toggleAttribute('data-loading',pending);
-    const notice = pending ? t.updatingChat : chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
+    const row = historyState(chat,pending);
+    if (row) update.removeAttribute('data-loading');
+    const notice = row ? '' : pending ? t.updatingChat : chat.syncNotice === t.staleInbox ? '' : chat.syncNotice || '';
     if (update.textContent!==notice) update.textContent=notice;
     $('#archive').hidden = !chat.point.archived_at;
     $('#archive').textContent = chat.point.archived_at ? t.archived : '';
     if (!$('form')) return;
-    $('form').hidden = !canWrite(chat.point);
+    $('form').hidden = !canWrite(chat.point) || !!chat.refused;
     $('#quoteDraft').hidden = !chat.reply;
     const author = Array.from(chat.point.name);
     const name = author.slice(0,18).join('') + (author.length > 18 ? '…' : '');
@@ -349,7 +403,7 @@ function controls() {
     }
     send.disabled = (recovery.eligible() && !chat.initialized) || !!chat.selecting || !outbox.canSubmit(chat)
         || (!hasText && (speaking || !attached));
-    $('#notice').textContent = chat.recoveryFailed ? t.recoveryFailed
+    $('#notice').textContent = chat.refused ? '' : chat.recoveryFailed ? t.recoveryFailed
         : chat.draftUnavailable ? t.draftUnavailable : chat.notice || (chat.draftFailed ? t.draftFailed : chat.memoryOnly ? t.memoryOnly : '');
 }
 
@@ -584,7 +638,8 @@ function renderChat() {
     }
     showActivity();
     $('#binding').replaceChildren(displayId(active.point.id));
-    if ($('#draft') && $('#draft').value !== active.text) $('#draft').value = active.text;
+    const text = active.refused ? '' : active.text;
+    if ($('#draft') && $('#draft').value !== text) $('#draft').value = text;
     const history = $('#history');
     if (!$('#threadDrawer')?.open) attachments.resetPreviews();
     const visible = new Map(active.history.map(item => [item.id, item]));
@@ -603,6 +658,11 @@ function renderChat() {
     const lots = workLots.project(active,history), summary = workSummary(active);
     // Keep the live control when its previous article is replaced or paged out.
     if (history.contains(activity)) $('#detailState').after(activity);
+    if (active.refused) {
+        history.replaceChildren(older);
+        controls();
+        return;
+    }
     history.prepend(older);
     for (const node of [...history.children]) {
         if (node !== anchor && node !== older) node.remove();
@@ -811,6 +871,7 @@ function select(point, previous = null, firstUnread = null) {
     recovery.leave(active);
     active = chats.get(point.id);
     active.visit = Symbol();
+    active.refused = false;
     active.pendingJump = firstUnread;
     active.jumpMissing = false;
     active.seeking = false;
@@ -866,7 +927,7 @@ async function replacement(id) {
 const waking = chat => chat.historyEpoch !== undefined && chat.historyEpoch !== readEpoch;
 async function syncHistory(older = false, background = false, supplement = false, retrying = false) {
     const chat = active;
-    if (!chat || !rights.includes('messages.list') || !navigator.onLine || document.hidden) return;
+    if (!chat || chat.refused || !rights.includes('messages.list') || !navigator.onLine || document.hidden) return;
     const epoch = startRead();
     // Browser timeouts may also freeze. A read from before suspension
     // must not hold the current refresh or release its lock when it ends.
@@ -889,8 +950,13 @@ async function syncHistory(older = false, background = false, supplement = false
     }, 750);
     // Keep the wake indicator through the four-row supplement when the
     // first row is already on screen. Ordinary background polls stay quiet.
-    chat.refreshingChat = first || supplement;
-    if (!background) chat.syncNotice = t.loading;
+    // After a failure or refusal, only a person's own read shows progress again.
+    chat.refreshingChat = !(background && (chat.readFailed || chat.refused))
+        && (first || supplement || (!background && !older));
+    if (!background) {
+        chat.syncNotice = t.loading;
+        chat.readFailed = false;
+    }
     let changed = false;
     controls();
     try {
@@ -1078,6 +1144,8 @@ async function syncHistory(older = false, background = false, supplement = false
         chat.missed = 0;
         chat.slowStart = false;
         chat.authorized = true;
+        changed ||= !!chat.refused;
+        chat.refused = chat.readFailed = false;
         if (!older) chat.participantHidden = false;
         // Let the five recent rows and any interrupted send take priority on wake.
         if ((!first || filled) && !chat.queue.length && !chat.sending) void questionBoard.discover(chat);
@@ -1106,7 +1174,7 @@ async function syncHistory(older = false, background = false, supplement = false
     } catch (error) {
         // The next reads follow by themselves. Only a lasting failure is worth a word.
         if (!currentVisit() || chat.syncEpoch !== epoch) return;
-        if (!older && [403,404].includes(error.status)) {
+        if ([403,404].includes(error.status) && !lateRead(epoch)) {
             chat.participantHidden = true;
             if (chat.bodyWaits?.size) {
                 missingBodies.invalidate(chat);
@@ -1131,7 +1199,14 @@ async function syncHistory(older = false, background = false, supplement = false
             chat.refreshAfterRead = true;
         }
         chat.missed = (chat.missed || 0)+1;
-        if (!lateRead(epoch)) chat.syncNotice = background && chat.updated ? t.staleInbox : t.historyReadFailed;
+        if (!lateRead(epoch)) {
+            chat.syncNotice = background && chat.updated ? t.staleInbox : t.historyReadFailed;
+            // 403 has already ended the whole view in request().
+            if (error.status === 404) {
+                withdrawHistory(chat);
+                changed = true;
+            } else if (chat.refreshingChat) chat.readFailed = true;
+        }
     } finally {
         finishRead();
         if (waiting) clearTimeout(waiting);
@@ -1561,6 +1636,10 @@ function navigate(name) {
 }
 let restoring, pendingDestination;
 $('#noticeReturn')?.addEventListener('click', () => navigate(view));
+$('#noticeRetry')?.addEventListener('click', () => {
+    delete document.body.dataset.notice;
+    void restoreThread(history.state);
+});
 // A tap identifies one exact contact in the current authenticated view. Drop
 // the launch hint once the directory has revalidated it, including on resume.
 function openNotification(destination) {
@@ -1573,6 +1652,7 @@ function openNotification(destination) {
     const reset = view!=='contacts' || $('#search').value;
     $('#search').value = '';
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    delete document.body.dataset.notice;
     if (reset || active && active.point.id!==contact) directory('contacts');
     restoring = null;
     const state = {scope,contact,notice:destination.permission===true ? 'permission' : 'message'};
@@ -1590,8 +1670,11 @@ async function restoreThread(state) {
             history.replaceState({scope,view},'');
             return;
         }
-        document.body.dataset.notice = 'loading';
-        $('#noticeStatus').textContent = t.loading;
+        // A quiet retry leaves the failure and its Retry in place.
+        if (document.body.dataset.notice !== 'failed') {
+            document.body.dataset.notice = 'loading';
+            $('#noticeStatus').textContent = t.loading;
+        }
     }
     if (view!=='contacts') {
         if (state.notice && !navigator.onLine) pendingDestination = state.contact;
@@ -1658,7 +1741,13 @@ async function restoreThread(state) {
             document.body.dataset.notice = 'missing';
             $('#noticeStatus').textContent = t.missing;
         }
-    } catch { /* The next visible refresh retries only this exact pending destination. */ }
+    } catch {
+        // The next visible refresh retries only this exact pending destination.
+        if (state.notice && current()) {
+            document.body.dataset.notice = 'failed';
+            $('#noticeStatus').textContent = t.historyReadFailed;
+        }
+    }
     finally { if (restoring === owner) restoring = null; }
 }
 window.addEventListener('popstate',event=>{

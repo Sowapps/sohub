@@ -3,6 +3,46 @@
 const assert = require('node:assert/strict');
 const {timeoutMs} = require('../../web/read-policy.json');
 
+// A failed first read stops its indicator; quiet polls stay still and Retry reads once.
+async function failedRead(context,base,copy,point) {
+    const page = await context.newPage();
+    await page.clock.install();
+    const writes = [];
+    let reads = 0, failing = true;
+    await page.route(base+'/app/v1/**',route=>{
+        const request = route.request(), url = new URL(request.url());
+        if (request.method()==='POST') writes.push(url.pathname);
+        if (!url.pathname.includes('messages.list'))
+            return route.fulfill({json:{result:{items:url.pathname.includes('contacts.list') ? [point] : []}}});
+        reads++;
+        if (failing) return route.fulfill({status:500,json:{error:{code:'unavailable'}}});
+        return route.fulfill({json:{result:{items:[],history_scope:point.id}}});
+    });
+    try {
+        await page.goto(base+'/app/');
+        await page.locator('#rows .row').first().tap();
+        const row = page.locator('#history .historyState');
+        const retry = row.getByRole('button',{name:copy.messageReadRetry,exact:true});
+        await retry.waitFor();
+        const first = reads;
+        await page.clock.runFor(11000);
+        assert(reads>first,'Quiet polls keep reading');
+        assert.equal(await retry.count(),1);
+        assert.equal(await page.locator('#syncStatus[data-loading]').count(),0);
+        // Count only the read that Retry itself starts: the clock holds the polls.
+        await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+        await page.waitForFunction(()=>!active.syncing);
+        failing = false;
+        const before = reads;
+        await retry.tap();
+        await row.waitFor({state:'detached'});
+        assert.equal(reads,before+1);
+        assert.deepEqual(writes,[]);
+    } finally {
+        await page.close();
+    }
+}
+
 module.exports = async function messageRecovery(original,base,newContext) {
     for (const language of ['fr','en']) {
         const copy = require('../../web/locales/'+language+'.json');
@@ -54,7 +94,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
             page.setDefaultTimeout(timeoutMs+4000);
             const history = page.locator('#history');
             const status = label=>history.getByText(label,{exact:true});
-            const retry = history.getByRole('button',{name:copy.messageReadRetry,exact:true});
+            const retry = history.locator('article').getByRole('button',{name:copy.messageReadRetry,exact:true});
             await status(copy.recovering).waitFor();
             await status(copy.messageReadExpired).waitFor();
             await status(copy.messageReadUnavailable).waitFor();
@@ -87,7 +127,16 @@ module.exports = async function messageRecovery(original,base,newContext) {
                     withheld = true;
                     await page.evaluate(()=>syncHistory());
                     await page.waitForFunction(()=>active.participantHidden);
-                } else await retry.tap();
+                    const back = history.getByRole('button',{name:copy.backMessages,exact:true});
+                    await back.waitFor();
+                    await status(copy.missing).waitFor();
+                    assert.equal(await history.locator('article').count(),0);
+                    assert.equal(await page.locator('#draft').isVisible(),false);
+                    await back.tap();
+                    await page.locator('#rows .row').first().waitFor();
+                    continue;
+                }
+                await retry.tap();
                 await status(copy.messageReadUnavailable).nth(1).waitFor();
                 await page.evaluate(()=>renderChat());
                 assert.equal(await retry.count(),0);
@@ -95,6 +144,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
             }
             assert.deepEqual(writes,[]);
             assert.deepEqual(errors,[]);
+            await failedRead(context,base,copy,point);
         } catch (error) {
             report('message-recovery-'+language,error);
             throw error;

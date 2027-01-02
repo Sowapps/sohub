@@ -8,6 +8,16 @@ thread. Reply still targets the editor. A silent refresh preserves an active
 selection. See the [entry scenarios](../../../tests/access/steady.cjs) and
 [design](../../design/entree-r15.html).
 
+## Conversation loading
+
+Keep the first loading row in the message area. On a manual refresh,
+keep visible messages and use a small indicator at the right. A failed
+read can be retried without sending or duplicating a message. The notification
+destination can also be retried. A missing thread clears its visible history,
+hides the composer and stops further history reads on that visit. The saved
+draft stays private. A login refusal still ends access to the whole account
+and clears local data. See [recovery scenarios](../../../tests/access/message-recovery.cjs).
+
 ## Reading interrupted messages
 
 The [phone recovery view](../../design/message-recovery.md) gives pending text a bounded wait, uses the last available message and offers a retry only on a recoverable row. An expired or inaccessible message, a revoked context and a network interruption have different outcomes. A retry never sends another reply. Check [both languages](../../../tests/access/message-recovery.cjs).

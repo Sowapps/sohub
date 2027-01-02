@@ -17,15 +17,9 @@ The [entry mockup](../../design/entree-r15.html) and its
 [design rules](../../design/system.md#conversation-entry-and-loading) define both
 corrections before development.
 
-Loading: every read ends with content, a retryable error or withdrawn access.
-
-- A first read shows a local row. A refresh keeps known messages and shows a
-  discrete right-aligned indicator.
-- A failure stops the indicator and offers Retry. Quiet polls do not restart it.
-- Retry runs one read at a time and never duplicates a message or a send.
-- A refused read (403 or 404) removes the thread content, ends draft restoration
-  and offers the conversation list. The saved draft is neither shown nor erased.
-- A notification lookup that fails offers Retry instead of loading forever.
+On a physical phone check temporary failures, return from sleep, and a
+withdrawn conversation. Check the [recovery path](../current/mobile.md)
+without relying on the browser fixture for device evidence.
 
 At narrow phone widths, verify the [compact blocker](../../design/lots-r14.html#hold)
 on an untagged report. Keep the reason, the state icon and the action visible
