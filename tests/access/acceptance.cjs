@@ -99,14 +99,31 @@ module.exports = async function acceptance(context,base) {
         await mention.click();
         await page.getByRole('button',{name:'@Alpha'}).waitFor();
         hideParticipant=true;
-        await page.waitForFunction(()=>!active.syncing);
-        await page.evaluate(()=>syncHistory());
-        assert(await mention.isDisabled());
-        assert.equal(await page.getByRole('button',{name:'@Alpha'}).count(),0);
+        await page.evaluate(async()=>{await active.readDone; await syncHistory();});
+        const refusal=page.locator('#history .historyState[data-state="refused"]'), form=page.locator('#conversation form');
+        const assertRefused=async()=>{
+            assert(await mention.isDisabled());
+            assert.equal(await page.getByRole('button',{name:'@Alpha'}).count(),0);
+            assert(await refusal.isVisible());
+            assert(await form.isHidden());
+        };
+        await assertRefused();
         hideParticipant=false;
-        await page.evaluate(()=>syncHistory());
+        await page.evaluate(()=>syncHistory(false,true));
+        await assertRefused();
+        // Only an explicit re-entry lifts the refusal.
+        await page.goBack();
+        await rows.first().waitFor();
+        await page.waitForFunction(()=>!loadingDirectory);
+        await rows.first().tap();
+        await page.waitForFunction(()=>active?.authorized && !active.syncing
+            && document.querySelector('#draft').value==='Original draft' && !document.querySelector('#draft').readOnly);
+        assert(await draft.evaluate(node=>document.activeElement!==node));
+        await draft.tap();
+        const format=page.locator('#formatDraft');
+        if(await format.getAttribute('aria-expanded')!=='true') await format.click();
         assert(await mention.isEnabled());
-        await page.locator('#formatDraft').click();
+        await format.click();
         unread=4;
         await page.evaluate(()=>{directoryUpdate=Date.now()-6000;refreshVisible()});
         await page.waitForFunction(()=>!loadingDirectory);
