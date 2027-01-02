@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mon compte · Maquette</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f2f2;color:#222;font:16px/1.45 system-ui}
+main{max-width:900px;margin:3vw auto;background:white;border-radius:20px;border-top:6px solid #ff5f00;display:grid;grid-template-columns:30% 1fr}
+aside,article{padding:24px}aside{border-right:1px solid #ddd}h1,h2,h3,p{margin:0 0 8px}h1{font-size:22px}h2{font-size:19px}
+b{color:#ae3e00}a{color:inherit}nav{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+section{margin-bottom:20px}div,form,footer{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:13px 0;border-top:1px solid #ddd}
+small,p{color:#575757;font-size:14px}form{background:#f5f5f5;border:0;border-radius:12px;padding:12px;align-items:end}
+input,button{padding:10px 12px;border:1px solid #888;background:white;font:inherit;border-radius:12px;min-height:44px}
+input{display:block;width:100%}button{font-size:14px;font-weight:600}footer button{border-color:currentColor;color:#932424}
+@media(max-width:759px){main{display:block;margin:10px}aside,article{padding:16px}aside{border:0;border-bottom:1px solid #ddd}}
+</style>
+<main><aside><b>Sowapps</b> Compte<h1>Alex Martin</h1><p>alex@example.org</p>
+<nav><a href="#profil">Profil</a><a href="#assistants">Assistants</a><a href="#securite">Sécurité</a></nav></aside>
+<article><section id="profil"><h2>Profil</h2><button>Exporter mes données</button></section>
+<section id="assistants"><h2>Assistants</h2><div><h3>Foxie · ChatGPT</h3><small>Sowapps · Accès partagé entre assistants</small></div>
+<p>Ce nom identifie la connexion. Il ne garantit pas quel assistant répond.</p>
+<form onsubmit="return false"><label>Nom déclaré<input value="Foxie"></label><button>Enregistrer</button></form>
+<div>Formulaires autorisés<button>Retirer les formulaires</button></div>
+<div>Documents désactivés<button>Autoriser les documents</button></div>
+<div>Réveil actif<button>Désactiver le réveil</button></div>
+<footer><small>Les assistants liés perdront cet accès.</small><button>Retirer l’accès</button></footer></section>
+<section id="securite"><h2>Sécurité</h2><div><button>Changer le mot de passe</button><button>Fermer toutes les sessions</button></div></section>
+</article></main></html>

@@ -93,6 +93,10 @@ Assess opt-in biometric user verification, fallback and refusal on an unsupporte
 - Source: [31 December 2026](../decisions-2026-12-31.md#personal-assistants)
 - Evidence: [Registered assistant limits](../../protocol/identity.md)
 
+Check the [new account sections](../../design/compte-r14.html) with the
+owner's actual grants and handset after deployment. The issuer still
+cannot prove an individual assistant identity.
+
 Qualify a personal assistant as an identifiable, revocable contact, starting with the proposed ChatGPT integration. Repeat the same cases with another provider. Separate discovery, dialogue, wake, project visibility, agent contact and service use. Each can succeed or fail independently. Keep [AC-001](#ac-001-external-caller-compatibility) open until live evidence exists.
 
 **Supervisor qualification sequence.** Use a disposable project and one explicitly selected test contact. On a phone with the workstation off, check that only authorized capabilities, availability and observation time are visible. Verify an outgoing message, request recovery after a lost response, actual receipt, correlated reply, authorized paged history and access in a later turn. Keep a durable inbox if history cannot show pending deliveries. A receipt, history read and action completion prove different things. Do not retry an uncertain effect blindly.

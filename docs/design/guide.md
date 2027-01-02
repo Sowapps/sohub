@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Account sections](compte-r14.html)
+
+Use named destinations for profile, assistants and security. Pair each
+capability with its own action. Separate editing a display name from
+changing access, and put full withdrawal last with its impact.
+
 ## Session work and permissions
 
 - [Lot history](lots-r13.html) separates a reported completion from a

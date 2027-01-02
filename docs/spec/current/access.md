@@ -155,3 +155,8 @@ each returned delivery, without changing its state or revision. Only a
 single correlated personal reply can carry a client receipt. Each peer lookup
 requires the recipient to request the entry with receipt tracking enabled. None proves display or identifies the
 assistant using a shared account.
+
+The [account page](../../design/compte-r14.html) separates profile, assistant
+grants and security. A declared name stays beside the provider. Renaming,
+changing one capability and full withdrawal use distinct forms. A caller
+cannot gain rights through the label.

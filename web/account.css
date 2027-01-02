@@ -1,6 +1,6 @@
 /* @author Florent HAZARD <f.hazard@sowapps.com> */
 /* Plain white and neutral greys, never a tinted ground: the orange, the round shapes and the words carry the warmth. */
-:root { --ground: #F2F2F2; --sheet: #FFF; --ink: #222; --soft: #5E5E5E; --line: #E2E2E2; --field: #8E8E8E; --orange: #FF5F00; }
+:root { --account-danger: #7A1A14; --ground: #F2F2F2; --sheet: #FFF; --ink: #222; --soft: #5E5E5E; --line: #E2E2E2; --field: #8E8E8E; --orange: #FF5F00; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
@@ -21,7 +21,7 @@ main { flex: 1; padding: 40px 16px; display: flex; flex-direction: column; align
 .soft { font-size: 15px; color: var(--soft); }
 .soft strong { color: var(--ink); font-weight: 600; }
 .asked + .soft { margin-top: 10px; }
-.msg { padding: 12px 14px; border-radius: 12px; background: #FBEAE8; color: #7A1A14; font-size: 15px; }
+.msg { padding: 12px 14px; border-radius: 12px; background: #FBEAE8; color: var(--account-danger); font-size: 15px; }
 .msg.done { background: #E9F3EA; color: #1D5127; }
 form { display: flex; flex-direction: column; gap: 18px; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
@@ -74,4 +74,26 @@ button[aria-busy=true] { cursor: progress; opacity: .8 }
     #page-sign-in .side > :not(.brand) { display:none }
     #page-sign-in .body { padding:22px 24px; gap:18px }
     #page-sign-in h1 { font-size:1.45rem }
+}
+
+/* Account sections keep the same destinations on a narrow screen. */
+#page-home .side { justify-content: flex-start }
+#page-home nav { display:flex; flex-wrap:wrap; gap:0 16px }
+#page-home nav a { display:flex; align-items:center; min-height:44px; color:inherit }
+#page-home .group[id] { scroll-margin-block:16px }
+#assistants .rows li { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding-block:20px }
+#assistants .wake { display:flex; align-items:flex-start; flex-direction:column; gap:10px }
+#assistants .naming { padding:14px; border-radius:12px; background:var(--ground) }
+#assistants .field { width:100% }
+#assistants .choice, #assistants form.wake:not(.naming) {
+    display:flex; flex-flow:row wrap; gap:10px; align-items:center; justify-content:space-between;
+    width:100%; padding-top:14px; border-top:1px solid var(--line)
+}
+#assistants form, #assistants button { min-width:0; max-width:100%; overflow-wrap:anywhere }
+#assistants button { min-height:44px; height:auto; white-space:normal }
+#assistants footer button { color:var(--account-danger); border-color:currentColor }
+#assistants footer button:hover { background:var(--ground) }
+@media (min-width:760px) {
+    #page-home { max-width:920px }
+    #assistants footer small { flex:1 1 11rem }
 }

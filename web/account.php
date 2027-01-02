@@ -52,9 +52,11 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
         <div><h1><?= $e($person['name']) ?></h1><p class="soft"><?= $e($person['email']) ?></p></div>
         <div class="group">
             <?php if ($page === 'home'): ?>
-            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
-            <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
-            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
+            <nav aria-label="<?= $t('myAccount') ?>">
+                <a href="#profile"><?= $t('accountProfile') ?></a>
+                <a href="#assistants"><?= $t('yourAssistants') ?></a>
+                <a href="#security"><?= $t('accountSecurity') ?></a>
+            </nav>
             <?php if ($person['super_administrator']): ?><a class="profile" href="/people"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0m-1-17a4 4 0 0 1 0 8m2 2q5 1 5 7"/></svg><?= $t('accountsTitle') ?></a><?php endif ?>
             <?php else: ?><a href="/home" class="profile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><?= $t('myAccount') ?></a><?php endif ?>
         </div>
@@ -131,6 +133,9 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <button name="action" value="<?= $page === 'invite' ? 'accept' : 'change' ?>"><?= $t('confirm') ?></button>
         </form>
         <?php elseif ($page === 'home'): ?>
+        <div class="group" id="profile"><h2><?= $t('accountProfile') ?></h2>
+            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="export"><?= $t('exportPersonal') ?></button></form>
+        </div>
         <div class="group"><h2><?= $t('yourApps') ?></h2><ul class="rows">
         <?php foreach ($apps as $item): if (!$item['allowed']) continue; ?>
             <li><span><?= $e($item['name']) ?><small><?= $e(parse_url($item['redirect_uri'], PHP_URL_HOST)) ?></small></span>
@@ -143,18 +148,15 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
             <?php if (!$grants): ?><p class="soft"><?= $t('noAssistants') ?></p><?php endif ?>
             <ul class="rows">
             <?php foreach ($grants as $grant): ?>
-                <li><span><?= $e($grant['name']) ?><?php if (isset($grant['declared_name'])): ?> · <bdi><?= $e($grant['declared_name']) ?></bdi><?php endif ?>
+                <li><span><?php if (isset($grant['declared_name'])): ?><bdi><?= $e($grant['declared_name']) ?></bdi> · <?php endif ?><?= $e($grant['name']) ?>
                     <?php if ($grant['peer_allowed'] !== null): ?><small><?= $t('assistantShared') ?></small><?php endif ?>
                     <small><?= $e($grant['organization']) ?> ·
                     <?= $grant['peer_allowed'] === null
                         ? $e(strtr($grant['tools'], ['devices.list' => $copy['listDevices'], 'contacts.list' => $copy['listContacts']]))
                         : $t($grant['peer_allowed'] ? 'chatWithPeer' : 'chatExisting') ?>
                     · <?= $e($grant['last_used_at'] ?? $copy['neverUsed']) ?></small></span>
-                <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
-                    <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
-                </form>
                 <?php if ($grant['peer_allowed'] !== null && $grant['connected']): ?>
-                <form method="post" class="wake" action="/home">
+                <form method="post" class="wake naming" action="/home">
                     <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
                     <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <?php $assistantName($grant['declared_name']); ?>
@@ -170,13 +172,15 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                         if (!$enabled && !$grant['connected']) continue;
                         $key = 'assistant'.ucfirst($feature);
                     ?>
-                    <strong><?= $t($key.($enabled?'On':'Off')) ?></strong>
-                    <form method="post" action="/home">
-                        <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
-                        <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
-                        <input type="hidden" name="content_revision" value="<?= $e($grant['content_revision']) ?>">
-                        <button class="<?= $enabled?'quiet ':'' ?>small" name="action" value="<?= ($enabled?'disable-':'enable-').$feature ?>"><?= $t($key.($enabled?'Disable':'Enable')) ?></button>
-                    </form>
+                    <div class="choice">
+                        <strong><?= $t($key.($enabled?'On':'Off')) ?></strong>
+                        <form method="post" action="/home">
+                            <input type="hidden" name="account_view" value="<?= $e($viewId) ?>">
+                            <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                            <input type="hidden" name="content_revision" value="<?= $e($grant['content_revision']) ?>">
+                            <button class="quiet small" name="action" value="<?= ($enabled?'disable-':'enable-').$feature ?>"><?= $t($key.($enabled?'Disable':'Enable')) ?></button>
+                        </form>
+                    </div>
                     <?php endforeach ?>
                 </div>
                 <?php endif ?>
@@ -191,12 +195,22 @@ $organization = static function () use (&$organizations, $e, $t) { ?>
                     <input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
                     <strong><?= $t($status) ?></strong>
                     <small><?= $t('wakeDisclosure') ?></small>
-                    <button class="<?= $enabled ? 'quiet ' : '' ?>small" name="action" value="<?= $enabled ? 'disable-events' : 'enable-events' ?>"><?= $t($enabled ? 'wakeDisable' : 'wakeEnable') ?></button>
+                    <button class="quiet small" name="action" value="<?= $enabled ? 'disable-events' : 'enable-events' ?>"><?= $t($enabled ? 'wakeDisable' : 'wakeEnable') ?></button>
                 </form>
                 <?php endif ?>
+                <footer class="choice">
+                    <small><?= $t('withdrawImpact') ?></small>
+                    <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><input type="hidden" name="grant" value="<?= $e($grant['id']) ?>">
+                        <button class="quiet small" name="action" value="withdraw"><?= $t('removeGrant') ?></button>
+                    </form>
+                </footer>
                 </li>
             <?php endforeach ?>
             </ul>
+        </div>
+        <div class="group" id="security"><h2><?= $t('accountSecurity') ?></h2>
+            <form action="/password"><button class="quiet small"><?= $t('changePassword') ?></button></form>
+            <form method="post"><input type="hidden" name="account_view" value="<?= $e($viewId) ?>"><button class="quiet small" name="action" value="logout"><?= $t('logoutAll') ?></button></form>
         </div>
         <div class="group"><h2><?= $t('logins') ?></h2><ul class="rows">
         <?php foreach ($sessions as $item): ?>

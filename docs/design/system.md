@@ -1,5 +1,7 @@
 # Visual system · proposal
 
+[Account](compte-r14.html) uses a neutral inset for editing and separate rows for permissions. The final outlined warning withdraws a connection.
+
 ## [Assistant content](assistant-content.html)
 
 Keep the provider and connection label above independent permissions.

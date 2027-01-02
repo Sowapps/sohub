@@ -25,6 +25,12 @@ $personalPage = $site->handle(Request::create('/home',cookies:['__Host-account'=
 $f->check($personalPage->getStatusCode()===200 && str_contains($personalForm->getContent(),'name="declared_name"')
     && str_contains($personalPage->getContent(),'value="Atlas"') && str_contains($personalPage->getContent(),'value="Foxie"'),
     'Consent and account expose the owner label separately');
+$home = $personalPage->getContent();
+$f->check(str_contains($home,'href="#profile"') && str_contains($home,'id="security"')
+    && str_contains($home,'<bdi>Foxie</bdi> · ChatGPT')
+    && substr_count($home,'<footer class="choice">')===substr_count($home,'value="withdraw"')
+    && preg_match('~<bdi>Foxie</bdi>[^<]*(?:(?!</li>).)*value="rename-assistant".*?<footer class="choice">.*?value="withdraw"~s',$home),
+    'Account separates profile, security, provider label and withdrawal');
 $privateNote = $tool($logoutTest['access_token'],Operation::Send,$write('label.note',$send($phone,'Private note')));
 $f->check($rpc($approved['access_token'],Operation::Message,['message_id'=>$privateNote['id']])['isError'],
     'Another grant of this same account cannot read a private message by ID');
