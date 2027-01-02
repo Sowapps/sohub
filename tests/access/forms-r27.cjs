@@ -79,8 +79,61 @@ async function shell(page, base) {
         }
         await route.fulfill({json:{result}});
     });
+    // Only the transport and the sound source are simulated. Exercise the
+    // real capture, insertion, cancellation and submission owners together.
+    await page.route(base+'/app/dictation',route=>route.request().method()==='GET'
+        ? route.fulfill({status:204,headers:{'X-SoHub-Live':'1'}})
+        : route.fulfill({json:{text:'Notes dictées'}}));
     await page.goto(base+'/app/');
+    await page.evaluate(()=>{
+        AudioWorklet.prototype.addModule = async()=>{};
+        AudioContext.prototype.createScriptProcessor = undefined;
+        navigator.mediaDevices.getUserMedia = async()=>{
+            const audio = new AudioContext();
+            const stream = audio.createMediaStreamDestination().stream;
+            window.formTrack = stream.getTracks()[0];
+            window.formAudio = audio;
+            return stream;
+        };
+        window.AudioWorkletNode = class extends GainNode {
+            constructor(audio) {
+                super(audio);
+                this.port = {};
+                queueMicrotask(()=>this.port.onmessage({data:new Float32Array(16000).fill(.15)}));
+            }
+        };
+    });
     await page.getByText(point.name,{exact:true}).first().tap();
+}
+
+async function dictateNotes(page, field) {
+    const mic=field('notes','.fieldMic'), notes=field('notes','textarea');
+    const idle=field('notes','.fieldMic[data-state=idle]');
+    const meter=mic.locator('.voiceLevel');
+    const draft=page.locator('#draft');
+    const before=await draft.inputValue();
+    const listen=async()=>{
+        await mic.tap();
+        await meter.waitFor();
+        await page.waitForFunction(()=>document.querySelector('[data-field=notes] textarea').value==='Notes dictées');
+        assert.equal(await page.locator('#dictate').getAttribute('data-state'),'idle');
+        assert.equal(await page.evaluate(()=>!!window.answer),false);
+    };
+    await listen();
+    await mic.tap();
+    await idle.waitFor();
+    assert.equal(await notes.inputValue(),'Notes dictées');
+    assert.equal(await page.evaluate(()=>window.formTrack.readyState),'ended');
+    await page.evaluate(()=>window.formAudio.close());
+    await notes.fill('');
+    await listen();
+    await notes.fill('Correction manuelle');
+    await idle.waitFor();
+    assert.equal(await page.evaluate(()=>window.formTrack.readyState),'ended');
+    await page.evaluate(()=>window.formAudio.close());
+    assert.equal(await notes.inputValue(),'Correction manuelle');
+    assert.equal(await draft.inputValue(),before);
+    assert.equal(await page.evaluate(()=>!!window.answer),false);
 }
 
 async function checkForm(page, direct) {
@@ -146,6 +199,7 @@ async function checkForm(page, direct) {
     await field('count').fill('0.3');
     await field('rate','[type=range]').press('ArrowRight');
     assert.equal(await field('rate','[type=number]').inputValue(),'4');
+    if (!direct) await dictateNotes(page,field);
     await field('notes','textarea').fill('  First\nSecond');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     await next.tap();
@@ -157,6 +211,7 @@ async function checkForm(page, direct) {
     assert.equal(await field('notes','textarea').inputValue(),'  First\nSecond');
     await page.setViewportSize({width:1024,height:740});
     await next.click();
+    assert.equal(await page.evaluate(()=>!!window.answer),false);
     await send.click();
     await page.locator('.questionCard[data-state=answered]').waitFor();
     const answer=await page.evaluate(()=>window.answer);
@@ -251,6 +306,15 @@ async function spoken(page) {
         await pause();
         const answers = form.payload().answers;
         const overflow = host.scrollWidth > host.clientWidth;
+        // A new visit can reuse a mounted form before the next timer.
+        aborted = false;
+        fields[1].click();
+        document.dispatchEvent(new Event('sohub-navigating'));
+        if (!aborted) throw Error('Capture survived navigation');
+        preview('Other visit');
+        finish('Other visit');
+        await pause();
+        if (area.value!=='Réponse') throw Error('Late words crossed visits');
         fields[1].click();
         form.setDisabled(true,true);
         finish('Ancienne version');
@@ -331,11 +395,11 @@ module.exports = async function forms(context,base) {
     require('./form-schema.cjs')();
     const page=await context.newPage(), errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    page.setDefaultTimeout(6000);
     try {
         await page.setViewportSize({width:320,height:760});
         if(base) await shell(page,base);
         else await standalone(page);
+        page.setDefaultTimeout(6000);
         await checkForm(page,!base);
         await reusable(page);
         if(!base) { await boundaries(page); await spoken(page); await management(page); }

@@ -111,7 +111,14 @@ window.voiceFields = (() => {
                 status.textContent = t.dictateAbsent;
                 return;
             }
-            field.addEventListener('input',()=>{ if (!inserting) cancel.abort(); },{signal:cancel.signal});
+            // A fast return may reuse the same field before the visibility
+            // check runs. End this take as soon as its visit ends.
+            const stop = () => cancel.abort();
+            const listening = {signal:cancel.signal};
+            for (const event of ['sohub-navigating','sohub-ended','sohub-suspending']) {
+                document.addEventListener(event,stop,listening);
+            }
+            field.addEventListener('input',()=>{ if (!inserting) stop(); },listening);
             const check = setInterval(()=>{ if (!valid()) cancel.abort(); },200);
             try {
                 const result = await recording.result;

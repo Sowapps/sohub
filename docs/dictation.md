@@ -209,7 +209,9 @@ The [field control](design/micro-r14.html) uses the same short capture
 as reaction comments. Each take lasts up to 20 seconds. The configured
 recognizer receives audio only. Live previews follow the existing setting.
 Each preview replaces just this take. Editing, closing a form, navigating
-away or disabling a field invalidates the take. The input event follows the
+away or disabling a field invalidates the take. Navigation cancels the recording
+before a fast return can reuse the same field. The [form scenario](../tests/access/forms-r27.cjs)
+checks the stop control, manual corrections and late words. The input event follows the
 ordinary validation and draft path. A microphone never submits an answer.
 
 Register a known non-secret free-text control with `voiceFields.wrap`.
