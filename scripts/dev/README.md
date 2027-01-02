@@ -449,3 +449,20 @@ Follow the [installation and enrollment procedure](../../docs/workstation.md#ser
 For [an approved delivery followed by analysis](../../docs/governance/planning.md#delivery-and-opening-without-a-minimum), use `python3 -IB scripts/dev/evidence.py delivery N` instead of starting the penultimate lot with `start N`. The journal checks position, prior dispositions and the absence of a minimum. The supervisor checks the meaning of the two lots against the approved card. Recheck earlier cases at the integrated revision, then finish delivery and open the final lot normally. Only the shipping gate can precede analysis. A missing opening prevents closure.
 
 An extended exercise above 180 switches requires the explicit `SOHUB_EXTENDED_RUN=1` setting in the scheduled job. The setting does not grant approval. Release and stable checks retain their standard counts. Run `python3 -IB tests/evidence.py` for both controls.
+
+## Bounded diagnostics
+
+Read committed spans together, for example
+`python3 -IB scripts/dev/diagnostic.py read scripts/dev/work.py:1-10 scripts/dev/effort.py:1-8`.
+The header identifies HEAD and the SHA-256 of the requested spans.
+Use `--after DIGEST` with the same spans to suppress identical text. A response
+over the body limit fails explicitly. Inspect the working diff separately.
+
+For an existing checks.sh run, use
+`python3 -IB scripts/dev/diagnostic.py wait RUN --seconds 120` with its exact
+printed run name. Wait once for completion or a deadline, without pasting
+the log into the conversation. Exit codes 0, 1, 2 and 3 indicate a finish,
+failure or invalid input, pending observation and timeout. Investigate the
+original run before retrying. This is diagnostic information only. Only
+the signed-off matrix and ledger establish acceptance. Never infer success
+from silence or send a private log to another client.
