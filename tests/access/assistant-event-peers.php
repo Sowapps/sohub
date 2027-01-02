@@ -35,4 +35,9 @@ $queue->tick();
 $f->check(count($receiver->attempts)===$beforePeers+1
     && json_decode($receiver->attempts[$beforePeers][1],true)['data']['message_id']===$incoming['id'],
     'A second explicit pair still wakes its assistant after the first pair is withdrawn');
+$f->check($latest()['peer_wake']==='callback accepted' && $latest()['peer_collection']==='no request observed',
+    'Renewal and acceptance of a peer callback do not prove a read');
 require __DIR__.'/assistant-subjects.php';
+$f->check($latest()['peer_collection']==='entry requested' && $latest()['peer_exchange']==='no reply observed','A reply to a different topic cannot satisfy the latest one');
+$tool($access,Operation::PeerSend,$write('probe.reply.b',$thread+['text'=>'Reçu B','in_reply_to'=>$alternate['id']]));
+$f->check($latest()['peer_exchange']==='reply recorded','The peer reply has its own proof');

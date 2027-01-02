@@ -148,5 +148,10 @@ also blocks delivery. [Isolated withdrawal and account erasure](../../../tests/a
 cover the two paths. A request already transmitted cannot be recalled.
 
 The [console diagnostic](../../assistant.md#trial-diagnostics) reports
-independent grant, peer, personal notification and latest personal exchange
-observations. None identifies an individual assistant or proves a live turn.
+independent grant, subscription, callback, collection and reply evidence
+for the latest incoming personal message and the latest active peer
+exchange. An assistant inbox selection records only the first lookup of
+each returned delivery, without changing its state or revision. Only a
+single correlated personal reply can carry a client receipt. Each peer lookup
+requires the recipient to request the entry with receipt tracking enabled. None proves display or identifies the
+assistant using a shared account.

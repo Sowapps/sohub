@@ -36,7 +36,15 @@ final readonly class ManagedAccess implements Management
             if ($caller->channel === 'assistant') {
                 $page = $inbox->pending($caller, $input->contact_point_id ?? null);
                 $size = AssistantPage::count(array_column($page['items'], 'text'));
-                return new Outcome(['items'=>array_slice($page['items'], 0, $size)]);
+                $items = array_slice($page['items'], 0, $size);
+                // Only the returned page counts. Background checks of pending work
+                // never pass here. A lost response must still be recoverable.
+                if ($items) {
+                    $this->db->run('UPDATE delivery SET assistant_requested_at=clock_timestamp()
+                        WHERE assistant_requested_at IS NULL AND state=\'recorded\' AND id=ANY(?::uuid[])',
+                        ['{'.implode(',',array_column($items,'id')).'}']);
+                }
+                return new Outcome(['items'=>$items]);
             }
             $result = $inbox->pending($caller, $input->contact_point_id ?? null, newest:isset($input->scope));
             if (isset($input->scope)) {
