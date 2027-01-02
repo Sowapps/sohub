@@ -35,6 +35,7 @@ for name, expected in {
     'src/Link/TmuxPermission.php': {'session-ports','session-api','terminal-draft'},
     'scripts/dev/mcp-install.py': {'session-mcp'},
     'tests/workstation-exchange.py': {'session-mcp'},
+    'tests/access/trees.cjs': {'spoken-input'},
     'src/Infrastructure/TerminalCancel.php': {'session-api','session-phone','foxie-api'},
     'src/Application/Actions.php': {'session-phone','message-receipts','session-mcp'},
     'web/shell.php': {'session-phone','message-phone','foxie-api'},

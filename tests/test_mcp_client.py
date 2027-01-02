@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import io
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout, redirect_stderr
 from copy import deepcopy
 import socket
@@ -716,6 +717,29 @@ class OneShot(unittest.TestCase):
         self.assertEqual(2, done.returncode)
 
 
+def confirm_private_route(server, contact):
+    """Serve the private progress read before the first message or photo request."""
+    def progress():
+        with server.accept()[0] as channel:
+            channel.settimeout(4)
+            with channel.makefile('rb') as stream:
+                query = json.loads(stream.readline())
+            channel.sendall(b'{"actions":[],"items":[],"work":null}\n')
+            return query
+
+    # These tests call main directly. Match the private file mode of the CLI.
+    previous = os.umask(0o077)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            query = pool.submit(progress)
+            result = invoke('sohub_route', dict(contact=contact))
+            if query.result() != dict(contact=contact, task='tasks', arguments={'work': True}):
+                raise AssertionError('Expected a private progress read during route confirmation')
+            return result
+    finally:
+        os.umask(previous)
+
+
 class TerminalAnswer(unittest.TestCase):
     def test_scoped_first_page_and_legacy_reader(self):
         contact, question, message = (str(uuid.uuid4()) for _ in range(3))
@@ -761,7 +785,7 @@ class TerminalAnswer(unittest.TestCase):
             with patch.dict(agent, MCP=True, resolve=lambda:binding), patch.dict(bridge,run=run), \
                     patch.dict(os.environ,{},clear=True):
                 self.assertTrue(invoke('sohub_message',args)['isError'])
-                self.assertFalse(invoke('sohub_route',dict(contact=contact))['isError'])
+                self.assertFalse(confirm_private_route(server, contact)['isError'])
                 (ledger.parent/('agent-'+contact+'.json')).chmod(0o600)
                 worker = Thread(target=relay)
                 worker.start()
@@ -928,7 +952,7 @@ class TerminalPhoto(unittest.TestCase):
         with patch.dict(agent, MCP=True, resolve=lambda:binding), patch.dict(bridge, run=run), \
                 patch.dict(os.environ, {}, clear=True):
             self.assertTrue(invoke('sohub_photo', self.args)['isError'])
-            self.assertFalse(invoke('sohub_route', dict(contact=contact))['isError'])
+            self.assertFalse(confirm_private_route(server, contact)['isError'])
             (self.root/('agent-'+contact+'.json')).chmod(0o600)
             self.assertTrue(invoke('sohub_photo', dict(self.args, contact=self.args['reply']))['isError'])
             with patch.dict(agent, MCP=False):

@@ -47,12 +47,15 @@ module.exports = async function trees(context,base) {
         await inline.locator('.treeHead button').tap();
         await sheet.locator('.treeTools button').tap();
         assert.equal(await sheet.locator('.treeRow').count(),1);
-        const search=sheet.locator('input');
+        const search=sheet.getByRole('searchbox');
+        // Voice feedback is a separate live region inside the search control.
+        const results=sheet.locator('.treeTools').getByRole('status');
         await search.fill('demarrage');
         assert.equal(await sheet.locator('.treeRow').count(),4);
-        assert.equal(await sheet.locator('[role=status]').textContent(),'1 résultat');
+        assert.equal(await results.textContent(),'1 résultat');
         await search.fill('missing');
         assert.equal(await sheet.locator('.treeRow').count(),0);
+        assert.equal(await results.textContent(),'0 résultats');
         assert.ok(await sheet.locator('.treeEmpty').isVisible());
         await search.fill('');
         assert.equal(await sheet.locator('.treeRow').count(),1);
