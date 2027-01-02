@@ -12,6 +12,8 @@ with a specific action. Keep withdrawal available during a service outage.
   the last observed state and total progress.
 - [Short work](lots-r14.html#short) reuses the same row with the title
   in place of lot number and name. Omit an unknown percentage.
+- [Blocked work](lots-r14.html#states) uses the pause symbol and caution
+  palette with its own label. Reserve the green check for confirmed success.
 - [Agent rows](session-context.html) align with filter edges. Distinguish
   context used from quota remaining in text.
 - [Agent permissions](assistant-peers.md) separate each relationship

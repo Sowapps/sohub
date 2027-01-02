@@ -145,6 +145,7 @@
     "permissionCleared": "La demande d’autorisation n’est plus affichée.",
     "terminalRestored": "Le direct a repris.",
     "workWaiting": "En attente",
+    "workBlocked": "Bloqué",
     "askProgress": "Demander l’avancement",
     "progressRequest": "Où en est cette opération ?",
     "updatingChat": "Actualisation des messages…",

@@ -401,7 +401,7 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     stroke-linecap:round; stroke-linejoin:round;
 }
 .lotStep svg.lotNext { width:15px; transform:rotate(-90deg) }
-[data-work-state=waiting] .lotStep { color:var(--attention); background:var(--caution) }
+:is([data-work-state=waiting],[data-work-state=blocked]) .lotStep { color:var(--attention); background:var(--caution) }
 [data-work-state=completed] .lotStep { color:var(--success); background:var(--quiet) }
 [data-work-state=failed] .lotStep { color:var(--critical); background:var(--danger) }
 [data-work-state=cancelled] .lotStep { color:var(--muted); background:var(--shade) }
@@ -422,10 +422,10 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 #messageOptions > .lotAction { background:var(--soft); color:var(--primary) }
 
 #history article.workReport { border-inline-start:3px solid var(--primary) }
-#history article.workReport[data-work-state=waiting] { border-color:var(--attention) }
+#history article.workReport:is([data-work-state=waiting],[data-work-state=blocked]) { border-color:var(--attention) }
 #history article.workReport[data-work-state=failed] { border-color:var(--critical) }
 .reportStage { display:block; font-size:.875rem; color:var(--primary); margin-bottom:.25rem }
-[data-work-state=waiting] .reportStage { color:var(--attention) }
+:is([data-work-state=waiting],[data-work-state=blocked]) .reportStage { color:var(--attention) }
 [data-work-state=failed] .reportStage { color:var(--critical) }
 [data-work-state=completed] .reportStage { color:var(--success) }
 #operationStatus:not([hidden]) ~ .reportStage { display:none }

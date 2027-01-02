@@ -83,7 +83,7 @@ const workLots = (() => {
     }
 
     function stateLabel(state) {
-        return {running:t.workRunning,waiting:t.workWaiting,completed:t.workCompleted,
+        return {running:t.workRunning,waiting:t.workWaiting,blocked:t.workBlocked,completed:t.workCompleted,
             cancelled:t.workCancelled,failed:t.workFailed}[state];
     }
 
@@ -113,12 +113,12 @@ const workLots = (() => {
         const detailed = !group.byPlan && !!lot.state;
         const open = !latest.earlier && group.chat.ongoing?.id===group.opening;
         const explicit = group.closure ? 'completed' : lot.state;
-        const pending = ['waiting','running'].includes(explicit || latest.operation.state);
+        const pending = ['waiting','blocked','running'].includes(explicit || latest.operation.state);
         const missing = !group.byPlan && !open && pending;
         const parallel = detailed && open && !summary && pending;
         const past = !detailed && !group.byPlan && !summary && pending;
         const state = missing || past ? 'past' : detailed ? explicit
-            : summary?.mode==='waiting' ? 'waiting' : latest.operation.state;
+            : summary?.mode==='waiting' && latest.operation.state==='running' ? 'waiting' : latest.operation.state;
         const heading = title(group,latest);
         const status = missing && detailed ? t.lotUnconfirmed : past ? t.lotPrevious
             : parallel && state==='running' ? t.lotParallel : stateLabel(state);
@@ -126,7 +126,7 @@ const workLots = (() => {
             : summary ? summary.reason : latest.operation.label;
         const percent = group.closure?.operation.percent ?? (summary ? summary.percent : latest.operation.percent);
         const total = Number.isInteger(percent) ? t.workTotal.replace('{percent}',String(percent)) : '';
-        const parts = distinct([heading,(detailed || (!summary && state!=='running')) && status,reason,summary?.notice]);
+        const parts = distinct([heading,(detailed || state==='blocked' || (!summary && state!=='running')) && status,reason,summary?.notice]);
         const caption = parts.slice(1).join(' · ') || distinct([heading,status]).slice(1).join('');
         const at = (group.closure || latest).acceptedAt;
         const time = new Date(at).toLocaleTimeString(document.documentElement.lang,
@@ -143,7 +143,7 @@ const workLots = (() => {
         const name = distinct([heading,status,reason,summary?.notice,total,time]).join(' · ');
         if (button.getAttribute('aria-label')===name && button.querySelector('time')?.dateTime===at
             && !!button.querySelector('.lotNext')===!!review) return;
-        const symbol = {running:'lotRunning',waiting:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss',past:'details'}[state];
+        const symbol = {running:'lotRunning',waiting:'pause',blocked:'pause',completed:'lotCompleted',failed:'dismiss',cancelled:'dismiss',past:'details'}[state];
         const lines = element('span','');
         lines.append(element('strong',heading),element('span',caption));
         const stamp = element('time',time);

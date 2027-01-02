@@ -90,6 +90,10 @@ class Protocol(unittest.TestCase):
         body = dict(state='running',title='Short check',short='start')
         post = route(message='Taking it on',reply=str(uuid.uuid4()),operation=body)
         self.assertEqual(json.loads(BRIDGE['post'](post)[1])['operation'],body)
+        resume = dict(body,state='blocked',short='update')
+        self.assertEqual(json.loads(BRIDGE['post'](dict(post,operation=resume))[1])['operation'],resume)
+        with self.assertRaises(ValueError):
+            BRIDGE['post'](dict(post,operation=dict(resume,state='completed',percent=40)))
         for invalid in [dict(body,state='completed'),dict(short='start',state='running'),dict(body,short='retry')]:
             with self.assertRaises(ValueError):
                 BRIDGE['post'](dict(post,operation=invalid))
@@ -134,6 +138,9 @@ class Protocol(unittest.TestCase):
                    state='completed',phase='Recette')
         report = dict(state='running',percent=50,lot=lot,label='Lot 1/2 · Recette')
         self.assertEqual(exchange['operation_report'](report),report)
+        with self.assertRaises(ValueError):
+            exchange['operation_report'](dict(report,state='completed',percent=100))
+        self.assertEqual(exchange['operation_report'](dict(state='completed',percent=100))['state'],'completed')
         with self.assertRaises(ValueError):
             exchange['operation_report'](dict(report,label='Lot 2/2 · Recette'))
 

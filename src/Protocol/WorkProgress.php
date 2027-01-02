@@ -8,6 +8,8 @@ use stdClass;
 
 final class WorkProgress
 {
+    public const array OPEN = ['running','waiting','blocked'];
+    private const array STATES = [...self::OPEN,'completed','failed','cancelled'];
     private const array UUID = ['type'=>'string','format'=>'uuid'];
     private const array LINE = ['type'=>'string','minLength'=>1,'maxLength'=>120];
     private const array FIELDS = [
@@ -20,7 +22,7 @@ final class WorkProgress
                 'position'=>['type'=>'integer','minimum'=>1,'maximum'=>12],
                 'total'=>['type'=>'integer','minimum'=>1,'maximum'=>12],
                 'phase'=>['enum'=>['Analyse','Conception','Développement','Recette','Review','Livraison','Ouverture','Blocage']],
-                'state'=>['enum'=>['running','waiting','completed','failed','cancelled']],
+                'state'=>['enum'=>self::STATES],
                 'completed_lot_id'=>self::UUID],
             'description'=>'Repeat this UUID and display name for each report about the same lot within an operation.',
         ],
@@ -29,7 +31,7 @@ final class WorkProgress
     public static function report(): array
     {
         return ['type'=>'object','properties'=>self::FIELDS + [
-            'state'=>['enum'=>['running','waiting','completed','failed','cancelled']],
+            'state'=>['enum'=>self::STATES],
         ],'required'=>['state'],'additionalProperties'=>false];
     }
 
@@ -37,7 +39,7 @@ final class WorkProgress
     {
         return ['type'=>['object','null'],'properties'=>self::FIELDS + [
             'report_id'=>self::UUID,'reported_at'=>['type'=>'string','format'=>'date-time'],
-            'id'=>self::UUID,'plan_id'=>self::UUID,'pending'=>['type'=>'boolean'],'state'=>['enum'=>['approved','running','waiting']],
+            'id'=>self::UUID,'plan_id'=>self::UUID,'pending'=>['type'=>'boolean'],'state'=>['enum'=>['approved',...self::OPEN]],
         ],'required'=>['id','title','state'],'additionalProperties'=>false];
     }
 
@@ -59,7 +61,8 @@ final class WorkProgress
     {
         $report = $input->content->operation;
         if (isset($report->short) && (!isset($input->in_reply_to,$report->title) || isset($report->lot)
-            || ($report->short==='start' && $report->state!=='running'))) throw Fault::invalid();
+            || ($report->short==='start' && $report->state!=='running')
+            || ($report->state==='completed' && ($report->percent ?? 100)!==100))) throw Fault::invalid();
         if (array_diff(array_keys((array)$input->content), ['type','version','text','operation'])
             || (!isset($input->in_reply_to) && (!isset($report->title)
                 || !in_array($report->state,['running','waiting'],true)))) {

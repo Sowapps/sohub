@@ -23,11 +23,10 @@ on an upgraded agent. Check an existing legacy plan separately.
 
 Verify a [short operation](../../design/lots-r14.html#short) on an upgraded
 phone after a restart. Its first report keeps its place through closure.
-Require an explicit update from every agent, keep its identifier across restarts
-and remind the author of an overdue update. Verify concurrent lots independently.
-Animate only running work. A completed lot turns green while its siblings continue.
-Never infer success from silence. Automatic enforcement outside the current reporting
-contract remains unassigned.
+Check adoption of explicit reports, [private reminders](../../protocol/operations.md#private-reminders)
+and closure by every upgraded agent. Verify blocked, failed, cancelled and
+parallel completed lots on an upgraded phone. Keep automatic enforcement
+outside the reporting contract unassigned. Never infer success from silence.
 
 [Outstanding differences](README.md) · [Current behavior](../current/interactions.md)
 

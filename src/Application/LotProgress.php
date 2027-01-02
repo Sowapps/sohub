@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Application;
 
-use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\{Fault,WorkProgress};
 use stdClass;
 
 /** Validate a sender's measured total against authored reports, never a partial reader page. */
@@ -56,10 +56,10 @@ final class LotProgress
             return;
         }
         if (($positions[$lot->position] ?? $lot->id)!==$lot->id
-            || !in_array($states[$lot->id] ?? 'running',['running','waiting'],true)) throw Fault::invalid();
+            || !in_array($states[$lot->id] ?? 'running',WorkProgress::OPEN,true)) throw Fault::invalid();
         if (isset($lot->completed_lot_id)) {
             $previous = $lot->completed_lot_id;
-            if (!in_array($states[$previous] ?? null,['running','waiting'],true)) throw Fault::invalid();
+            if (!in_array($states[$previous] ?? null,WorkProgress::OPEN,true)) throw Fault::invalid();
             $states[$previous] = 'completed';
         }
         $states[$lot->id] = $lot->state;

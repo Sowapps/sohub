@@ -6,6 +6,8 @@
   parallel lot and a past lot with no closing report.
 - [Short work](lots-r14.html#short) occupies one position from explicit
   acceptance to closure. Keep each underlying report accessible in details.
+- [Work states](lots-r14.html#states) name a blocker separately from a
+  terminal failure or cancellation. Stop the affected arc on each one.
 - [Session selection](session-context.md) keeps filter values during
   interruptions. Show measured context separately from shared capacity.
 - [Agent sharing](assistant-peers.html#partage) keeps each grant distinct.

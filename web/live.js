@@ -131,13 +131,13 @@ function workSummary(chat) {
     if (!job) return detected ? {mode:'running', value:detected} : null;
     if (job.state === 'approved' && !job.pending && detected)
         return {mode:'running', value:detected, job};
-    const hold = !job.pending && !(job.state==='waiting' && job.label) && wait;
-    const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting}[job.state];
+    const waiting = job.state==='waiting' || job.state==='blocked';
+    const hold = !job.pending && !(waiting && job.label) && wait;
+    const stage = {approved:t.workApproved, running:t.workRunning, waiting:t.workWaiting,blocked:t.workBlocked}[job.state];
     const minutes = Math.floor((Date.now()+clockOffset-Date.parse(job.reported_at))/60000);
     const overdue = minutes>=5;
     // A client can be free while a background task is paused. Preserve the
     // authored reason even after the freshness window closes.
-    const waiting = job.state==='waiting';
     const mode = !navigator.onLine ? 'offline' : waiting || hold || (overdue && wait) ? 'waiting'
         : overdue ? (detected ? 'running' : 'stale') : job.state;
     const observed = detected || (state==='idle' ? t.activityIdle : null);
@@ -181,7 +181,7 @@ function currentWorkState(chat) {
 
 function pendingRequest(chat) {
     if (!chat || chat.point.archived_at || blocked || !navigator.onLine) return false;
-    return ['permission','question'].includes(currentWorkState(chat)) || chat.ongoing?.state==='waiting';
+    return ['permission','question'].includes(currentWorkState(chat)) || ['waiting','blocked'].includes(chat.ongoing?.state);
 }
 
 function reviewRequest(chat) {

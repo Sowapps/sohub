@@ -8,7 +8,19 @@ Legacy senders use the two required fields alone. The server checks author and o
 
 ### Independent lot reports
 
-When the live `sohub_post` schema supports them, supply all four additional fields in `operation.lot`. Keep the same lowercase UUID and exact name at the one-based `position` in the approved plan. The `total` is the plan size, up to 12. Choose `phase` from Analyse, Conception, Développement, Recette, Review, Livraison, Ouverture or Blocage. Use `state` for this lot alone. The supported states are running, waiting, completed, failed and cancelled. A terminal lot cannot reopen.
+When the live `sohub_post` schema supports them, supply all four additional fields in `operation.lot`. Keep the same lowercase UUID and exact name at the one-based `position` in the approved plan. The `total` is the plan size, up to 12. Choose `phase` from Analyse, Conception, Développement, Recette, Review, Livraison, Ouverture or Blocage. Use `state` for this lot alone. A terminal lot cannot reopen.
+
+Running work can move to `waiting` or `blocked` and resume. Use the latter
+for an obstacle and explain the recovery in the report. Only running lots
+animate. Explicit completion earns a green check. Use `failed` for failure
+and `cancelled` for confirmed abandonment. Both are terminal.
+
+Updated terminal bridges require a separate success summary after measured
+lot reports. The server checks every measured position before accepting
+success. Older clients can still combine an explicit last completion and
+global success if that closes every lot in the same transaction. Failure
+and cancellation can stop work early. For a short operation a percentage
+on a successful closing report must be 100.
 
 For example, after completing the first of three lots, start its successor with `operation.state` running, `lot.position` 2, `lot.total` 3, `lot.phase` Recette, `lot.state` running, `operation.label` “Lot 2/3 · Recette” and `operation.percent` 33. If combining these reports, supply the open predecessor’s UUID in `lot.completed_lot_id`. Omit that field for simultaneous work. Finish one lot independently with `lot.state` completed and keep the operation running until its actual end.
 

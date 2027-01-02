@@ -70,6 +70,12 @@ use Sowapps\SoHub\Protocol\Operation;
         && $recover($enabled['credential'])['work']===null,'Only the overdue author gets a private reminder');
     $accept();
     $f->check($current()==['id'=>$parent]+$quick['operation'],'Short work is visible after delivery');
+    $partial = $short('completed');
+    $partial['operation']['percent']=40;
+    $f->check($reply($partial,'partial',$parent)['isError'] && !$reply($short('blocked'),'block',$parent)['isError'],
+        'An unfinished short operation can block but cannot declare partial success');
+    $accept();
+    $f->check($current()['state']==='blocked','A blocked operation stays open');
     $f->check($reply($progress('completed'),'unmarked',$parent)['isError']
         && !$reply($short('waiting'),'pause',$parent)['isError'],'Only a short update advances the operation');
     $accept();
@@ -219,6 +225,10 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->check($current()['state']==='running' && $current()['lot']['state']==='completed',
         'Explicit lot closure preserves the plan and the concurrent lot');
     $update($measured($first,1,'running',50),400);
+    $update($measured($second,2,'blocked',50,'blocked'));
+    $update($progress('completed',['percent'=>100]),400);
+    $f->check($current()['state']==='blocked','A blocked sibling prevents global success');
+    $update($measured($second,2,'running',50));
     $update($measured($second,2,'completed',100));
     $ending = $update($progress('completed',['percent'=>100]));
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$ending['id']]);

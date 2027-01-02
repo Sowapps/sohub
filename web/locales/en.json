@@ -145,6 +145,7 @@
     "permissionCleared": "The permission prompt is no longer visible.",
     "terminalRestored": "Live view resumed.",
     "workWaiting": "Waiting",
+    "workBlocked": "Blocked",
     "askProgress": "Request progress",
     "progressRequest": "What is the current progress of this operation?",
     "updatingChat": "Updating messages…",

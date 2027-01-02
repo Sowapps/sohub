@@ -315,4 +315,10 @@ and use `short` set to `update` with that title through closure. On resumption
 read `sohub_tasks` with `work=true` alone on the same live binding. A read
 grants no reply or execution rights.
 
+With measured reports, close every lot explicitly before sending a separate
+success summary without a lot. Use `blocked` for a recoverable obstacle
+when the client advertises that state. Leave a failed or cancelled lot
+closed. Check [private reminders](protocol/operations.md#private-reminders)
+against the current report before updating anything.
+
 Only a session authorized to initiate can open independent work without an input. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.
