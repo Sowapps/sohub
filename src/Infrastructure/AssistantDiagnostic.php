@@ -56,10 +56,14 @@ final readonly class AssistantDiagnostic
                     WHEN pn.attempts IS NOT NULL THEN 'attempts stopped'
                     ELSE 'subscribed' END AS peer_wake,
                 CASE WHEN incoming.id IS NULL THEN 'no incoming message'
-                    WHEN replies.total>1 THEN 'multiple replies'
-                    WHEN replies.total=1 THEN 'reply recorded'
                     WHEN incoming.requested_at IS NOT NULL THEN 'entry requested'
-                    ELSE 'no request observed' END AS peer_exchange
+                    ELSE 'no request observed' END AS peer_collection,
+                CASE WHEN replies.total>1 THEN 'multiple replies'
+                    WHEN replies.total=1 THEN 'reply recorded'
+                    ELSE 'no reply observed' END AS peer_exchange,
+                CASE WHEN replies.total<>1 THEN 'unconfirmed'
+                    WHEN replies.requested THEN 'entry requested'
+                    ELSE 'no request observed' END AS peer_returned
             FROM (SELECT reg.*, rp.enabled FROM assistant_registration reg
                 JOIN relying_party rp ON rp.id=reg.client_id WHERE reg.client_id=?) r
             LEFT JOIN assistant_channel ch ON ch.client_id=r.client_id
@@ -98,8 +102,8 @@ final readonly class AssistantDiagnostic
             ) incoming ON true
             LEFT JOIN assistant_notification pn ON pn.subscription_id=ps.id AND pn.message_id=incoming.id
             LEFT JOIN LATERAL (
-                SELECT count(*) AS total FROM (
-                    SELECT 1 FROM agent_dialogue_message reply
+                SELECT count(*) AS total, bool_and(requested_at IS NOT NULL) AS requested FROM (
+                    SELECT reply.requested_at FROM agent_dialogue_message reply
                     WHERE reply.dialogue_id=incoming.dialogue_id AND reply.in_reply_to=incoming.id
                       AND reply.source_id=ch.contact_id LIMIT 2
                 ) exact_replies

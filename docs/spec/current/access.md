@@ -152,6 +152,6 @@ independent grant, subscription, callback, collection and reply evidence
 for the latest incoming personal message and the latest active peer
 exchange. An assistant inbox selection records only the first lookup of
 each returned delivery, without changing its state or revision. Only a
-single correlated personal reply can carry a client receipt. A peer lookup
-requires an exact entry request. None proves display or identifies the
+single correlated personal reply can carry a client receipt. Each peer lookup
+requires the recipient to request the entry with receipt tracking enabled. None proves display or identifies the
 assistant using a shared account.

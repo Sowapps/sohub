@@ -84,7 +84,8 @@ $reply = $tool($token,Operation::Send,$answer);
 $f->check($reply['in_reply_to']===$first['id'], 'Exact parent');
 $f->check($latest()===['connection'=>'MCP authenticated','peer'=>'granted','wake'=>'not selected',
     'latest'=>'reply recorded','collection'=>'inbox requested','returned'=>'awaiting client receipt',
-    'peer_wake'=>'no subscription','peer_exchange'=>'no incoming message'],'Report only fixed status labels');
+    'peer_wake'=>'no subscription','peer_collection'=>'no incoming message',
+    'peer_exchange'=>'no reply observed','peer_returned'=>'unconfirmed'],'Report only fixed status labels');
 $expireTrial = fn ($key) => $f->sql("UPDATE message SET expires_at=now()-interval '1 second' WHERE id=?",[$key]);
 $expireTrial($first['id']);
 $f->check($latest()['latest']==='reply recorded','Deadline preserves a recorded reply');
@@ -104,8 +105,18 @@ $f->check($rpc($token,Operation::PeerSend,$bad)['isError'], 'Phone cannot parent
 $agentReply = $tool($agent['credential'],Operation::PeerSend,
     $write('from.peer',['dialogue_id'=>$dialogue,'text'=>'Peer only','in_reply_to'=>$note['id']]));
 $notes = $tool($token,Operation::Peers,['dialogue_id'=>$dialogue])['messages'];
-$f->check($latest()['peer_exchange']==='no request observed','Listing the thread is not an explicit receipt');
+$f->check($latest()['peer_collection']==='no request observed','Listing the thread is not an explicit receipt');
 $f->check(count($notes)===2 && $notes[1]['in_reply_to']===$note['id'], 'Peer answer correlated');
+$sentBack = $tool($token,Operation::PeerSend,$write('ack.peer',[
+    'dialogue_id'=>$dialogue,'text'=>'Follow-up','in_reply_to'=>$agentReply['id']]));
+$proof = $latest();
+$f->check($proof['peer_collection']==='no request observed' && $proof['peer_exchange']==='reply recorded'
+    && $proof['peer_returned']==='no request observed','A linked reply never manufactures lookup evidence');
+$receiptQuery = ['dialogue_id'=>$dialogue,'receipts'=>true];
+$tool($token,Operation::Peers,$receiptQuery+['message_id'=>$agentReply['id']]);
+$tool($agent['credential'],Operation::Peers,$receiptQuery+['message_id'=>$sentBack['id']]);
+$f->check($latest()['peer_collection']==='entry requested' && $latest()['peer_returned']==='entry requested',
+    'Exact requests are recorded separately on both sides');
 $f->check($rpc($token,Operation::Send,$write('bad.chat.parent',
     ['content'=>$content('Wrong'),'in_reply_to'=>$agentReply['id']]))['isError'],'No peer parent in phone chat');
 $f->check(count($tool($token,Operation::History)['items'])===2,'No peer entries in personal history');
