@@ -306,6 +306,25 @@ async function boundaries(page) {
     assert.deepEqual(result.answers,[{id:'action',values:['Launch']},{id:'team',values:['Studio']}]);
 }
 
+async function management(page) {
+    await page.goto('about:blank');
+    await page.setContent('<template id="fieldMicrophone"><svg></svg></template><main id="access"><input id="computerName"><input type="password"></main>');
+    await page.evaluate(fr=>{
+        window.t=fr;
+        window.stopped=false;
+        window.scope='test';
+        window.phone={chosen:()=>false};
+        Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>{throw Error('unexpected capture');}}});
+        window.AudioWorkletNode=class {};
+        window.fetch=async()=>new Response(null,{status:204});
+    },fr);
+    for(const name of ['voice-field','dictation'])
+        await page.addScriptTag({path:path.resolve(__dirname,'../../web',name+'.js')});
+    await page.locator('.hasFieldVoice #access .fieldMic').waitFor();
+    assert.equal(await page.locator('.fieldMic').count(),1);
+    assert.equal(await page.locator('.voiceInput input').getAttribute('id'),'computerName');
+}
+
 module.exports = async function forms(context,base) {
     require('./form-schema.cjs')();
     const page=await context.newPage(), errors=[];
@@ -317,7 +336,7 @@ module.exports = async function forms(context,base) {
         else await standalone(page);
         await checkForm(page,!base);
         await reusable(page);
-        if(!base) { await boundaries(page); await spoken(page); }
+        if(!base) { await boundaries(page); await spoken(page); await management(page); }
         assert.deepEqual(errors,[]);
         console.log('Guided controls, dependent choices, slides, review, upload state and answer passed');
     } finally {await page.close();}

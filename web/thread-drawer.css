@@ -55,7 +55,7 @@
 .drawerHeading button { display:grid; place-items:center; padding:0; width:44px; height:44px }
 .drawerHeading svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 #threadDrawer > .voiceInput { flex:none; margin:10px 2px }
-#threadDrawer > .voiceInput input { padding:0 12px; min-height:44px; border:1px solid var(--muted); border-radius:10px }
+:where(#threadDrawer) > .voiceInput input { padding:0 12px; min-height:44px; border:1px solid var(--muted); border-radius:10px }
 .drawerTabs button { flex:1; padding-inline:4px; border-radius:0; border-bottom:3px solid transparent; overflow-wrap:anywhere }
 .drawerTabs [aria-pressed=true] { color:var(--accent) }
 .drawerBody { flex:auto; min-height:70px; padding:6px 4px 18px; overflow:auto; overscroll-behavior:contain }

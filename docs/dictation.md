@@ -205,7 +205,7 @@ On the local Parakeet TDT 0.6B v3 int8 image, none of the four unspoken endings 
 
 ## Speaking into a field
 
-The [field control](design/dictee-r14.html) uses the same short capture
+The [field control](design/champ-r14.html) uses the same short capture
 as reaction comments. Each take lasts up to 20 seconds. The configured
 recognizer receives audio only. Live previews follow the existing setting.
 Each preview replaces just this take. Editing, closing a form, navigating
@@ -214,5 +214,6 @@ ordinary validation and draft path. A microphone never submits an answer.
 
 Register a known non-secret free-text control with `voiceFields.wrap`.
 Keep typed addresses, credentials, pairing challenges, other structured
-values and read-only outputs outside that list. The separate account
+values and read-only outputs outside that list. The server still requires permission to send. A fresh device may lack it.
+The separate account
 origin does not inherit authenticated SoHub speech access.

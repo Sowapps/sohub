@@ -79,7 +79,9 @@ window.voiceFields = (() => {
             field.addEventListener('input',()=>{ if (!inserting) cancel.abort(); },{signal:cancel.signal});
             const check = setInterval(()=>{ if (!valid()) cancel.abort(); },200);
             try {
-                insert(await recording.result);
+                const result = await recording.result;
+                if (valid() && !result?.trim()) status.textContent = t.voiceNoText;
+                else insert(result);
             } catch (error) {
                 if (!cancel.signal.aborted) status.textContent = error?.name === 'NotAllowedError' ? t.dictateDenied : t.dictateAbsent;
             } finally {

@@ -161,11 +161,17 @@ function voiceOrigin(draft) {
         if (unavailable() || document.hidden || !navigator.onLine || Date.now()-known < 60000) return;
         known = Date.now();
         const answer = await fetch('/app/dictation',{headers:{'X-SoHub-View':scope},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}).catch(() => null);
-        if (!answer || session) return;
-        const offered = answer.status === 204 || phone.chosen();
+        if (session) return;
+        // A probe timeout cannot prove that the configured service is absent.
+        // Keep the last working state and let the next capture report failures.
+        if ((!answer || answer.status >= 500) && !phone.chosen()) {
+            known = 0;
+            return;
+        }
+        const offered = answer?.status === 204 || phone.chosen();
         if (button) button.hidden = !offered;
         voiceFields.available(offered);
-        live = answer.headers.get('X-SoHub-Live') === '1';
+        live = answer?.headers.get('X-SoHub-Live') === '1';
     }
     function draw() {
         // Red only once the microphone really hears. Words said before would be lost.
@@ -504,6 +510,7 @@ function voiceOrigin(draft) {
             else if (failed) text = '';
             // What could not be written leaves a visible mark in its place.
             const lost = failed && (!text || dictationAudio(all.subarray(covered),RATE).length > 0);
+            if (!lost && !text && input.length && !repair) job.empty = true;
             if (lost) {
                 job.lost = true;
                 // A failed first passage is an alert, never a replacement for selected text.
@@ -524,7 +531,7 @@ function voiceOrigin(draft) {
         field.inputMode = 'none';
         field.focus({preventScroll:true});
     }
-    for (const name of ['pointerdown','blur']) field.addEventListener(name,() => { field.inputMode = ''; });
+    for (const name of ['pointerdown','blur']) field?.addEventListener(name,() => { field.inputMode = ''; });
     // Load the worklet in parallel with permission. Until it is ready, use
     // short Web Audio batches from the same stream. Never open a second mic.
     async function capture(job,receive,ended) {
@@ -706,6 +713,7 @@ function voiceOrigin(draft) {
         await written(job);
         if (session !== job) return;
         if (job.lost) touch.say(t.dictateFailed);
+        else if (job.empty && !job.cancel.signal.aborted) touch.say(t.voiceNoText);
         idle();
     }
     function discard() {
