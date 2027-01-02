@@ -33,7 +33,7 @@ const workLots = (() => {
     function project(chat,history) {
         const byPlan = level()==='plan';
         const groups = new Map(), membership = new Map(), previous = new Map(), closures = new Map();
-        for (const row of history.children) {
+        for (const row of history.querySelectorAll('article.lotProgress')) {
             if (row.lotGroup?.chat===chat) previous.set(row.lotGroup.key,row);
         }
         for (const item of chat.history) {

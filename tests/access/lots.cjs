@@ -23,7 +23,7 @@ module.exports = async function lots(context,base) {
     const current = report(first,'Deuxième');
     current.content.operation.percent = 0;
     const items = [current,aside,start];
-    let ongoing = snapshot(current), reviewed, prompts = [];
+    let ongoing = snapshot(current), reviewed, prompts = [], paged=false;
     await page.route(base+'/app/terminal-permission/**',route=>route.fulfill({json:{prompt:null}}));
     await page.route(base+'/app/v1/**',async route=>{
         const req=route.request(), url=new URL(req.url()), op=url.pathname.split('/').pop();
@@ -33,6 +33,11 @@ module.exports = async function lots(context,base) {
             const interactions=url.searchParams.get('category')==='interactions';
             result={items:interactions ? prompts : items,history_scope:'same',
                 ongoing:interactions && reviewed!==undefined ? reviewed : ongoing};
+            if(paged && !interactions){
+                const from=Number(url.searchParams.get('cursor')||0),to=from+Number(url.searchParams.get('limit'));
+                result.items=items.slice(from,to);
+                if(to<items.length) result.next_cursor=String(to);
+            }
         }
         if(op==='messages.send.v1') {
             const payload=req.postDataJSON();
@@ -266,12 +271,22 @@ module.exports = async function lots(context,base) {
         await sync();
         assert.equal(await position(),initial);
         assert.equal(await spinning.count(),0);
-        items.unshift(done);
+        items.unshift(done,...Array.from({length:6},(_,i)=>message('Intercalé '+i)));
+        paged=true;
         ongoing=null;
         await page.goto('about:blank');
         await enter();
         assert.equal(await steps.count(),1);
-        assert.equal(await position(),initial);
+        await page.waitForFunction(()=>active.history.length===5 && !active.syncing);
+        const beforeAside=()=>page.evaluate(()=>{
+            const button=document.querySelector('#history .lotStep');
+            const later=[...document.querySelectorAll('#history article')].filter(row=>row.innerText.includes('Intercalé'));
+            return later.length>0 && later.every(row=>!!(button.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING));
+        });
+        assert(await beforeAside());
+        await page.evaluate(()=>syncHistory(true));
+        assert.equal(await steps.count(),1);
+        assert(await beforeAside());
         assert.match(await steps.innerText(),/Terminé/);
         await steps.click();
         assert.equal(await dialog.locator('.lotReports option').count(),3);

@@ -44,6 +44,25 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_short_channel_resume(self):
+        remote = runpy.run_path(str(DEV.parent/'remote/claude-channel.py'))
+        uid = lambda: str(uuid.uuid4())
+        work = dict(id=uid(),title='Check',state='waiting',short='update',lots=[],
+                    reported_at='2027-01-02T00:00:00Z',report_id=uid())
+        answer = dict(result=dict(actions=[],items=[],work=work))
+        link = BRIDGE['EXCHANGE']['Exchange'](lambda op,params:answer,uid(),uid(),uid())
+        channel = remote['Channel'](io.BytesIO(),link)
+        reply = dict(reply=work['id'],message='Done',operation=dict(title='Check',short='update',state='completed'))
+        self.assertFalse(channel.call('sohub_tasks',dict(work=True))['isError'])
+        with patch.object(link,'record',return_value=uid()) as record:
+            self.assertTrue(channel.call('sohub_post',reply)['isError'])
+            link.state['replies']=[work['id']]
+            self.assertFalse(channel.call('sohub_post',reply)['isError'])
+            self.assertTrue(channel.call('sohub_post',dict(reply=work['id'],message='Free reply'))['isError'])
+            answer['result']['work']=None
+            self.assertTrue(channel.call('sohub_post',reply)['isError'])
+            record.assert_called_once()
+
     def test_short_operation(self):
         body = dict(state='running',title='Short check',short='start')
         post = route(message='Taking it on',reply=str(uuid.uuid4()),operation=body)

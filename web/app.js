@@ -638,6 +638,19 @@ function renderChat() {
             const row = workLots.row(lot,summary);
             plans.set(item,row);
             sessionBoundary(row,item,index);
+            if (item.operation.short==='update' && active.cursor && !item.earlier && !visible.has(item.replyTo)) {
+                // The opening is older than this window. Keep the report's
+                // source index for jumps while showing the group before the
+                // intervening rows, until paging restores its actual slot.
+                const slot = element('article',''), holder=element('div','');
+                slot.hidden=true;
+                slot.planSlot=row;
+                history.insertBefore(slot,anchor);
+                holder.append(row);
+                const boundary=active.gap ? history.querySelectorAll(':scope > article')[active.gap-1] : older;
+                (boundary || older).after(holder);
+                continue;
+            }
             history.insertBefore(row,anchor);
             continue;
         }
