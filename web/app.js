@@ -1574,8 +1574,6 @@ function openNotification(destination) {
     $('#search').value = '';
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     if (reset || active && active.point.id!==contact) directory('contacts');
-    // An already open conversation is entered again without passing through select().
-    if (active?.point.id===contact) focusThread();
     restoring = null;
     const state = {scope,contact,notice:destination.permission===true ? 'permission' : 'message'};
     if (state.notice==='message' && valid(destination.message)) state.message=destination.message;
@@ -1624,6 +1622,8 @@ async function restoreThread(state) {
             let reading;
             if (!active) reading = select(point,null,state.message);
             else {
+                // Only focus once the notification overlay has released the thread.
+                focusThread();
                 active.point = point;
                 if (state.message) active.pendingJump=state.message;
                 controls();

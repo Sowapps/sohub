@@ -69,6 +69,7 @@ module.exports = async function steady(context, base) {
         await entered();
         await draft.focus();
         await page.evaluate(() => openNotification({contact:active.point.id,view:scope}));
+        await page.waitForFunction(() => !document.body.dataset.notice);
         await entered();
         await draft.focus();
         await page.evaluate(() => select(active.point));
