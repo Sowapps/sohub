@@ -16,7 +16,8 @@ $changed = $answer;
 $changed['input']['content']['text'] = 'Changed answer';
 $f->check($rpc($token,Operation::Send,$changed)['isError'], 'No intent change with same request');
 $f->check($tool($token,Operation::PeerSend,$peerWrite)['id']===$note['id'], 'One peer note after retry');
-$f->check(count($tool($token,Operation::Peers,['dialogue_id'=>$dialogue])['messages'])===2,'No extra notes');
+$f->check(array_column($tool($token,Operation::Peers,['dialogue_id'=>$dialogue])['messages'],'id')
+    ===[$note['id'],$agentReply['id'],$sentBack['id']],'No extra notes');
 $backlog = [];
 for ($i=0; $i<21; ++$i) $backlog[] = $call(Operation::Send,$send($cloud->source,"Waiting $i"),202)['id'];
 $read = static fn () => $tool($token, Operation::Inbox, ['scope'=>'all'])['items'];
