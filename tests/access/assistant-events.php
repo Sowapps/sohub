@@ -76,8 +76,8 @@ try {
 $testMaster = random_bytes(32);
 $subscriptions = new AssistantSubscriptions($store,new AssistantNotification($receiver),$testMaster);
 $queue = new AssistantWakeQueue($store,$subscriptions);
-$eventRpc = static function ($access,$method,$params=[],?string $name=null) use ($f,$bearer,$store,$subscriptions) {
-    $transport = new Transport($f->registry,$bearer,new McpSessions($store),[],$subscriptions);
+$eventRpc = static function ($access,$method,$params=[],?string $name=null, bool $configured=true) use ($f,$bearer,$store,$subscriptions) {
+    $transport = new Transport($f->registry,$bearer,new McpSessions($store),[],$configured ? $subscriptions : null);
     $params['_meta'] = ['io.modelcontextprotocol/protocolVersion'=>'2026-07-28',
         'io.modelcontextprotocol/clientCapabilities'=>(object)[]];
     $response = $transport->handle(Request::create('/mcp','POST',server:[
@@ -96,6 +96,8 @@ $f->check(isset($eventRpc($access,'server/discover')['result']['capabilities']['
 $definition = $eventRpc($access,'events/list')['result']['events'][0];
 $f->check($definition['inputSchema']['properties']['stream']['enum']===['personal','peer'],'Supported streams');
 $f->check($eventRpc($token,'events/list')['result']['events'][0] === $definition, 'Event discovery ignores rights');
+$disabled = $eventRpc($access,'events/list',configured:false)['error']['data'];
+$f->check($disabled['reason']==='not_configured' && $disabled['owner']==='administrator','Lost service configuration');
 $signing = random_bytes(32);
 $subscription = ['name'=>'message.created','arguments'=>['stream'=>'personal'],'delivery'=>[
     'mode'=>'webhook','url'=>'https://events.example.org/fixture','secret'=>'whsec_'.base64_encode($signing)]];

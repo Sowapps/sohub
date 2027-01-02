@@ -29,7 +29,8 @@ foreach (['message', 'delivery', 'conversation', 'message_audit'] as $table) {
 }
 
 $f->sql("UPDATE contact_point SET capabilities = '[]' WHERE id = ?", [$f->id('agent.point')]);
-$f->api('phone', 'messages.send.v1', 409, $f->write('no-capability'), 'unsupported_capability');
+$unsupported = $f->api('phone', 'messages.send.v1', 409, $f->write('no-capability'), 'unsupported_capability');
+$f->check($unsupported['error']['reason']==='unsupported','An incompatible target has a remedy');
 $f->sql("UPDATE contact_point SET capabilities = '[\"text.receive.v1\"]' WHERE id = ?", [$f->id('agent.point')]);
 $f->sql('UPDATE access_context SET expires_at = now() WHERE id = ?', [$f->id('limited')]);
 $f->api('limited', 'devices.list.v1', 403, code: 'forbidden');

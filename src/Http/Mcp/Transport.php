@@ -7,7 +7,7 @@ namespace Sowapps\SoHub\Http\Mcp;
 use Sowapps\SoHub\Application\{OperationSurface, Registry};
 use Sowapps\SoHub\Http\IdentityProvider;
 use Sowapps\SoHub\Http\RequestBody;
-use Sowapps\SoHub\Protocol\Fault;
+use Sowapps\SoHub\Protocol\{AccessAdvice, Fault};
 use Sowapps\SoHub\Protocol\Json;
 use stdClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -140,7 +140,8 @@ final readonly class Transport
                 'ping' => new stdClass(),
                 'events/list','events/subscribe','events/unsubscribe' => $this->events && $chat
                     ? (new EventMethods($this->events))->handle($caller,$method,$params)
-                    : throw new RpcError(-32601,'Method not found',$modern ? 404 : 200),
+                    : throw new RpcError(-32601,'Method not found',$modern ? 404 : 200,
+                        AccessAdvice::for($chat ? 'not_configured' : 'unsupported')),
                 'tools/list' => $this->tools->listing($compatible, $params, $chat),
                 'tools/call' => $this->tools->call($context, $compatible, $params),
                 default => throw new RpcError(-32601, 'Method not found', $modern ? 404 : 200),

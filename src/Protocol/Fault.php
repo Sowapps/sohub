@@ -44,6 +44,7 @@ final class Fault extends \RuntimeException
     public function payload(): array
     {
         $reason = $this->limitation ?? match ($this->reason) {
+            'unsupported_capability' => 'unsupported',
             'forbidden' => 'permission_required',
             'unavailable' => 'unavailable',
             'not_found' => 'unknown',

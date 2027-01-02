@@ -11,7 +11,7 @@ final class AccessAdvice
     {
         [$owner, $remedy] = match ($reason) {
             'permission_required' => ['owner', 'Check the current rights for this connection before requesting a change.'],
-            'unsupported' => ['client', 'Choose an interface that supports this feature.'],
+            'unsupported' => ['client', 'Check whether the chosen interface and target support this feature.'],
             'not_configured' => ['administrator', 'Check service configuration before retrying.'],
             'offline' => ['operator', 'Wait for an eligible device to reconnect and read the offer again.'],
             'unavailable' => ['client', 'Check service status and the original receipt before retrying.'],
