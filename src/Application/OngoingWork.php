@@ -40,6 +40,12 @@ final readonly class OngoingWork
         }
     }
 
+    public function authored(string $source): ?array
+    {
+        if ($source !== $this->author || !$this->report || $this->closed()) return null;
+        return $this->visible() + ['lots'=>LotProgress::snapshots($this->lots)];
+    }
+
     public function checkReport(string $source, bool $session, string $parent, stdClass $report): void
     {
         if ($this->id !== $parent || $this->author !== $source || ($this->plan && !$session)) {

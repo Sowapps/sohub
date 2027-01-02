@@ -38,6 +38,11 @@ final readonly class AgentActions implements ActionStore
             'contact'=>$contact,'instance'=>$target['instance_id']];
     }
 
+    public function authoredWork(Context $caller, array $binding): ?array
+    {
+        return (new OperationHistory($this->db))->summary($caller,$binding['source'])['work'];
+    }
+
     public function guideVersions(array $binding, array $modules): array
     {
         return $this->db->run(<<<'SQL'

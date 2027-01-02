@@ -1,5 +1,13 @@
 # Decisions, forms and actions
 
+## Recovering reported work
+
+The author can [recover a reported operation](../../protocol/operations.md#reading-the-summary)
+and every measured lot independently of history pagination. A report remains
+binding after its delivery deadline. Access stays with the current author on
+the same contact. [Protocol checks](../../../tests/access/operations.php) cover
+an expired report, a five-message history and a different session.
+
 [Current scope](README.md) · [Outstanding differences](../target/interactions.md)
 
 ## Requests and reports

@@ -11,6 +11,7 @@ interface ActionStore
     public function binding(Context $caller, string $contact, bool $agent, bool $write): array;
 
     public function guideVersions(array $binding, array $modules): array;
+    public function authoredWork(Context $caller, array $binding): ?array;
 
     public function receipt(string $sender, string $request, string $intent): ?array;
     public function remember(string $sender, string $request, string $intent, array $receipt): void;

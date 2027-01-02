@@ -341,6 +341,7 @@ enum Operation: string
                 $result = self::object([
                     'items' => ['type' => 'array', 'items' => $result, 'maxItems' => 100],
                     'ongoing' => WorkProgress::ongoing(),
+                    'work' => WorkProgress::authored(),
                     'next_cursor' => $uuid, 'history_scope'=>$string, 'successor_id'=>$uuid, 'activity'=>$activity, 'session_until' => $time, 'archived_at' => $time,
                 ], ['items']);
             }

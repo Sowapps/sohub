@@ -40,6 +40,18 @@ final class WorkProgress
         ],'required'=>['id','title','state'],'additionalProperties'=>false];
     }
 
+    public static function authored(): array
+    {
+        $work = self::ongoing();
+        $lot = self::FIELDS['lot'];
+        unset($lot['properties']['completed_lot_id']);
+        foreach (['report_id','reported_at'] as $key) $lot['properties'][$key] = $work['properties'][$key];
+        $lot['required'] = array_keys($lot['properties']);
+        $work['properties']['lots'] = ['type'=>'array','maxItems'=>12,'items'=>$lot];
+        array_push($work['required'],'lots','reported_at','report_id');
+        return $work;
+    }
+
     public static function check(stdClass $input): void
     {
         $report = $input->content->operation;

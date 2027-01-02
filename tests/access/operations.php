@@ -8,6 +8,7 @@ use Sowapps\SoHub\Protocol\Operation;
 (function () use ($f,$call,$tool,$key,$registration,$simulate,$text,$decision,$planOf,$go,$enabled,$phonePoint): void {
     $instance = $f->id('work.instance');
     $agent = $call(Operation::Register, ['instance'=>$instance]+$registration,bearer:$key);
+    $recover = fn ($session) => $tool($session,Operation::Tasks,['work'=>true])['structuredContent']['result'];
     $room = $agent['contact_point_id'];
     $scope = ['contact_point_id'=>$room];
     $to = ['target'=>['kind'=>'contact_point','id'=>$room]];
@@ -75,12 +76,18 @@ use Sowapps\SoHub\Protocol\Operation;
     $call(Operation::Send,['in_reply_to'=>$id,'content'=>$running],404);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$id]);
     $f->check($current()===null,'An old approval without progress disappears');
+    $empty = ['actions'=>[],'items'=>[],'work'=>null];
+    $f->check($recover($agent['credential'])===$empty,'An approval is not a commitment');
+    $f->check($tool($agent['credential'],Operation::Tasks,['work'=>true,'guides'=>true])['isError'],
+        'Work cannot be mixed with other reads');
     $report = $reply($running,'start',$id);
     $f->check(!$report['isError'] && $reply($running,'start',$id)===$report,'A lost progress acknowledgement is repeatable');
     $f->check($f->sql('SELECT isfinite(expires_at) FROM message WHERE id=?',
         [$report['structuredContent']['result']['id']])->fetchColumn(), 'Operation reports remain bounded');
     $f->check($reply($progress('waiting'),'start',$id)['isError'],'A replay cannot change the report');
     $f->check($current()===null,'An incoming report remains hidden until receipt');
+    $f->check($recover($agent['credential'])['work']['id']===$id && $recover($enabled['credential'])===$empty,
+        'Only the current author can recover a pending report');
     $accept();
     $f->check($current()==$base+$running['operation'],'A received report restores the exact approved plan');
     $other = $call(Operation::History,$scope,actor:'other');
@@ -155,16 +162,26 @@ use Sowapps\SoHub\Protocol\Operation;
     $simulate($begin,$instance,$key);
     $update = fn ($body,$status=202) => $call(Operation::Send,['in_reply_to'=>$begin['id'],'content'=>$body],$status);
     $update($measured($second,2,'running',0));
+    for ($i=0;$i<6;$i++) $update($measured($second,2,'running',0));
+    $small = $call(Operation::History,$scope+['limit'=>5]);
+    $f->check(count($small['items'])===5 && array_column($small['work']['lots'],'id')===[$first['id'],$second['id']]
+        && !in_array($begin['id'],array_column($small['items'],'id'),true),
+        'A five-message view recovers both measured lots outside pagination');
     $update($progress('completed',['percent'=>100]),400);
     $update($progress('running',['percent'=>95,'lot'=>$second]),400);
     $update($measured($first,1,'completed',100,'completed'),400);
     $update($measured($second,1,'completed',50),400);
-    $update($measured($first,1,'completed',50));
+    $completion = $update($measured($first,1,'completed',50));
+    $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$completion['id']]);
+    $f->check(array_column($call(Operation::History,$scope)['work']['lots'],'state')===['completed','running'],
+        'An expired delivery does not undo the committed lot state');
     $f->check($current()['state']==='running' && $current()['lot']['state']==='completed',
         'Explicit lot closure preserves the plan and the concurrent lot');
     $update($measured($first,1,'running',50),400);
     $update($measured($second,2,'completed',100));
-    $update($progress('completed',['percent'=>100]));
+    $ending = $update($progress('completed',['percent'=>100]));
+    $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$ending['id']]);
+    $update($progress('running'),409);
     $f->check($current()===null,'The final explicit plan closure releases the pair');
     $expired = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$expired['id']]);

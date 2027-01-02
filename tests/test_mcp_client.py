@@ -44,6 +44,20 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_authored_work(self):
+        exchange = BRIDGE['EXCHANGE']
+        query = exchange['task_request']('tasks',dict(work=True))
+        self.assertEqual(exchange['task_request']('tasks',query,reply=str(uuid.uuid4())),query)
+        work = dict(id=str(uuid.uuid4()),title='Review',report_id=str(uuid.uuid4()),state='running',
+                    reported_at='2027-01-02T00:00:00Z',lots=[])
+        answer = dict(actions=[],items=[],work=work)
+        exchange['task_receipt']('tasks',query,answer)
+        for invalid in [dict(work=True,cursor=str(uuid.uuid4())),dict(work=1)]:
+            with self.assertRaises(ValueError):
+                exchange['task_request']('tasks',invalid)
+        with self.assertRaises(ValueError):
+            exchange['task_receipt']('tasks',query,dict(answer,work=dict(work,lots=[{}])))
+
     def test_scoped_guides_and_lot_completion(self):
         exchange = BRIDGE['EXCHANGE']
         query = exchange['task_request']('tasks',dict(guides=True))
