@@ -131,6 +131,48 @@ function voiceOrigin(draft) {
     if (spoken) return typed ? 'mixed' : 'dictated';
 }
 
+// Positions of code and addresses, marked in linear time. Fences follow the message renderer.
+// A backtick span closes on a run of the same length. Left open, it covers its line, or the rest
+// of the text from three backticks.
+function guardedText(value) {
+    const guarded = new Uint8Array(value.length);
+    const guard = (from,to) => guarded.fill(1,from,to);
+    const runs = [...value.matchAll(/`+/g)], closing = new Map(), later = new Map();
+    for (let i=runs.length-1; i>=0; i--) {
+        closing.set(runs[i].index,later.get(runs[i][0].length));
+        later.set(runs[i][0].length,runs[i]);
+    }
+    let at = 0, covered = 0, fence = null, run = 0;
+    // The capture keeps line breaks, so that offsets stay exact.
+    for (const [i,line] of value.split(/(\r\n?|\n)/).entries()) {
+        const start = at, end = at += line.length;
+        if (i%2) continue;
+        if (fence) {
+            guard(start,end);
+            if (fence.test(line)) fence = null;
+            continue;
+        }
+        const open = start >= covered && /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+        if (open && !(open[1][0]==='`' && open[2].includes('`'))) {
+            fence = new RegExp('^\\s*'+open[1][0]+'{'+open[1].length+',}\\s*$');
+            guard(start,end);
+            continue;
+        }
+        if (/^(?: {4}|\t)/.test(line)) guard(start,end);
+        for (; run<runs.length && runs[run].index<end; run++) {
+            const tick = runs[run], length = tick[0].length, close = closing.get(tick.index);
+            if (tick.index < covered) continue;
+            if (close && (length >= 3 || close.index < end)) covered = close.index+length;
+            else covered = length >= 3 ? value.length : end;
+            guard(tick.index,covered);
+        }
+    }
+    // Line breaks inside a fence stay unmarked; no word contains one.
+    for (const token of value.matchAll(/\S+/g))
+        if (token[0].includes('://')) guard(token.index,token.index+token[0].length);
+    return guarded;
+}
+
 // First dictated word or phrase that differs from a known name only by case, accents, spaces, hyphens
 // or a final "ie" heard as "y" (Foxy for Foxie). Names with other delimiters and names sharing a spelling
 // are left out. Only value[from,to] is searched. Code, addresses, paths and identifiers are never offered.
@@ -146,7 +188,7 @@ function voiceTerm(value, from, to, names) {
     if (!spellings.size) return null;
     // A heard "ie" is one character longer than its key. No longer phrase can match.
     const longest = Math.max(...[...spellings.keys()].map(key => key.length))+1;
-    const guarded = [...value.matchAll(/```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*(?:`|$)|^(?: {4}|\t).*|\S*:\/\/\S*/gm)];
+    const guarded = guardedText(value);
     const words = [...value.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
         .filter(word => word.index >= from && word.index+word[0].length <= to);
     for (let first = 0; first < words.length; first++) {
@@ -161,7 +203,7 @@ function voiceTerm(value, from, to, names) {
             const name = spellings.get(sounds(folded));
             if (!name || known.includes(word)) continue;
             if (/[_@./\\#-]$/.test(value.slice(0,at)) || /^(?:[_@/\\-]|\.[\p{L}\p{N}])/u.test(value.slice(end))) continue;
-            if (guarded.some(zone => at < zone.index+zone[0].length && end > zone.index)) continue;
+            if (guarded.subarray(at,end).includes(1)) continue;
             return {at,end,word,name};
         }
     }

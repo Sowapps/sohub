@@ -19,6 +19,13 @@ assert.equal(term('Ouvre sohub',[]),null);
 assert.equal(term('sohub puis suite',['SoHub'],6),null);
 for (const value of ['`sohub`','```\nsohub\n```','    sohub','/srv/sohub','sohub.js','a@sohub','mon_sohub','https://x.test/?q=sohub'])
     assert.equal(term(value,['SoHub']),null,value);
+// Tilde and longer fences, longer inline runs, and spans left open.
+for (const value of ['~~~\nsohub\n~~~','````md\n```\nsohub\n```\n````','~~~\r\n```\r\nsohub','``a ` sohub``','``sohub','Voir ```\nsohub'])
+    assert.equal(term(value,['SoHub']),null,value);
+for (const value of ['~~~\ncode\n~~~\nsohub','````\n```\ncode\n```\n````\nsohub','``a ` b`` sohub','``ouvert\nsohub']) {
+    const after = term(value,['SoHub']);
+    assert.equal(after?.at,value.lastIndexOf('sohub'),value);
+}
 assert.equal(term('Demande à Foxy.',[undefined,'Foxie']).name,'Foxie');
 assert.equal(term('Demande à Foxie.',['Foxy']).name,'Foxy');
 assert.equal(term('Demande à Foxy.',['SoHub']),null);
