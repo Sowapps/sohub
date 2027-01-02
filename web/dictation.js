@@ -138,7 +138,13 @@ function guardedText(value) {
     const guarded = new Uint8Array(value.length);
     const guard = (from,to) => guarded.fill(1,from,to);
     let at = 0, covered = 0, fence = null, ticks = [];
+    let paragraph = 0, structured = false;
     function pair() {
+        // A pipe can split a table into independent inline scopes. Keep the
+        // whole ambiguous paragraph literal instead of guessing its cells.
+        if (structured) guard(paragraph,at);
+        structured = false;
+        paragraph = at;
         const later = new Map();
         for (let i=ticks.length-1; i>=0; i--) {
             ticks[i].close = later.get(ticks[i].length);
@@ -174,10 +180,14 @@ function guardedText(value) {
         // A title, list item, quote or rule is a block of its own; a blank line only ends one.
         const alone = /^(?:#{1,6}\s+.|\s*(?:[-*+]|\d{1,6}[.)])\s+.|> |\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(line);
         if (alone || !line.trim()) pair();
+        if (line.includes('|')) {
+            paragraph = Math.min(start,paragraph);
+            structured = true;
+        }
         let escape = -1;
         for (const {0:text,index} of line.matchAll(/\\+|`+/g)) {
             if (text[0] === '\\') escape = text.length%2 ? index+text.length : -1;
-            else ticks.push({index:start+index,length:text.length,escaped:index===escape,end});
+            else ticks.push({index:start+index,length:text.length,escaped:index===escape && text.length===1,end});
         }
         if (alone) pair();
     }
