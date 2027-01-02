@@ -149,6 +149,7 @@ final readonly class Api
         }
         if (preg_match('~^/api/v([0-9]+)/([a-z0-9_.]+)\.v([0-9]+)$~D', $path, $parts)) {
             $knownNames = array_map(static fn ($op) => $op->operation(), Operation::cases());
+            $knownNames[] = 'features.list';
             if ($parts[1] !== (string) Operation::PROTOCOL || in_array($parts[2], $knownNames, true)) {
                 throw new Fault('unsupported_version', 400, 'Unsupported protocol or operation version.');
             }

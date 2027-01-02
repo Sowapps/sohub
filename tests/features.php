@@ -6,6 +6,7 @@ use Sowapps\SoHub\Protocol\Operation;
 
 (static function () use ($f) {
     $items = $f->api('phone', 'features.list.v1', 200)['result']['items'];
+    $f->api('phone', 'features.list.v2', 400, code:'unsupported_version');
     $all = [];
     foreach ($items as $item) {
         $f->check(!isset($item['access']), 'One compact summary per feature');
@@ -21,5 +22,7 @@ use Sowapps\SoHub\Protocol\Operation;
     $f->sql("DELETE FROM allowed_operation WHERE context_id=? AND operation='messages.send'", [$f->id('phone')]);
     $partial = $f->api('phone', 'features.list.v1?feature=messages', 200)['result']['items'][0];
     $f->check($partial['status'] === 'partial' && !$partial['access'][0]['allowed'], 'Withdrawal affects one part');
+    $forms = $f->api('phone', 'features.list.v1?feature=interactions', 200)['result']['items'][0];
+    $f->check($forms['reasons'] === ['unsupported', 'permission_required'], 'Report each distinct constraint');
     $f->sql("INSERT INTO allowed_operation VALUES (?, 'messages.send', 1)", [$f->id('phone')]);
 })();

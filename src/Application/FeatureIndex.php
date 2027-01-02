@@ -93,7 +93,10 @@ final readonly class FeatureIndex
         $missing = array_filter($access);
         $status = !$missing ? 'available' : (count($missing) === count($access) ? 'unavailable' : 'partial');
         $item = ['feature'=>$feature, 'status'=>$status];
-        if ($missing) $item['reason'] = count(array_unique($missing)) > 1 ? 'multiple' : reset($missing);
+        if ($missing) {
+            $item['reason'] = reset($missing);
+            if (count(array_unique($missing)) > 1) $item['reasons'] = array_values(array_unique($missing));
+        }
         if ($detail) {
             foreach ($access as $key => $reason) {
                 $item['access'][] = ['name'=>$key, 'allowed'=>$reason === null] + ($reason ? ['reason'=>$reason] : []);
