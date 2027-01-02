@@ -65,7 +65,7 @@ use Sowapps\SoHub\Protocol\{DocumentPage,Operation};
             && $first['sha256']===$file->digest && base64_decode($first['data_base64'],true)
                 .base64_decode($last['data_base64'],true)===$bytes,'Opaque document recovered across two pages');
         $set(false);
-        $rpc($token,$op,$next,400);
+        $refused($next);
         $f->check($tool($token,Operation::Message,['message_id'=>$message])['content']['text']==='Opaque attachment',
             'Text remains readable without document access');
         $issuer->revoke($client,$token);

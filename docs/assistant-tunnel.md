@@ -63,7 +63,13 @@ with a tool count or protocol error when available. Starting the bridge clears
 that snapshot. A discovery challenge before login is expected. A token success
 followed by a local 400 never reached the application. An upstream 401 needs
 a grant check. An empty successful catalogue is distinct from a missing probe.
-Even five tools returned to the provider do not prove availability in a Dot.
+The current catalogue includes the read-only feature index and compatible
+operations, including restricted ones. A provider with an old cache may
+need one tool refresh after upgrading. A grant change needs no refresh.
+Diagnostics also recognize the older five and seven tool lists during
+migration. Never infer a grant, a wake or a reply from a tool count.
+[Check the current rights](spec/current/access.md#feature-discovery)
+before asking the owner to intervene.
 
 Local discovery is a fixed projection for this public client. There is no
 dynamic registration, browser route or general forwarding. The bridge

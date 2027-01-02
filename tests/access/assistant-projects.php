@@ -14,7 +14,7 @@ use Sowapps\SoHub\Protocol\Operation;
     $trial = fn ($id) => $f->sql('INSERT INTO assistant_project_trial (project_id,expires_at)
         VALUES (?,?) RETURNING id',[$id,$until])->fetchColumn();
     $trial($declare('Outside',$f->id('away'),$f->id('foreign')));
-    $f->check(!in_array($read->tool(),$visible(),true),'Another organization grants nothing');
+    $f->check(in_array($read->tool(),$visible(),true) && $rpc($token,$read)['isError'],'Another organization grants nothing');
     $admin = new \Sowapps\SoHub\Infrastructure\AssistantProjectAdmin($store);
     $deny(fn () => $admin->run(['identify',$client,$phone]));
     $identity = $admin->run(['identify',$client,$phone,$cloud->source]);
@@ -27,8 +27,8 @@ use Sowapps\SoHub\Protocol\Operation;
     $service = $listing[0]['services'][0];
     $f->check(count($listing)===1 && $listing[0]['name']==='Disposable' && $service['name']==='Search'
         && $service['state']==='degraded' && strtotime($service['observed_at'])<time()
-        && !isset($listing[0]['trial']) && !in_array($act->tool(),$visible(),true),'Dated state without action');
-    $rpc($personal['access_token'],$read,[],400);
+        && !isset($listing[0]['trial']) && in_array($act->tool(),$visible(),true) && $rpc($token,$act)['isError'],'Dated state without action');
+    $f->check($rpc($personal['access_token'],$read)['isError'], 'Other grant refused');
     $deny(fn () => $f->registry->call($f->id('phone'),$read,(object)[]));
     $other = $declare('Read only',$org,$actor);
     $target = $publish('trial',$project,$expiry)['trial'];
@@ -80,7 +80,6 @@ use Sowapps\SoHub\Protocol\Operation;
     $publish('withdraw',$project);
     $f->check(array_column($tool($token,$read)['items'],'id')===[$other],'Withdraw just one project');
     $f->sql("UPDATE assistant_project SET expires_at=now()-interval '1 minute' WHERE id=?",[$other]);
-    $rpc($token,$act,$change,400);
-    $rpc($token,$read,[],400);
+    $f->check($rpc($token,$act,$change)['isError'] && $rpc($token,$read)['isError'], 'Expired offer refused');
     $f->sql('DELETE FROM assistant_project WHERE consent_id=?',[$cloud->delegation]);
 })();

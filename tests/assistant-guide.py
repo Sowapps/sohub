@@ -49,9 +49,12 @@ class Guide(unittest.TestCase):
         refreshed = {**TOOLS,'refresh_token':dict(status=200,at=11)}
         self.assertEqual(step(READY,account,refreshed),'tools')
         self.assertEqual(step(READY,account,{**refreshed,'tools/list':dict(status=200,personal=True,at=12)}),'reply')
+        stable = {'tools/list':dict(status=200,stable=True,at=12)}
+        self.assertEqual(step(READY,account,stable),'reply')
         grant['wake'] = 'expired'
         self.assertEqual(step(READY,account,TOOLS),'renew')
         grant['peer'] = 'granted'
+        self.assertEqual(step(READY,account,stable),'renew')
         self.assertEqual(step(READY,account,TOOLS),'blocked')
         self.assertEqual(step(READY,account,{'tools/list':dict(status=200,with_peers=True,at=12)}),'renew')
 

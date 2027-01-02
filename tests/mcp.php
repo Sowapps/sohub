@@ -40,7 +40,7 @@ $ready = ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'];
 $post($ready, 404, $legacy, 'other');
 $f->check($post($ready, 202, $legacy)[0] === null, 'Empty legacy notification response');
 $legacyTools = $post($listing, 200, $legacy)[0]['result']['tools'];
-$f->check(count($legacyTools) === 7
+$f->check(in_array('sohub_1_features_list_v1', array_column($legacyTools,'name'), true)
     && !array_diff(['sohub_1_messages_reactions_v1', 'sohub_1_messages_react_v1'], array_column($legacyTools, 'name')),
     'Legacy discovery includes reaction tools on a two-way conversation');
 $args = ['name' => 'sohub_1_devices_list_v1', 'arguments' => ['limit' => 2]];
@@ -76,7 +76,7 @@ $f->check($unsupported['code'] === -32022 && count($unsupported['data']['support
 $listing['params'] = ['_meta' => $meta + ['io.modelcontextprotocol/clientInfo' => $client]];
 $listHeaders = ['HTTP_MCP_PROTOCOL_VERSION' => '2026-07-28', 'HTTP_MCP_METHOD' => 'tools/list'];
 $f->check($post($listing, 200, $listHeaders)[0]['result']['tools'] === $legacyTools, 'Stable catalog');
-$f->check(count($post($listing, 200, $listHeaders, 'limited')[0]['result']['tools']) === 1, 'Scoped catalog');
+$f->check($post($listing, 200, $listHeaders, 'limited')[0]['result']['tools'] === $legacyTools, 'Stable catalog despite limited rights');
 foreach (['server/discover' => 200, 'nonexistent' => 404] as $method => $status) {
     $response = $post(['method' => $method] + $listing, $status, ['HTTP_MCP_METHOD' => $method] + $listHeaders)[0];
     $f->check($status === 404 ? $response['error']['code'] === -32601
@@ -86,7 +86,7 @@ $badArgs = $call;
 $badArgs['params']['arguments']['limit'] = '2';
 $f->check($post($badArgs, 200, $headers)[0]['result']['isError'], 'Operation input error is a tool error');
 $f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'devices.list'", [$f->id('phone')]);
-$f->check($post($call, 400, $headers)[0]['error']['code'] === -32602, 'Cached tool no longer usable');
+$f->check($post($call, 200, $headers)[0]['result']['isError'], 'Cached tool remains known but access is refused');
 $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)", [$f->id('phone')]);
 
 $f->sql("INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?, 1, 30)", [$f->id('mcp-budget')]);

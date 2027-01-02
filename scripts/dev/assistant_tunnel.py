@@ -242,7 +242,8 @@ def outcome(path, status, stage, body, method=None, grant=None):
                      and isinstance(tool.get('name'), str)}
             complete = len(tools)==len(names) and 'nextCursor' not in result
             event.update(method='tools/list', tools=len(tools), personal=complete and names==PERSONAL,
-                         with_peers=complete and names==WITH_PEERS)
+                         with_peers=complete and names==WITH_PEERS,
+                         stable=complete and WITH_PEERS | {'sohub_1_features_list_v1'} <= names)
         if isinstance(error, dict) and type(error.get('code')) is int:
             event['error'] = error['code']
     return event

@@ -12,6 +12,14 @@ this interface only. Resource visibility, local controls and event delivery
 need separate evidence. [Coverage](../../../tests/features.php) checks every
 operation, a partial grant and refusal to query another actor.
 
+For remote MCP, call `sohub_1_features_list_v1` with `{}` or
+`{"feature":"agents"}`. The [transport](../../../src/Http/Mcp/Transport.php)
+lists the same compatible tools and schemas across changes to permissions
+on the same connection. Presence in the list does not confer any grant.
+A known operation refused by the registry returns a tool error. A selector
+outside the interface remains unknown. See the [tunnel journey](../../../tests/assistant-journey.py)
+and [withdrawal](../../../tests/access/assistant-withdrawal.php).
+
 ## Identity and consent
 
 The account owner may [label a shared connection](../../assistant-identity.md)

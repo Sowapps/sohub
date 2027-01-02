@@ -55,8 +55,9 @@ $rpc = static function (string $token, ?Operation $op=null, array $input=[], int
     return json_decode($response->getContent() ?: '{}',true,flags:JSON_THROW_ON_ERROR)['result'] ?? [];
 };
 $tools = array_column($rpc($token)['tools'],'name');
-$f->check($tools===array_map(fn ($op)=>$op->tool(),[Operation::Send,Operation::History,Operation::Message,
-    Operation::Inbox,Operation::Receive,Operation::Peers,Operation::PeerSend]),'Only explicitly selected operations');
+$f->check($rpc($personal['access_token'])['tools'] === $rpc($token)['tools']
+    && in_array('sohub_1_features_list_v1',$tools,true)
+    && !in_array(Operation::Devices->tool(),$tools,true), 'Compatible tools independent of grant');
 $tool = static function ($token,$op,$args=[]) use ($rpc) {
     $result = $rpc($token,$op,$args);
     if (!isset($result['structuredContent']['result'])) throw new RuntimeException('Unexpected tool failure '.$op->value);
@@ -111,7 +112,7 @@ $f->check($latest()['latest']==='multiple replies','A separate follow-up cannot 
 $f->check(count($f->registry->dialogues($f->id('phone'))['items'])===1,'Owner can inspect the grant');
 
 $textSchema = $rpc($token)['tools'][0]['inputSchema']['properties']['input']['properties']['content'];
-$f->check(array_keys($textSchema['properties'])===['type','version','text'],'Only plain text advertised');
+$f->check(isset($textSchema['properties']['form']) && !isset($textSchema['properties']['documents']),'Form discoverable independently of rights');
 $stored = $f->registry->view($id)->operations;
 $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)",[$id]);
 $f->check($f->registry->view($id)->operations===$stored,'A stored unrelated operation cannot widen the group');

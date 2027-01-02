@@ -217,6 +217,9 @@ class Boundary(unittest.TestCase):
             ledger = bridge['Observations'](Path(folder)/'observations.json')
             self.assertTrue(proof(names)['personal'])
             self.assertTrue(proof([dict(name=name) for name in bridge['WITH_PEERS']])['with_peers'])
+            stable = [dict(name=name) for name in bridge['WITH_PEERS'] | {'sohub_1_features_list_v1'}]
+            self.assertTrue(proof(stable + [dict(name='extra')])['stable'])
+            self.assertFalse(proof(stable + stable)['stable'])
             self.assertFalse(proof(names)['with_peers'])
             self.assertFalse(proof(names[:-1]+[names[0]])['personal'])
             ledger(proof(names))

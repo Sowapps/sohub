@@ -49,7 +49,9 @@ def step(service, account, observed):
         return 'empty'
     # Events are outside the tools catalogue. Never infer a peer right from a wake.
     expected = {'not selected':'personal', 'granted':'with_peers'}.get(grant.get('peer'))
-    if not expected or listing.get('status') != 200 or listing.get(expected) is not True:
+    if not expected or listing.get('status') != 200:
+        return 'blocked'
+    if listing.get('stable') is not True and listing.get(expected) is not True:
         return 'blocked'
     wake = grant.get('wake')
     if wake in ('expired','no personal subscription','attempts stopped'):

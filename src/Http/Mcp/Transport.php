@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Http\Mcp;
 
-use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Application\{OperationSurface, Registry};
 use Sowapps\SoHub\Http\IdentityProvider;
 use Sowapps\SoHub\Http\RequestBody;
 use Sowapps\SoHub\Protocol\Fault;
@@ -26,7 +26,7 @@ final readonly class Transport
         private array $origins,
         private ?\Sowapps\SoHub\Application\AssistantEvents $events = null,
     ) {
-        $this->tools = new Tools($registry);
+        $this->tools = new Tools($registry, $events);
     }
 
     public function handle(Request $request): Response
@@ -66,8 +66,7 @@ final readonly class Transport
         $this->registry->admit($context);
         $caller = $this->registry->view($context);
         $chat = $caller->channel === 'assistant' && $caller->source;
-        $visible = array_values(array_filter($caller->operations, static fn ($op) => !$op->hostOnly()
-            && (!$op->humanOnly() || ($chat && \Sowapps\SoHub\Application\AssistantRights::supports($op)))));
+        $compatible = OperationSurface::mcp($caller);
         $session = $headers->get('Mcp-Session-Id');
         if ($request->getRealMethod() === 'DELETE' && $headers->get('MCP-Protocol-Version') === Metadata::LEGACY) {
             return new Response('', $session !== null && $this->sessions->close($context, $session) ? 204 : 404);
@@ -142,8 +141,8 @@ final readonly class Transport
                 'events/list','events/subscribe','events/unsubscribe' => $this->events && $chat
                     ? (new EventMethods($this->events))->handle($caller,$method,$params)
                     : throw new RpcError(-32601,'Method not found',$modern ? 404 : 200),
-                'tools/list' => $this->tools->listing($visible, $params, $chat),
-                'tools/call' => $this->tools->call($context, $visible, $params),
+                'tools/list' => $this->tools->listing($compatible, $params, $chat),
+                'tools/call' => $this->tools->call($context, $compatible, $params),
                 default => throw new RpcError(-32601, 'Method not found', $modern ? 404 : 200),
             };
             if ($modern) {

@@ -48,9 +48,10 @@ $foreignWrite = $f->write('foreign-request', 'Private to the other organization'
 $foreignWrite['input']['target']['id'] = $foreignTarget;
 $foreignMessage = $f->api('outsider', Operation::Send->value, 202, $foreignWrite)['result']['id'];
 
-$names = [];
+$names = ['Features'=>\Sowapps\SoHub\Http\Mcp\Tools::FEATURES];
 foreach ([Operation::Send, Operation::History, Operation::Message, Operation::Inbox, Operation::Receive,
-    Operation::Peers, Operation::PeerSend] as $operation) {
+    Operation::Peers, Operation::PeerSend, Operation::Projects, Operation::ProjectTrial, Operation::Document,
+    Operation::Resolve] as $operation) {
     $names[$operation->name] = $operation->tool();
 }
 fixtureReply([

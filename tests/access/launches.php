@@ -34,7 +34,7 @@ $choose=static function ($scope) use ($call) {
 };
 $tools=new Tools($f->registry);
 $allowed=$f->registry->visible($pc);
-$f->check(count($tools->listing($allowed,new stdClass())['tools'])===3,'MCP has exactly three explicit grants');
+$f->check(count($tools->listing($allowed,new stdClass())['tools'])===4,'Discovery metadata accompanies the three launch tools');
 $exact=$choose('target');
 $call(Operation::Launches,[],403,'other');
 $call(Operation::Launch,$exact+['command'=>'run'],400);

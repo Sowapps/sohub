@@ -139,9 +139,12 @@ class AssistantJourney(unittest.TestCase):
     def write(self, **fields):
         return dict(request_id=str(uuid4()), expires_at=self.settings['until'], input=fields)
 
-    def catalogue(self, tokens, operations):
+    def catalogue(self, tokens, peer_access):
         tools = self.rpc(tokens, 'tools/list')['tools']
-        self.assertCountEqual([tool['name'] for tool in tools], [self.names[name] for name in operations])
+        self.assertCountEqual([tool['name'] for tool in tools], self.names.values())
+        items = self.call(tokens, 'Features', {'feature': 'agents'})['items']
+        self.assertEqual(items[0]['status'], 'available' if peer_access else 'unavailable')
+        self.assertTrue(all(right['allowed'] == peer_access for right in items[0]['access']))
 
     def discover(self):
         metadata = self.request(bridge.METADATA)
@@ -155,9 +158,8 @@ class AssistantJourney(unittest.TestCase):
 
     def personal_access(self, tokens):
         self.assertIn('tools', self.rpc(tokens, 'server/discover')['capabilities'])
-        self.catalogue(tokens, PERSONAL)
-        refusal = self.rpc(tokens, 'tools/call', 'Peers', expected=400)
-        self.assertEqual(refusal['error'], {'code': -32602, 'message': 'Unknown tool'})
+        self.catalogue(tokens, False)
+        self.call(tokens, 'Peers', error='forbidden')
         foreign = self.settings['foreign']
         self.call(tokens, 'Message', dict(message_id=self.settings['foreign_message']), error='not_found')
         self.assertEqual(self.call(tokens, 'History', dict(contact_point_id=foreign))['items'], [])
@@ -204,7 +206,7 @@ class AssistantJourney(unittest.TestCase):
         return rotated
 
     def peer_dialogue(self, tokens):
-        self.catalogue(tokens, PERSONAL + ['Peers', 'PeerSend'])
+        self.catalogue(tokens, True)
         peer, = self.call(tokens, 'Peers')['items']
         self.assertEqual(peer['peer_id'], self.settings['peer'])
         thread = dict(dialogue_id=peer['id'])
