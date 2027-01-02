@@ -1,4 +1,16 @@
-# Resume here · 1 January 2027
+# Resume here · 2 January 2027
+
+Check the [r14 candidate](../../docs/governance/releases.md) and
+[day decisions](../../docs/spec/decisions-2027-01-02.md). Compare the
+running revision before using new features. Personal and peer exchanges
+have separate evidence. A successful wake and a linked answer do not
+prove the phone displayed the answer. Preserve the active subscriptions.
+A legacy terminal report still closes the whole operation. Only close it
+after all parallel lots. Do not retry a completed parent. The operator
+reported silent speech loss and unwanted focus. See [mobile work](../../docs/spec/target/mobile.md).
+
+## Previous handover · 1 January 2027
+
 
 Start at [the r13 candidate](../../docs/governance/releases.md).
 Compare the running revision with the candidate before relying on new rights.

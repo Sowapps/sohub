@@ -1,5 +1,21 @@
 # Release scope and deferred work
 
+## v1.3.0-r14 · Day candidate
+
+[Operator decisions](../spec/decisions-2027-01-02.md#approved-outcomes)
+add ten independent outcomes. The r13 baseline of 58/59 now counts as
+58/69 (84%). The implementation reaches 68/69 (99%) with feature discovery,
+a stable compatible catalogue, live access explanations, delivery diagnostics,
+work recovery, short operations, reminders, explicit closure, account
+sections and dictated free text. Individual assistant identity remains
+unproven with shared credentials. No rights change follows from discovery.
+
+Verify live catalogue refresh, the phone display and the real microphone
+independently. The speech service can miss readiness checks under load.
+Retain [focus and speech recovery](../spec/target/mobile.md), message
+retries, vocabulary and better error presentation outside this scope.
+No change to the signed application or stable publication is requested.
+
 ## v1.3.0-r13 · Approved scope
 
 The [night decisions](../spec/decisions-2027-01-01.md#night-review-and-carried-requests)

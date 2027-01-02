@@ -222,7 +222,8 @@ async function reusable(page) {
 async function spoken(page) {
     const report = await page.evaluate(async () => {
         let finish, preview, aborted = false;
-        voiceFields.connect(({signal,onPreview})=>{
+        voiceFields.connect(({signal,onPreview,onReady,onLevel})=>{
+            onReady(); onLevel(6,.5);
             preview = onPreview;
             signal.addEventListener('abort',()=>{aborted=true;});
             return {stop(){},result:new Promise(resolve=>{finish=resolve;})};
@@ -238,6 +239,7 @@ async function spoken(page) {
         fields[0].click();
         preview('Bonjour');
         const visible = text.value;
+        if (fields[0].dataset.state!=='listening' || !fields[0].querySelector('.voiceDetails').textContent.includes('0:06')) throw Error('Missing shared dictation meter');
         text.value = 'Correction';
         text.dispatchEvent(new Event('input'));
         finish('Trop tard');

@@ -253,6 +253,13 @@ Inspect the printed code and configuration changes even if the command succeeds.
 
 ## Repeatable checks
 
+The impact map binds feature discovery and denials to `feature-api`, progress
+and recovery to `work-client`, account layout to `account-page` and field
+dictation to `spoken-input`. Trace their transitive consumers before selecting
+checks. For a speech asset registration the shared HTTP adapter admits only
+the exact insertion and an optional version change. Broader edits need a new
+impact analysis. A full account browser check covers structural style changes.
+
 The `foxie-api` group runs the [private conversation journey](../../tests/assistant-journey.py)
 against disposable PostgreSQL data through both HTTP handlers. It uses no
 provider or network account. Reuse its lost-response case before live qualification.

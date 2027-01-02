@@ -205,7 +205,7 @@ On the local Parakeet TDT 0.6B v3 int8 image, none of the four unspoken endings 
 
 ## Speaking into a field
 
-The [field control](design/champ-r14.html) uses the same short capture
+The [field control](design/micro-r14.html) uses the same short capture
 as reaction comments. Each take lasts up to 20 seconds. The configured
 recognizer receives audio only. Live previews follow the existing setting.
 Each preview replaces just this take. Editing, closing a form, navigating

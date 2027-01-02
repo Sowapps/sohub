@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Dictée intégrée</title>
+<style>
+:root{--ink:#163247;--accent:#056da4;--muted:#547084;--line:#cbdce5;--paper:#fff;--bg:#edf4f8;--wash:#def2ff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#edf5fa;--accent:#91d6ff;--muted:#a6c2d1;--line:#395061;--paper:#172735;--bg:#0e1c27;--wash:#173d53;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.45 system-ui}
+main{max-width:480px;margin:4vh auto;padding:16px}article{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:14px}small{color:var(--muted)}b{display:inline-grid;place-items:center;background:var(--wash);color:var(--accent);border-radius:50%;width:36px;height:36px}
+header strong{flex:1}h1{font-size:19px;margin:0 0 6px}p{margin:0 0 18px;font-size:14px;color:var(--muted)}label{font-weight:600;font-size:14px}
+div{position:relative;margin:6px 0 16px}
+input,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;min-height:46px;background:var(--paper);padding:11px}
+input,textarea{display:block;width:100%;padding-right:49px;resize:none}
+button{color:var(--accent);font-weight:600;display:grid;place-items:center;min-width:44px}
+footer button{padding-inline:20px}footer{margin-top:20px}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
+div button{display:grid;place-items:center;position:absolute;right:2px;bottom:2px;background:var(--wash);color:var(--accent);border:0;border-radius:22px;width:44px;min-height:44px;padding:0}
+div button[aria-pressed=true]{position:static;width:156px;background:#ba243a;color:white;margin:6px 0 0 auto;display:flex;justify-content:center;gap:12px}
+div button[aria-pressed=true] svg,div button[aria-pressed=false] span{display:none}
+div button[aria-pressed=true]::before{content:'';background:currentColor;width:14px;height:14px;border-radius:3px}
+div button span:last-child{letter-spacing:2px}
+</style>
+<main><header><b>F</b><strong>Foxie</strong><small>À compléter</small></header>
+<article><h1>Signaler un incident</h1><p>Décris ce que tu as observé dans l’application.</p>
+<label for="sujet">Sujet</label><div><input id="sujet" value="Accès de Foxie"><button aria-label="Dicter le sujet" aria-pressed="false"></button></div>
+<label for="detail">Commentaire</label><div><textarea id="detail" rows="5">Je reçois les réponses sur mon téléphone mais la dictée s’arrête</textarea><button aria-pressed="true" aria-label="Arrêter la dictée"></button></div>
+<footer><small>Exemple interactif<br>Micro simulé</small><button disabled>Envoyer</button></footer></article></main>
+<script>
+for(const button of document.querySelectorAll('div button')){
+button.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>0:06</span><span><svg viewBox="0 0 30 24" style="display:inline;vertical-align:middle;width:36px"><path d="M2 9v6m5-9v12m5-16v20m5-17v14m5-12v10m5-9v8"/></svg></span>'
+button.onclick=()=>{const was=button.ariaPressed==='true';for(const other of document.querySelectorAll('div button')){other.ariaPressed=String(other===button&&!was);other.ariaLabel=other.ariaPressed==='true'?'Terminer la dictée':'Dicter'}}
+}
+</script></html>

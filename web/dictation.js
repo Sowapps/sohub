@@ -145,16 +145,7 @@ function voiceOrigin(draft) {
     const history = document.querySelector('#voiceHistory'), undo = document.querySelector('#voiceUndo');
     undo?.prepend(touch.icon('voiceUndo'));
     let session = null, comment = null, known = 0, live = false;
-    // Keep a single focusable control. Its name says what a tap does. The meter and seconds are visual only.
-    const details = document.createElement('span'), elapsed = document.createElement('span');
-    const meter = document.createElement('span'), finishing = document.createElement('span');
-    details.className = 'voiceDetails';
-    details.setAttribute('aria-hidden','true');
-    meter.className = 'voiceLevel';
-    for (let i = 0; i < 6; i++) meter.append(document.createElement('i'));
-    finishing.textContent = t.dictateFinishing;
-    details.append(elapsed,meter,finishing);
-    button?.append(details);
+    const indicator = composer ? voiceFields.control(button) : null;
 
     // The service can be absent. The button only shows when it answers.
     async function look() {
@@ -176,14 +167,8 @@ function voiceOrigin(draft) {
     function draw() {
         // Red only once the microphone really hears. Words said before would be lost.
         const state = !session ? 'idle' : session.stopped || session.ending ? 'writing' : session.heard ? 'listening' : 'opening';
-        button.dataset.state = state;
+        indicator.show(state);
         if (erase) erase.hidden = state !== 'listening';
-        if (state === 'listening') elapsed.textContent = '0:00';
-        button.setAttribute('aria-pressed',String(['opening','listening'].includes(state)));
-        const label = {idle:t.dictate, opening:t.dictateStop, listening:t.dictateStop, writing:t.dictateWriting}[state];
-        button.title = label;
-        button.setAttribute('aria-label',label);
-        button.disabled = state === 'writing';
         if (active && !blocked) controls();
     }
     // Audio arrives once, but live previews can read the same samples many times.
@@ -197,16 +182,12 @@ function voiceOrigin(draft) {
     }
     // Quick to rise, slow to fall. Count samples across recognition segments, excluding permission and processing time.
     function follow(job) {
-        let level = 0, seconds = 0;
+        let level = 0;
         const step = () => {
             if (session !== job || job.stopped || job.ending) return;
             const heard = Math.floor(job.samples / RATE);
-            if (heard !== seconds) {
-                seconds = heard;
-                elapsed.textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-            }
             level += ((job.level || 0)-level)*(job.level > level ? .35 : .1);
-            button.style.setProperty('--level',level.toFixed(3));
+            indicator.update(heard,level);
             requestAnimationFrame(step);
         };
         step();
@@ -622,7 +603,7 @@ function voiceOrigin(draft) {
     // Synchronous handle for a short comment, or null when the mic is busy.
     // onReady fires once on first audio. The caller owns text limits and
     // insertion, and aborts its signal on dismissal. A preview is the whole take.
-    function short({signal,onReady,onPreview}) {
+    function short({signal,onReady,onPreview,onLevel,onWriting}) {
         if (session || comment || unavailable() || button?.hidden || signal.aborted) return null;
         const job = comment = {cancel:new AbortController(),chat:owner()};
         let resolve, reject, length = 0;
@@ -657,6 +638,7 @@ function voiceOrigin(draft) {
         const complete = ()=>{
             if (job.stopped) return;
             stop(job);
+            onWriting?.();
             const sound = dictationAudio(pcm(chunks,length),RATE);
             chunks.length = 0;
             if (length<=RATE/4) resolve('');
@@ -670,6 +652,7 @@ function voiceOrigin(draft) {
             chunks.push(part);
             length += part.length;
             if (!job.heard) { job.heard = true; onReady?.(); }
+            onLevel?.(Math.floor(length/RATE),job.level || 0);
             if (length>=20*RATE) complete();
             else preview();
         },complete).catch(error=>{
@@ -695,13 +678,11 @@ function voiceOrigin(draft) {
         job.stopped = true;
         clearTimeout(job.timer);
         clearTimeout(job.limit);
-        if (job===session && !job.heard) elapsed.textContent = '0:00';
         for (const track of job.stream?.getTracks() || []) track.stop();
         void job.context?.close().catch(() => {});
     }
     function idle() {
         session = null;
-        button.style.removeProperty('--level');
         draw();
     }
     async function finish(job) {

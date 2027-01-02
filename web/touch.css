@@ -78,23 +78,23 @@ dialog > .handle + :is(.actionHeading,.draftHeading,.messageTitle) :is(h2,time,s
 
 #conversation .primary:not([data-now]) .secondArrow { display: none }
 /* The whole pill stops dictation. It expands only once the microphone delivers audio. */
-#conversation #dictate { color: var(--accent); background: var(--soft); opacity: 1; border-radius: 22px; overflow: hidden }
-#conversation #dictate[data-state=listening] { color: var(--card); background: var(--critical) }
-#conversation #dictate[data-state=opening] { opacity: .5 }
-#conversation #dictate:is([data-state=listening],[data-state=writing]) { width: 156px }
-#dictate:is([data-state=listening],[data-state=writing]) svg, #dictate:is([data-state=idle],[data-state=opening]) .voiceDetails,
-#dictate[data-state=listening] .voiceDetails > :last-child, #dictate[data-state=writing] .voiceLevel { display: none }
+:is(#conversation #dictate,.voiceInput .fieldMic) { color: var(--accent); background: var(--soft); opacity: 1; border-radius: 22px; overflow: hidden }
+:is(#conversation #dictate,.voiceInput .fieldMic)[data-state=listening] { color: var(--card); background: var(--critical) }
+:is(#conversation #dictate,.voiceInput .fieldMic)[data-state=opening] { opacity: .5 }
+:is(#conversation #dictate,.voiceInput .fieldMic):is([data-state=listening],[data-state=writing]) { width: 156px }
+.voiceControl:is([data-state=listening],[data-state=writing]) svg, .voiceControl:is([data-state=idle],[data-state=opening]) .voiceDetails,
+.voiceControl[data-state=listening] .voiceDetails > :last-child, .voiceControl[data-state=writing] .voiceLevel { display: none }
 .voiceDetails { display: flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 15px system-ui; font-variant-numeric: tabular-nums }
 .voiceDetails > :last-child { font-size: 12px }
 .voiceDetails::before { content: ''; width: 14px; height: 14px; border-radius: 3px; background: currentColor }
-#dictate[data-state=writing] .voiceDetails::before { background: none; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50% }
+.voiceControl[data-state=writing] .voiceDetails::before { background: none; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50% }
 .voiceLevel { display: flex; align-items: center; gap: 3px; height: 22px }
 .voiceLevel i { border-radius: 2px; width: 3px; height: 5px; background: currentColor; transform: scaleY(calc(1 + var(--level, 0)*var(--peak, 1))) }
 .voiceLevel i:nth-child(2), .voiceLevel i:nth-child(5) { --peak: 2 }
 .voiceLevel i:nth-child(3) { --peak: 3 }
 @media (prefers-reduced-motion:no-preference) {
-    #conversation #dictate { transition: width .14s ease-out }
-    #dictate[data-state=writing] .voiceDetails::before { animation: syncTurn 1s linear infinite }
+    :is(#conversation #dictate,.voiceInput .fieldMic) { transition: width .14s ease-out }
+    .voiceControl[data-state=writing] .voiceDetails::before { animation: syncTurn 1s linear infinite }
 }
 @media (prefers-reduced-motion:reduce) {
     .voiceLevel i { transform: none; height: 13px; opacity: calc(.35 + .65*var(--level, 0)) }

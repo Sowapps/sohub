@@ -7,6 +7,10 @@ import subprocess as sp
 # A dependency points from changed behavior to affected consumers. A caller of
 # a stable service exercises its own boundary without changing that service.
 CONSUMERS = {
+    'feature-index': {'assistant-content','message-lifetime'},
+    'work-client': {'session-client','lot-progress'},
+    'account-page': {'assistant-consent'},
+    'spoken-input': {'shared-screen'},
     'session-storage': {'session-controls','recovery'},
     'session-link': {'session-controls','draft'},
     'session-controls': {'session-screen','assistant-rights'},
@@ -23,6 +27,10 @@ CONSUMERS = {
     'supervision': {'supervisor-storage'},
 }
 CHECKS = {
+    'feature-index': {'feature-api','session-ports'},
+    'work-client': {'work-client'},
+    'account-page': {'account-page'},
+    'spoken-input': {'spoken-input','version-check'},
     'session-storage': {'session-api'}, 'session-controls': {'session-api'},
     'session-link': {'session-ports'}, 'session-screen': {'session-phone'},
     'lot-progress': {'message-receipts'}, 'session-client': {'session-mcp'},
@@ -37,6 +45,8 @@ CHECKS = {
     'release-version': {'version-check'},
 }
 CATEGORIES = {
+    'feature-api': 'functional', 'work-client': 'functional',
+    'account-page': 'functional', 'spoken-input': 'functional',
     'session-api': 'functional', 'session-phone': 'functional',
     'session-ports': 'integration', 'session-mcp': 'integration',
     'message-receipts': 'functional', 'message-phone': 'functional',
@@ -48,6 +58,10 @@ CATEGORIES = {
 # Restrict where a focused contract can apply. A reason documents each
 # reviewed diff, including the scope of edits in a shared implementation.
 ALLOWED = {
+    'feature-index': r'(?:src/(?:Application/(?:FeatureIndex|OperationSurface|FolderRuns)|Protocol/(?:AccessAdvice|Fault))|tests/(?:features|integrity|mcp|versioning|access/launches))\.php',
+    'work-client': r'(?:scripts/dev/agent|scripts/remote/claude-channel|tests/standalone-channel)\.py|docs/agent\.md|web/live\.js|tests/access/ongoing\.cjs|docs/design/lots-r14\.html',
+    'account-page': r'web/account\.(?:css|php)|docs/design/compte-r14\.html',
+    'spoken-input': r'web/(?:(?:voice-field|dictation|forms|form-schema|manage|folder-runs|trees)\.js|(?:app|touch|thread-drawer)\.css)|src/Http/Web\.php|tests/(?:access/forms-r27|speech-live)\.cjs|docs/design/(?:champ|dictee|micro)-r14\.html',
     # Prefer the specific consumers over the broader, shared PHP adapters.
     'session-storage': r'database/087_session_context\.sql',
     'session-link': r'(?:scripts/link|src/Link/(?:CancelChannel|Cancellation|ContextTarget|HttpsDeliveryTransport|HttpsEndpoint|NativeTranscript|TmuxCancellation|TmuxEditor|TmuxPermission)|tests/cancel)\.php|tests/architecture\.py',
@@ -108,16 +122,28 @@ def validate(files, entries):
     return trace(entry['contract'] for entry in entries.values())
 
 
-def guarded_patch(root, base, head, name):
+def guarded_patch(root, base, head, name, speech=False):
     lines = sp.check_output(['git','diff','--no-ext-diff','--no-textconv','-U0',base,head,'--',name],
                             cwd=root, text=True).splitlines()
     edits = [line for line in lines[4:] if line.startswith(('+','-'))]
+    if speech:
+        return speech_asset_only(edits)
     if name == 'docker/compose.forge.yaml':
         return edits in (['+    SOHUB_EVENT_CALLBACK_ORIGIN: ${SOHUB_EVENT_CALLBACK_ORIGIN:-}'],
                          ['+    SOHUB_EVENT_CALLBACK_DOMAINS: ${SOHUB_EVENT_CALLBACK_DOMAINS:-}'])
     if name == 'web/account.css':
         return edits == ['+.rows .wake { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; }']
     return version_only(name, edits)
+
+
+def speech_asset_only(edits):
+    if len(edits)==4 and version_only('src/Http/Web.php', edits[:2]):
+        edits = edits[2:]
+    anchor = "'dictation.js' => 'text/javascript',"
+    addition = "'voice-field.js' => 'text/javascript', "
+    return (len(edits)==2 and edits[0].startswith('-') and edits[1].startswith('+')
+            and anchor in edits[0] and addition not in edits[0]
+            and edits[0][1:].replace(anchor,addition+anchor,1)==edits[1][1:])
 
 
 def version_only(name, edits):
@@ -140,7 +166,12 @@ def select(root, record, head, changes, documentation, manifest):
         raise ValueError('Unreviewed change or stale impact analysis')
     reasons = validate(files,manifest['paths'])
     for name in files:
-        if manifest['paths'][name]['contract']=='release-version' or name in ('docker/compose.forge.yaml','web/account.css'):
-            if not guarded_patch(root,record['base'],head,name):
+        # A change beyond the single historical rule needs the full account
+        # browser journey in addition to the API and assistant consent checks.
+        if name == 'web/account.css' and manifest['paths'][name]['contract'] == 'account-page':
+            continue
+        speech = name=='src/Http/Web.php' and manifest['paths'][name]['contract']=='spoken-input'
+        if speech or manifest['paths'][name]['contract']=='release-version' or name in ('docker/compose.forge.yaml','web/account.css'):
+            if not guarded_patch(root,record['base'],head,name,speech):
                 raise ValueError('Shared interface requires a new impact analysis')
     return reasons

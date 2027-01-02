@@ -52,10 +52,11 @@ if [[ "$action" == log && $# == 2 && $2 =~ ^[a-zA-Z0-9-]+$ ]]; then
     exit 0
 fi
 case "$action" in
+    feature-api|work-client|spoken-input|account-page) ;;
     session-ports|session-mcp|session-api|session-phone) ;;
     tooling|browser-phone|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft) ;;
     recovery|interactions|archive-core|archive-access[12]|archive-phone|archive-web[1-3]|restore|remote|endurance|inbox|activity|archive|offers|sharing|window|browser|account|codex|claude|outage|permission|terminal|console|peers|pictures) ;;
-    *) echo 'Usage: checks.sh status|review NAME|log RUN|tooling|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft|session-ports|session-mcp|session-api|session-phone|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|browser-phone|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
+    *) echo 'Usage: checks.sh status|review NAME|log RUN|feature-api|work-client|spoken-input|account-page|tooling|message-receipts|message-phone|supervisor-unit|supervisor-integration|version-check|foxie-api|foxie-services|terminal-draft|session-ports|session-mcp|session-api|session-phone|archive[-core|-access1|-access2|-phone|-web1|-web2|-web3]|restore|remote|endurance|inbox|activity|offers|sharing|interactions|recovery|window|browser|browser-phone|account|codex|claude|outage|permission|terminal|console|peers|pictures' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 python3 -IB scripts/dev/authority.py --hook verify
@@ -123,7 +124,7 @@ case "$action" in
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
-    archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft|session-ports|session-mcp|session-api|session-phone)
+    feature-api|work-client|spoken-input|account-page|archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft|session-ports|session-mcp|session-api|session-phone)
         mkdir "$work/source"
         git archive "$revision" | tar -xf - -C "$work/source"
         cd "$work/source"
@@ -190,6 +191,16 @@ pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/p
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
+    feature-api)
+        php tests/access.php --launches ;;
+    work-client)
+        python3 -IB tests/standalone-channel.py
+        SOHUB_BROWSER_ONLY=ongoing php tests/access.php --browser ;;
+    spoken-input)
+        node tests/dictation-edits.cjs
+        node tests/access/forms-r27.cjs
+        SOHUB_BROWSER_ONLY=forms-r27,dictate php tests/access.php --browser ;;
+    account-page) php tests/account.php --browser ;;
     session-api)
         php tests/access.php --window
         php tests/device-guides.php

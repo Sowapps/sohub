@@ -16,6 +16,40 @@ window.voiceFields = (() => {
         }
     }
 
+    // The control knows capture state and sample time only. Text editing
+    // and submission belong to the owning field and form, respectively.
+    function control(button, title = '') {
+        const details = document.createElement('span'), elapsed = document.createElement('span');
+        const meter = document.createElement('span'), finishing = document.createElement('span');
+        details.className = 'voiceDetails';
+        details.setAttribute('aria-hidden','true');
+        meter.className = 'voiceLevel';
+        for (let i = 0; i < 6; i++) meter.append(document.createElement('i'));
+        finishing.textContent = t.dictateFinishing;
+        details.append(elapsed,meter,finishing);
+        button.classList.add('voiceControl');
+        button.append(details);
+        function show(state) {
+            button.dataset.state = state;
+            button.setAttribute('aria-pressed',String(state === 'opening' || state === 'listening'));
+            const label = {idle:t.dictate, opening:t.dictateStop, listening:t.dictateStop, writing:t.dictateWriting}[state];
+            button.title = label;
+            button.setAttribute('aria-label',title ? label+' · '+title : label);
+            button.disabled = state === 'writing';
+            if (state === 'idle' || state === 'opening') {
+                elapsed.textContent = '0:00';
+                button.style.removeProperty('--level');
+            }
+        }
+        function update(seconds,level) {
+            const time = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+            if (elapsed.textContent !== time) elapsed.textContent = time;
+            button.style.setProperty('--level',level.toFixed(3));
+        }
+        show('idle');
+        return {show,update};
+    }
+
     function wrap(field, title, limit = 0) {
         if (!['text','textarea','search'].includes(field.type) || field.readOnly || field.pattern) return field;
         const row = document.createElement('span'), mic = document.createElement('button');
@@ -25,19 +59,14 @@ window.voiceFields = (() => {
         mic.type = 'button';
         mic.className = 'fieldMic';
         mic.append(document.querySelector('#fieldMicrophone').content.cloneNode(true));
-        function display(listening, message = '') {
-            mic.setAttribute('aria-label',(listening ? t.dictateStop : t.dictate)+' · '+title);
-            mic.setAttribute('aria-pressed',String(listening));
-            status.textContent = message;
-        }
-        display(false);
+        const indicator = control(mic,title);
         if (field.parentNode) field.replaceWith(row);
         row.append(field,mic,status);
         let recording;
         mic.onclick = async () => {
             if (recording) {
                 recording.stop();
-                mic.disabled = true;
+                indicator.show('writing');
                 status.textContent = t.dictateWriting;
                 return;
             }
@@ -73,9 +102,15 @@ window.voiceFields = (() => {
                 try { field.dispatchEvent(new Event('input',{bubbles:true})); }
                 finally { inserting = false; }
             }
-            recording = capture({signal:cancel.signal,onPreview:insert});
-            if (!recording) return display(false,t.dictateAbsent);
-            display(true);
+            status.textContent = '';
+            indicator.show('opening');
+            recording = capture({signal:cancel.signal,onPreview:insert,onLevel:indicator.update,
+                onReady:()=>indicator.show('listening'),onWriting:()=>indicator.show('writing')});
+            if (!recording) {
+                indicator.show('idle');
+                status.textContent = t.dictateAbsent;
+                return;
+            }
             field.addEventListener('input',()=>{ if (!inserting) cancel.abort(); },{signal:cancel.signal});
             const check = setInterval(()=>{ if (!valid()) cancel.abort(); },200);
             try {
@@ -89,12 +124,12 @@ window.voiceFields = (() => {
                 const warning = !cancel.signal.aborted && status.textContent !== t.dictateWriting ? status.textContent : '';
                 cancel.abort();
                 recording = null;
-                mic.disabled = false;
-                display(false,warning);
+                indicator.show('idle');
+                status.textContent = warning;
             }
         };
         field.addEventListener('focus',()=>{field.dataset.voiceCaret='1';});
         return row;
     }
-    return {connect,available,wrap};
+    return {connect,available,control,wrap};
 })();

@@ -1,6 +1,6 @@
 # Visual system · proposal
 
-[Field voice](champ-r14.html) pairs one persistent text surface and a fixed-size microphone or stop control. Reserve the trailing edge inside the field so the text never crosses the control. No microphone on a secret.
+[Field voice](micro-r14.html) reuses the conversation microphone, elapsed time, stop control, audio level and processing state. Reserve the trailing edge for the idle button. Move the expanded control below the input so words stay visible. No microphone on a secret.
 
 [Account](compte-r14.html) uses a neutral inset for editing and separate rows for permissions. The final outlined warning withdraws a connection.
 

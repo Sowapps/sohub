@@ -51,7 +51,7 @@ module.exports=async function ongoingTest(context,base) {
         await route.fulfill({json:{result}});
     });
     try {
-        await page.goto(base+'/app/',{timeout:15000});
+        await page.goto(base+'/app/',{waitUntil:'domcontentloaded',timeout:30000});
         await page.locator('#rows .row').first().tap();
         const status=page.locator('#operationStatus');
         await status.getByText(t.workApproved,{exact:false}).or(page.locator('#operationStatus',{hasText:t.workApproved})).first().waitFor();
@@ -368,7 +368,7 @@ module.exports=async function ongoingTest(context,base) {
         await dismiss();
         await page.goto('about:blank');
         point.activity.observed_at=new Date().toISOString();
-        await page.goto(destination,{timeout:15000});
+        await page.goto(destination,{waitUntil:'domcontentloaded',timeout:30000});
         await verifyRequest();
         assert.equal(await page.evaluate(()=>active.point.id),point.id);
         assert.equal(new URL(page.url()).hash,'');

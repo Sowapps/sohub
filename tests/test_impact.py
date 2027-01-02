@@ -14,8 +14,17 @@ assert set(trace(['assistant-storage'])) == {'foxie-api','foxie-services','resto
 assert set(trace(['assistant-transport'])) == {'foxie-services'}
 assert set(trace(['supervision'])) == {'supervisor-unit','supervisor-integration'}
 assert set(trace(['draft'])) == {'terminal-draft'}
+assert {'account-page','foxie-api','foxie-services'} <= set(trace(['account-page']))
+assert {'spoken-input','version-check','session-phone','message-phone'} <= set(trace(['spoken-input']))
+assert {'work-client','session-mcp','message-receipts'} <= set(trace(['work-client']))
+assert {'feature-api','session-ports','foxie-api'} <= set(trace(['feature-index']))
+assert not re.fullmatch(impact['ALLOWED']['spoken-input'], 'src/Http/AccountSite.php')
 assert set(trace(['release-version'])) == {'version-check'}
 assert set(trace(impact['ALLOWED'])) == impact['CATEGORIES'].keys() - {'manifest'}
+asset = "'dictation.js' => 'text/javascript',"
+with_voice = "'voice-field.js' => 'text/javascript', "+asset
+assert impact['speech_asset_only'](['-'+asset,'+'+with_voice])
+assert not impact['speech_asset_only'](['-'+asset,'+'+with_voice+'extra'])
 validate = impact['validate']
 for name, expected in {
     'database/087_session_context.sql': {'restore','session-api','session-phone'},
