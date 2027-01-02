@@ -10,6 +10,22 @@ use stdClass;
 /** Validate a sender's measured total against authored reports, never a partial reader page. */
 final class LotProgress
 {
+    /** Latest snapshot per measured position, including simultaneous completions. */
+    public static function snapshots(array $prior): array
+    {
+        $lots = [];
+        foreach ($prior as $entry) {
+            $completed = $entry['completed_lot_id'] ?? null;
+            unset($entry['completed_lot_id']);
+            if ($completed && isset($lots[$completed])) {
+                $lots[$completed] = ['state'=>'completed','report_id'=>$entry['report_id'],
+                    'reported_at'=>$entry['reported_at']] + $lots[$completed];
+            }
+            $lots[$entry['id']] = $entry;
+        }
+        return array_values($lots);
+    }
+
     public static function check(stdClass $report, array $prior, ?array $plan): void
     {
         $lot = $report->lot ?? null;

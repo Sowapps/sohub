@@ -8,6 +8,7 @@ use Sowapps\SoHub\Protocol\Operation;
 (function () use ($f,$call,$tool,$key,$registration,$simulate,$text,$decision,$planOf,$go,$enabled,$phonePoint): void {
     $instance = $f->id('work.instance');
     $agent = $call(Operation::Register, ['instance'=>$instance]+$registration,bearer:$key);
+    $recover = fn ($session) => $tool($session,Operation::Tasks,['work'=>true])['structuredContent']['result'];
     $room = $agent['contact_point_id'];
     $scope = ['contact_point_id'=>$room];
     $to = ['target'=>['kind'=>'contact_point','id'=>$room]];
@@ -75,12 +76,18 @@ use Sowapps\SoHub\Protocol\Operation;
     $call(Operation::Send,['in_reply_to'=>$id,'content'=>$running],404);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$id]);
     $f->check($current()===null,'An old approval without progress disappears');
+    $empty = ['actions'=>[],'items'=>[],'work'=>null];
+    $f->check($recover($agent['credential'])===$empty,'An approval is not a commitment');
+    $f->check($tool($agent['credential'],Operation::Tasks,['work'=>true,'guides'=>true])['isError'],
+        'Work cannot be mixed with other reads');
     $report = $reply($running,'start',$id);
     $f->check(!$report['isError'] && $reply($running,'start',$id)===$report,'A lost progress acknowledgement is repeatable');
     $f->check($f->sql('SELECT isfinite(expires_at) FROM message WHERE id=?',
         [$report['structuredContent']['result']['id']])->fetchColumn(), 'Operation reports remain bounded');
     $f->check($reply($progress('waiting'),'start',$id)['isError'],'A replay cannot change the report');
     $f->check($current()===null,'An incoming report remains hidden until receipt');
+    $f->check($recover($agent['credential'])['work']['id']===$id && $recover($enabled['credential'])===$empty,
+        'Only the current author can recover a pending report');
     $accept();
     $f->check($current()==$base+$running['operation'],'A received report restores the exact approved plan');
     $other = $call(Operation::History,$scope,actor:'other');
@@ -127,21 +134,28 @@ use Sowapps\SoHub\Protocol\Operation;
     $accept();
     $f->check($current()==$base+['state'=>'waiting','label'=>'Review'],'A linked preview cannot replace the running operation');
     $done = $progress('completed',['percent'=>100,'lot'=>$second]);
-    $final = $reply($done,'finish',$id);
-    $f->check(!$final['isError'] && $reply($done,'finish',$id)===$final && $reply($running,'restart',$id)['isError'],
+    // Same live binding after the session credential rotates as in refreshDriver.
+    $replacement = 'sh_'.bin2hex(random_bytes(32));
+    $f->sql("UPDATE managed_credential SET fingerprint=? WHERE context_id=?", [hash('sha256',$replacement),$agent['id']]);
+    $tool($agent['credential'],Operation::Send,['request_id'=>$f->id('work.retired'),'expires_at'=>$f->ids['write_time'],
+        'input'=>['content'=>$done,'in_reply_to'=>$id]],401);
+    $restored = $recover($replacement)['work'];
+    $f->check($restored['id']===$id && $restored['state']==='waiting','Retired author cannot change the active operation');
+    $final = $reply($done,'finish',$id,$replacement);
+    $f->check(!$final['isError'] && $reply($done,'finish',$id,$replacement)===$final && $reply($running,'restart',$id,$replacement)['isError'],
         'A reply-only session can finish once, including a safe retry');
     $accept();
     $closed = $call(Operation::History,$scope+['limit'=>1]);
     $f->check($closed['ongoing']===null && $closed['items'][0]['content']['operation']==$done['operation'],
         'Closing a tagged operation preserves the final lot in history');
-    $f->check($current()===null && !$reply($card,'next',$request['id'])['isError'],'Completion frees the next proposal');
+    $f->check($current()===null && !$reply($card,'next',$request['id'],$replacement)['isError'],'Completion frees the next proposal');
     $accept();
 
     $start = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->check($current()==['id'=>$start['id'],'pending'=>true]+$opening['operation'],'A device can declare its own operation');
     $call(Operation::Send,$to+['content'=>$opening],409);
     $simulate($start,$instance,$key);
-    $f->check($reply($done,'spoof',$start['id'])['isError'],'The recipient cannot complete the device operation');
+    $f->check($reply($done,'spoof',$start['id'],$replacement)['isError'],'The recipient cannot complete the device operation');
     $cancelled = $call(Operation::Send,['in_reply_to'=>$start['id'],'content'=>$progress('cancelled')],202);
     $simulate($cancelled,$instance,$key);
     $f->check($current()===null,'Cancellation hides the summary without reviving older work');
@@ -155,16 +169,26 @@ use Sowapps\SoHub\Protocol\Operation;
     $simulate($begin,$instance,$key);
     $update = fn ($body,$status=202) => $call(Operation::Send,['in_reply_to'=>$begin['id'],'content'=>$body],$status);
     $update($measured($second,2,'running',0));
+    for ($i=0;$i<6;$i++) $update($measured($second,2,'running',0));
+    $small = $call(Operation::History,$scope+['limit'=>5]);
+    $f->check(count($small['items'])===5 && array_column($small['work']['lots'],'id')===[$first['id'],$second['id']]
+        && !in_array($begin['id'],array_column($small['items'],'id'),true),
+        'A five-message view recovers both measured lots outside pagination');
     $update($progress('completed',['percent'=>100]),400);
     $update($progress('running',['percent'=>95,'lot'=>$second]),400);
     $update($measured($first,1,'completed',100,'completed'),400);
     $update($measured($second,1,'completed',50),400);
-    $update($measured($first,1,'completed',50));
+    $completion = $update($measured($first,1,'completed',50));
+    $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$completion['id']]);
+    $f->check(array_column($call(Operation::History,$scope)['work']['lots'],'state')===['completed','running'],
+        'An expired delivery does not undo the committed lot state');
     $f->check($current()['state']==='running' && $current()['lot']['state']==='completed',
         'Explicit lot closure preserves the plan and the concurrent lot');
     $update($measured($first,1,'running',50),400);
     $update($measured($second,2,'completed',100));
-    $update($progress('completed',['percent'=>100]));
+    $ending = $update($progress('completed',['percent'=>100]));
+    $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$ending['id']]);
+    $update($progress('running'),409);
     $f->check($current()===null,'The final explicit plan closure releases the pair');
     $expired = $call(Operation::Send,$to+['content'=>$opening],202);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$expired['id']]);

@@ -49,6 +49,7 @@ final class ActionContract
             $filter = $op === Operation::Actions ? $target : [];
             return self::object($filter + $task + ['action_id'=>self::UUID,'cursor'=>self::UUID]
                 + ($filter ? ['original_request_id'=>self::UUID] : ['message_id'=>self::UUID,
+                    'work'=>['const'=>true,'description'=>'Recover this session’s open work and parallel lots only.'],
                     'guides'=>['const'=>true,'description'=>'Read adopted plan and night guides only. No task or authority.']]),
                 array_keys($filter));
         }
@@ -92,7 +93,7 @@ final class ActionContract
                 'next_cursor'=>self::UUID,
             ] + ($op === Operation::Actions ? ['preview_task'=>self::object($summary),'preview'=>self::object([
                 'task_id'=>self::UUID,'message_id'=>self::UUID,'created_at'=>self::TIME,'form'=>Form::schema(),
-            ])] : ['guides'=>['type'=>'array','maxItems'=>2,'items'=>self::object([
+            ])] : ['work'=>WorkProgress::authored(),'guides'=>['type'=>'array','maxItems'=>2,'items'=>self::object([
                 'module'=>['enum'=>['plans','night']],'version'=>self::REVISION,
                 'text'=>self::object(['en'=>['type'=>'string'],'fr'=>['type'=>'string']]),
             ])]]), ['actions','items']);
@@ -103,7 +104,7 @@ final class ActionContract
     public static function check(Operation $op, stdClass $write): void
     {
         if (!$op->writes()) {
-            if (isset($write->guides) && count((array)$write)!==1) throw Fault::invalid();
+            if ((isset($write->guides) || isset($write->work)) && count((array)$write)!==1) throw Fault::invalid();
             if (isset($write->message_id) && !isset($write->task_id)) throw Fault::invalid();
             if (count(array_intersect(['action_id','task_id','cursor','original_request_id'],array_keys((array)$write))) > 1) throw Fault::invalid();
             return;

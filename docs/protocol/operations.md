@@ -78,6 +78,17 @@ A report of `completed`, `failed` or `cancelled` closes the work. The session ca
 
 ## Reading the summary
 
+The author can recover a commitment without replaying a message. Read
+`tasks.list.v1` with `{"work":true}` alone on the exact live session, or
+`messages.list.v1` for one authorized contact as a device. The result field
+`work` is null until a report is accepted and after closure. It gives the
+opening ID and latest authored report, plus `lots` with the last report ID,
+server timestamp and state per measured lot. Include simultaneous completions
+when counting. This snapshot is independent of page size, the selected page
+and report delivery deadlines. A missed delivery does not undo a commitment
+or a terminal report. This read gives no authority to start a task, change
+contacts, inherit an archived registration or replay a write.
+
 `messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `lot`, `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
 
 Only the newest opening can be current. An approval without a report disappears at the GO message deadline so older plans do not remain visible indefinitely. A delivered GO can still receive a report after that deadline. An explicit `running` or `waiting` report keeps the operation current and prevents another opening or plan proposal for that pair until closure. A bare GO does not block a later plan.

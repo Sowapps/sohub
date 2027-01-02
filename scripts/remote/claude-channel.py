@@ -322,6 +322,16 @@ class Channel:
             if kind == 'original':
                 identifier(args['message_id'])
             if kind in TASK_ROUTES:
+                # Recovery uses the live session alone. Never populate seen or grant a reply.
+                if kind=='tasks' and args.get('work') is True:
+                    if set(args)!={'work'} or self.stop.is_set() or (self.challenge and not self.ready.is_set()):
+                        return result('Expected a confirmed live session and work alone.',True)
+                    try:
+                        return result(self.link.publish(kind,args))
+                    except Exception:
+                        return result('Current work unavailable.',True)
+                if 'reply' not in args:
+                    return result('Expected a mobile message.',True)
                 task_request(kind,{k:v for k,v in args.items() if k not in ('reply','request','expires_at')},
                              args.get('request'),args.get('expires_at'),args['reply'])
         except UnicodeError:

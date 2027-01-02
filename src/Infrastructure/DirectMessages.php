@@ -613,7 +613,7 @@ final readonly class DirectMessages implements Mailbox
             $items[] = $item;
         }
         if (isset($filter->contact_point_id)) {
-            $window['ongoing'] = (new OperationHistory($this->db))->visible($caller,$filter->contact_point_id);
+            $window += (new OperationHistory($this->db))->summary($caller,$filter->contact_point_id);
         }
         return ['items' => $items] + $next + $window;
     }

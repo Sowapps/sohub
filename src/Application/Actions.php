@@ -42,6 +42,9 @@ final readonly class Actions
     private function read(Context $caller, array $pair, stdClass $query, bool $agent): array
     {
         $out = ['actions'=>[],'items'=>[]];
+        if ($agent && isset($query->work)) {
+            return $out + ['work'=>$this->store->authoredWork($caller,$pair)];
+        }
         if ($agent && isset($query->guides)) {
             $versions = $this->store->guideVersions($pair,['plans','night']);
             return $out + ['guides'=>SowappsGuides::selected($versions)];
