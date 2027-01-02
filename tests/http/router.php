@@ -31,7 +31,14 @@ if (!$secret || !hash_equals($secret, $_SERVER['HTTP_X_FIXTURE_KEY'] ?? '')
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 require dirname(__DIR__).'/Fixture.php';
 
-$db = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null);
+// One private server per schema. Reuse its loopback connection only after
+// discarding session settings, prepared statements and temporary objects.
+$db = new PDO(getenv('SOHUB_TEST_DSN'), getenv('PGUSER') ?: null, getenv('PGPASSWORD') ?: null,
+    [PDO::ATTR_PERSISTENT => true]);
+if ($db->inTransaction()) {
+    $db->rollBack();
+}
+$db->exec('DISCARD ALL');
 $db->exec("SET search_path TO $schema");
 $fixture = new Fixture($db);
 $fixture->ids = json_decode(getenv('SOHUB_FIXTURE_IDS'), true, flags: JSON_THROW_ON_ERROR);

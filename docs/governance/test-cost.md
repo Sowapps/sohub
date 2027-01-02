@@ -16,6 +16,24 @@ On resumption only a clean authorized release with matching inputs and the
 latest attempt in both checkouts can turn it into a proof. A retry or a
 partial stamp cannot qualify. See the [resumption cases](../../tests/matrix.py).
 
+## Browser fixtures
+
+Each focused group owns its loopback server and temporary database. The
+disposable [router](../../tests/http/router.php) resets its connection before
+selecting the fixture schema. Only the short-lived server reuses compiled
+PHP scripts. The speech group starts one browser with simulated input and
+creates separate contexts for the standalone form, authenticated form,
+dictation and other views. Independent microphone runs still own their browser.
+
+For a failed page, read [navigation observations](../../tests/access/browser-health.cjs)
+alongside the original assertion. A missing load, unfinished requests,
+a script exception and an incorrect visible result require separate checks.
+Network counts can include intentional refusals. They never turn a failure
+into acceptance. The runner gives its owned process group time to close
+the private cluster and discards the temporary browser profiles with it.
+A forced stop or host loss can still leave files. Inspect only the attempt
+in question and keep any pre-existing directories intact.
+
 ## Script-only tests and diagnostics
 
 The operator requires Codex, Claude and their delegates to run every test

@@ -5,8 +5,10 @@ const base = process.argv[2];
 assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 (async () => {
     const browser = await chromium.launch();
+    let report;
     try {
         const ctx = await browser.newContext({locale:'en', viewport:{width:390,height:820}, serviceWorkers:'block'});
+        report = require('../access/browser-health.cjs')(ctx);
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
@@ -102,5 +104,8 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert.equal(await page.locator('article.incoming blockquote bdi').textContent(), 'Hello from the phone');
         assert.deepEqual(errors, []);
         console.log('Two-origin browser sign-in and invitation passed');
+    } catch (error) {
+        report?.('account');
+        throw error;
     } finally { await browser.close(); }
 })();

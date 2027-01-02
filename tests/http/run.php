@@ -19,7 +19,11 @@ if ($accountBrowser ?? false) {
     $env['TEST_PEM'] = $pem;
 }
 $errors = tmpfile();
-$server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-S', $address, __DIR__.'/router.php'],
+// This single server only serves one immutable fixture. Compile application
+// classes once while retaining the real router and authentication for every asset.
+$server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-d', 'opcache.enable_cli=1',
+    '-d', 'opcache.file_update_protection=0', '-d', 'opcache.validate_timestamps=0',
+    '-S', $address, __DIR__.'/router.php'],
     [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => $errors],
     $pipes, __DIR__, $env);
 try {
@@ -34,6 +38,9 @@ try {
         }
         usleep(20000);
     }
+    if (!$probe) {
+        throw new RuntimeException('Fixture HTTP listener never became ready.');
+    }
     $clientEnv = ['PATH' => getenv('PATH'), 'SOHUB_FIXTURE_KEY' => $key];
     $script = __DIR__.'/client.ts';
     if (($accessBrowser ?? false) || ($mobileBrowser ?? false) || ($accountBrowser ?? false)) {
@@ -46,7 +53,7 @@ try {
             $clientEnv['TEST_PASSWORD'] = $password;
             $clientEnv['TEST_DEVICE'] = $finish->headers->getCookies()[2]->getValue();
         }
-        foreach (['PW', 'HOME', 'SOHUB_BROWSER_PART', 'SOHUB_BROWSER_ONLY', 'SOHUB_SPEECH_SOUND', 'SOHUB_SPEECH_REAL', 'SOHUB_SPEECH_LIVE', 'SOHUB_REMOTE_CYCLES', 'PLAYWRIGHT_BROWSERS_PATH', 'SOHUB_TEST_SHOTS'] as $name) {
+        foreach (['PW', 'HOME', 'TMPDIR', 'SOHUB_SPOKEN_FIXTURE', 'SOHUB_BROWSER_PART', 'SOHUB_BROWSER_ONLY', 'SOHUB_SPEECH_SOUND', 'SOHUB_SPEECH_REAL', 'SOHUB_SPEECH_LIVE', 'SOHUB_REMOTE_CYCLES', 'PLAYWRIGHT_BROWSERS_PATH', 'SOHUB_TEST_SHOTS'] as $name) {
             if (getenv($name) !== false) $clientEnv[$name] = getenv($name);
         }
     }

@@ -78,6 +78,7 @@ cluster=
 finish() {
     code=$?
     trap - EXIT
+    trap '' TERM INT
     if [[ -n "$cluster" && -e "$cluster/postmaster.pid" ]]; then
         pg_ctl -D "$cluster" -m fast -w stop || code=1
     fi
@@ -88,6 +89,8 @@ finish() {
     exit "$code"
 }
 trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 if [[ $action == version-check ]]; then
     python3 -IB scripts/dev/version-manifest.py
     exit
@@ -136,7 +139,11 @@ case "$action" in
         fi
         ;;
 esac
-unset SOHUB_ARCHIVE_POOL
+unset SOHUB_ARCHIVE_POOL SOHUB_SPOKEN_FIXTURE
+case "$action" in
+    feature-api|work-client|spoken-input|account-page|session-phone|message-phone)
+        export TMPDIR="${SOHUB_BROWSER_SCRATCH:?Missing browser scratch directory}" ;;
+esac
 case "$action" in
     session-ports)
         python3 -IB tests/architecture.py
@@ -192,8 +199,9 @@ case "$action" in
 esac
 export PGHOST="$work"
 cluster="$work/pgdata"
-initdb -D "$cluster" --auth-local=trust --auth-host=reject --locale=C.UTF-8 >/dev/null
-pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off" -l "$work/pgsql.log" -w start
+# Disposable local data only. Never change durability on an existing cluster.
+initdb --no-sync -D "$cluster" --auth-local=trust --auth-host=reject --locale=C.UTF-8 >/dev/null
+pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off -c shared_buffers=16MB" -l "$work/pgsql.log" -w start
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"
 case "$action" in
@@ -204,9 +212,8 @@ case "$action" in
         SOHUB_BROWSER_ONLY=ongoing php tests/access.php --browser ;;
     spoken-input)
         node tests/dictation-edits.cjs
-        # Standalone covers voice fields. The authenticated run covers submission.
-        node tests/access/forms-r27.cjs
-        SOHUB_BROWSER_ONLY=forms-r27,dictate,folder-runs,trees,thread-drawer php tests/access.php --browser ;;
+        # Use the same browser with independent standalone and signed-in contexts.
+        SOHUB_SPOKEN_FIXTURE=1 SOHUB_BROWSER_ONLY=forms-r27,dictate,folder-runs,trees,thread-drawer php tests/access.php --browser ;;
     account-page) php tests/account.php --browser ;;
     session-api)
         php tests/access.php --window

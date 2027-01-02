@@ -5,14 +5,14 @@ const { chromium } = require(process.env.PW);
 
 // Speech becomes text in the editor, at the caret, and is never sent by itself. A refused try is repeated.
 // SOHUB_SPEECH_SOUND and SOHUB_SPEECH_REAL use a real recording and the real service instead of the simulated one, SOHUB_SPEECH_LIVE from its first words.
-module.exports = async function dictate(context, base, {androidCaret=false}={}) {
+module.exports = async function dictate(context, base, {androidCaret=false, fixtureBrowser=null}={}) {
     const sound = process.env.SOHUB_SPEECH_SOUND, real = process.env.SOHUB_SPEECH_REAL;
-    const browser = await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
-        ...(sound ? ['--use-file-for-fake-audio-capture='+sound+'%noloop'] : [])]});
+    const browser = fixtureBrowser || await chromium.launch(module.exports.launchOptions(sound));
     const page = await browser.newPage({
         ...(androidCaret ? {userAgent:require(process.env.PW).devices['Pixel 7'].userAgent} : {}),
         locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true, permissions:['microphone'], bypassCSP:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
+    const report = require('./browser-health.cjs')(page.context());
     page.setDefaultTimeout(20000);
     const errors = [], sizes = [], sends = [], shots = process.env.SOHUB_TEST_SHOTS;
     let refuse = true, live = !!process.env.SOHUB_SPEECH_LIVE, down = false, sample = false;
@@ -600,5 +600,16 @@ module.exports = async function dictate(context, base, {androidCaret=false}={}) 
         }
         assert.deepEqual(errors,[]);
         console.log('Dictation written at the caret and left to the person');
-    } finally { await browser.close(); }
+    } catch (error) {
+        report('dictate');
+        throw error;
+    } finally {
+        if (fixtureBrowser) await page.context().close();
+        else await browser.close();
+    }
 };
+
+module.exports.launchOptions = sound => ({
+    args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
+        ...(sound ? ['--use-file-for-fake-audio-capture='+sound+'%noloop'] : [])]
+});

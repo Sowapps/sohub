@@ -12,6 +12,8 @@ assert set(trace(['message-recovery'])) == {'message-phone'}
 assert set(trace(['assistant-rights'])) == {'foxie-api','foxie-services'}
 assert set(trace(['assistant-storage'])) == {'foxie-api','foxie-services','restore'}
 assert set(trace(['assistant-transport'])) == {'foxie-services'}
+assert set(trace(['browser-fixtures'])) == {
+    'account-page','work-client','spoken-input','session-phone','feature-api','message-phone'}
 assert set(trace(['supervision'])) == {'supervisor-unit','supervisor-integration'}
 assert set(trace(['draft'])) == {'terminal-draft'}
 assert {'account-page','foxie-api','foxie-services'} <= set(trace(['account-page']))

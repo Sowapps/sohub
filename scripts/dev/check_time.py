@@ -176,7 +176,12 @@ def stop_group(process):
     # Keep the unreaped leader until the final signal. A child may ignore TERM.
     try:
         os.killpg(process.pid, signal.SIGTERM)
-        time.sleep(.25)
+        # A browser fixture may still have a private database to stop. Observe
+        # exit without reaping the leader, keeping its process group reserved.
+        for _ in range(100):
+            if os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT):
+                break
+            time.sleep(.1)
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
@@ -224,8 +229,12 @@ def supervise(group):
         raise ValueError('Missing or redirected check script')
     command = [sys.executable,'-IB',script] if group == 'manifest' else ['bash',script,group]
     env = runner_environment(root, Path('/proc',str(os.getppid())))
-    with isolated_process(command, cwd=root, env=env) as process:
-        return process.wait()
+    # The browser can outlive the shell's EXIT trap. Give its profile a
+    # parent-owned directory whose lifetime includes process-group cleanup.
+    with tempfile.TemporaryDirectory(prefix='sohub-profile-', dir='/tmp') as scratch:
+        env['SOHUB_BROWSER_SCRATCH'] = scratch
+        with isolated_process(command, cwd=root, env=env) as process:
+            return process.wait()
 
 
 def run(directory, record, name, estimate, category, capacity=None):

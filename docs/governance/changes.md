@@ -1,6 +1,14 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 2 January 2027 · Isolate browser checks
+
+After cold starts and interrupted sessions on a busy host the operator
+approved reducing browser launches and temporary writes. The lead retained
+every standalone and signed-in case with [separate contexts](test-cost.md#browser-fixtures).
+Check shutdown with [group supervision](../../tests/test_budget.py) and the
+browser groups selected by [fixture impact](../../tests/test_impact.py).
+
 ## 2 January 2027 · Charge resumed work once
 
 Repeated setup and automatic retries consumed time without changing the

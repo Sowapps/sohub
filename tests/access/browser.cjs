@@ -5,12 +5,22 @@ const copy = require('../../web/locales/fr.json');
 const base = process.argv[2];
 assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
 (async () => {
-    const browser = await chromium.launch();
+    const spoken = process.env.SOHUB_SPOKEN_FIXTURE === '1';
+    const options = spoken ? require('./dictate.cjs').launchOptions(process.env.SOHUB_SPEECH_SOUND) : {};
+    const browser = await chromium.launch(options);
     try {
         const newContext = (locale='fr-FR') => browser.newContext({
             locale, viewport: {width: 320, height: 760}, isMobile: true, hasTouch: true,
             extraHTTPHeaders: {'X-Fixture-Key': process.env.SOHUB_FIXTURE_KEY, Authorization: 'Bearer test-web-phone'}
         });
+        if (spoken) {
+            const standalone = await browser.newContext({locale:'fr-FR',hasTouch:true,isMobile:true});
+            try {
+                await require('./forms-r27.cjs')(standalone);
+            } finally {
+                await standalone.close();
+            }
+        }
         const context = await newContext();
         if (process.env.SOHUB_BROWSER_ONLY==='launch-live') return await require('./launch-live.cjs')(context,base);
         if (process.env.SOHUB_REMOTE_CYCLES) {
@@ -42,8 +52,14 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             // Playwright's simulated clock spans all pages in a context. A terminal
             // retry test must not expire the next scenario's approval request.
             const isolated = await newContext();
+            const report = require('./browser-health.cjs')(isolated);
             try {
-                await require('./'+name+'.cjs')(isolated, base, name==='message-recovery' ? newContext : undefined);
+                const scenario = require('./'+name+'.cjs');
+                if (name==='dictate' && spoken) await scenario(isolated, base, {fixtureBrowser:browser});
+                else await scenario(isolated, base, name==='message-recovery' ? newContext : undefined);
+            } catch (error) {
+                report(name);
+                throw error;
             } finally {
                 await isolated.close();
             }

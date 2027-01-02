@@ -250,6 +250,23 @@ class CheckTime(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0], ['bash','scripts/dev/checks.sh','tooling'])
             self.assertEqual(launch.call_args.kwargs['stdin'], sp.DEVNULL)
             self.assertTrue(launch.call_args.kwargs['start_new_session'])
+            self.assertFalse(Path(launch.call_args.kwargs['env']['SOHUB_BROWSER_SCRATCH']).exists())
+
+    def test_interrupted_profile(self):
+        from contextlib import contextmanager
+        roots = []
+        @contextmanager
+        def interrupted(*args, **kwargs):
+            root = Path(kwargs['env']['SOHUB_BROWSER_SCRATCH'])
+            roots.append(root)
+            try:
+                yield Mock(wait=Mock(side_effect=SystemExit(143)))
+            finally:
+                # A detached browser can still write after the shell's EXIT trap.
+                (root/'profile').write_text('late')
+        with patch.dict(clock['supervise'].__globals__, isolated_process=interrupted):
+            self.assertRaises(SystemExit, clock['supervise'], 'message-phone')
+        self.assertFalse(roots[0].exists())
 
     def test_unknown_history(self):
         legacy = dict(spent=16, development=3, running={}, runs=[dict(group='old', seconds=16)])
@@ -287,8 +304,10 @@ class CheckTime(unittest.TestCase):
     def test_group_exit(self):
         from unittest.mock import Mock, call
         import signal
-        with patch('os.killpg') as send, patch('time.sleep'):
+        with patch('os.killpg') as send, patch('time.sleep') as wait, \
+                patch('os.waitid', side_effect=[None, None, object()]):
             clock['stop_group'](Mock(pid=321))
+            self.assertEqual(wait.call_count, 2)
         self.assertEqual(send.call_args_list, [call(321,signal.SIGTERM),call(321,signal.SIGKILL)])
         self.assertRaises(SystemExit, clock['interrupted'],signal.SIGTERM,None)
 
