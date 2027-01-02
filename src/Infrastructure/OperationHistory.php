@@ -24,7 +24,9 @@ final readonly class OperationHistory
     public function summary(Context $caller, string $peer): array
     {
         $work = $this->latest($caller,$peer,false);
-        return ['ongoing'=>$work?->visible(), 'work'=>$work?->authored($caller->source)];
+        $minutes = filter_var(getenv('SOHUB_PROGRESS_REMINDER_MINUTES'),FILTER_VALIDATE_INT,
+            ['options'=>['min_range'=>1,'max_range'=>1440,'default'=>20]]);
+        return ['ongoing'=>$work?->visible(), 'work'=>$work?->authored($caller->source,time()-60*$minutes)];
     }
 
     private function latest(Context $caller, string $peer, bool $writing): ?OngoingWork

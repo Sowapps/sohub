@@ -102,6 +102,26 @@ and report delivery deadlines. A missed delivery does not undo a commitment
 or a terminal report. This read gives no authority to start a task, change
 contacts, inherit an archived registration or replay a write.
 
+### Private reminders
+
+The author’s work snapshot includes `reminders` only when a report is due.
+Each UUID points to the latest report of one still-open measured lot. An
+operation without open measured lots uses its own latest report. Recheck
+the current snapshot before reporting. Never replay a reminder or use it
+to start work. A closure removes that reminder on the next read.
+
+The default deadline is 20 minutes from server acceptance of each report.
+The server operator can set `SOHUB_PROGRESS_REMINDER_MINUTES` to an integer
+from 1 through 1440 in the PHP process environment. Missing or invalid values
+use 20. Restart those processes after changing their environment. Older
+servers omit this field. This setting changes the reminder only.
+
+The paired bridge checks privately at routing confirmation and after an
+accepted publication. The standalone channel checks after a linked reply.
+An inactive or disconnected client gets no wake-up or automatic turn.
+Failure of a reminder lookup cannot undo a publication or authorize a retry.
+Nothing is sent to the phone.
+
 `messages.list.v1` with `contact_point_id` returns `result.ongoing` for that exact pair, independently of page boundaries. It contains `id`, `title`, `state` and any reported `lot`, `label` or `percent`. For an approved plan, `plan_id` identifies the original card. An inactive pair returns `null`. Unfiltered history omits the field. An incoming report becomes visible only after delivery.
 
 Only the newest opening can be current. An approval without a report disappears at the GO message deadline so older plans do not remain visible indefinitely. A delivered GO can still receive a report after that deadline. An explicit `running` or `waiting` report keeps the operation current and prevents another opening or plan proposal for that pair until closure. A bare GO does not block a later plan.

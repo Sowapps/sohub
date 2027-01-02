@@ -49,6 +49,8 @@ final class WorkProgress
         foreach (['report_id','reported_at'] as $key) $lot['properties'][$key] = $work['properties'][$key];
         $lot['required'] = array_keys($lot['properties']);
         $work['properties']['lots'] = ['type'=>'array','maxItems'=>12,'items'=>$lot];
+        $work['properties']['reminders'] = ['type'=>'array','minItems'=>1,'maxItems'=>12,
+            'uniqueItems'=>true,'items'=>self::UUID];
         array_push($work['required'],'lots','reported_at','report_id');
         return $work;
     }

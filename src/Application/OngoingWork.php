@@ -40,10 +40,17 @@ final readonly class OngoingWork
         }
     }
 
-    public function authored(string $source): ?array
+    public function authored(string $source, int $dueBefore): ?array
     {
         if ($source !== $this->author || !$this->report || $this->closed()) return null;
-        return $this->visible() + ['lots'=>LotProgress::snapshots($this->lots)];
+        $lots = LotProgress::snapshots($this->lots);
+        $open = array_filter($lots,static fn ($lot)=>in_array($lot['state'],['running','waiting'],true));
+        $work = $this->visible() + ['lots'=>$lots];
+        // Once the last lot closes, the outstanding commitment is the operation itself.
+        foreach ($open ?: [$this->report] as $entry) {
+            if (strtotime($entry['reported_at']) <= $dueBefore) $work['reminders'][] = $entry['report_id'];
+        }
+        return $work;
     }
 
     public function checkReport(string $source, bool $session, string $parent, stdClass $report): void

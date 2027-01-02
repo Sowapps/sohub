@@ -15,7 +15,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exchange import CHANNEL_PLAN, FILE_GUIDE, FORM, FORM_GUIDE, PLAN_GUIDE, PLAN_PREVIEW, PLAN_UNAVAILABLE, PLAN_NIGHT_START, identifier, plan_receipt, proposal, questions
-from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request
+from exchange import INTERACTION_GUIDE, TASK_ROUTES, TASK_TITLES, task_schema, task_request, reminder_text
 from exchange import PEER_READ_FIELDS, PEER_READ_GUIDE, PEER_TOOLS, READ_FIELD, form_answer, peer_arguments
 from exchange import OPERATION, OPERATION_GUIDE, operation_report
 from exchange import TREE, message_tree, document_ids
@@ -455,6 +455,13 @@ class Channel:
                         with self.lock:
                             self.task_files[args['reply']] = files
                 answer = result(receipt)
+                if kind in ('reply','question','plan') and not self.stop.is_set():
+                    try:
+                        hint = reminder_text(json.loads(self.link.publish('tasks',{'work':True})))
+                        if hint and not self.stop.is_set():
+                            answer['content'].append({'type':'text','text':hint})
+                    except Exception:
+                        pass  # An optional private reminder cannot invalidate the write receipt.
                 if kind == 'plan':
                     note = plan_receipt(args['reply'], channel=True, preview='preview' in args['plan'])
                     answer['content'].append({'type': 'text', 'text': note})

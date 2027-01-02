@@ -44,6 +44,29 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_private_work_reminder(self):
+        uid = lambda: str(uuid.uuid4())
+        latest = dict(report_id=uid(),reported_at='2027-01-02T00:00:00Z')
+        lot = dict(id=uid(),name='Private',phase='Recette',position=1,total=2,state='waiting',**latest)
+        work = dict(id=uid(),title='Private work',state='running',lots=[lot],reminders=[lot['report_id']],**latest)
+        answer = dict(actions=[],items=[],work=work)
+        render = BRIDGE['EXCHANGE']['reminder_text']
+        self.assertIn('lot 1',render(answer))
+        self.assertNotIn('Private work',render(answer))
+        output = io.StringIO()
+        with patch.dict(agent,private_reader=lambda *args:('paired',lambda:True)), patch('socket.socket') as sock:
+            channel = sock.return_value.__enter__.return_value
+            channel.makefile.return_value.__enter__.return_value.readline.return_value = json.dumps(answer).encode()+b'\n'
+            with redirect_stdout(output):
+                AGENT['remind_author']((None,uid()),None,None)
+            self.assertIn('lot 1',output.getvalue())
+            self.assertEqual(json.loads(channel.sendall.call_args.args[0])['arguments'],dict(work=True))
+        work['reminders']=[uid()]
+        with self.assertRaises(ValueError):
+            render(answer)
+        work['reminders']=[]
+        self.assertEqual(render(answer),'')
+
     def test_short_channel_resume(self):
         remote = runpy.run_path(str(DEV.parent/'remote/claude-channel.py'))
         uid = lambda: str(uuid.uuid4())
