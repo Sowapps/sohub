@@ -131,18 +131,27 @@ function voiceOrigin(draft) {
     if (spoken) return typed ? 'mixed' : 'dictated';
 }
 
-// Positions of code and addresses, marked in linear time. Fences follow the message renderer.
-// A backtick span closes on a run of the same length. Left open, it covers its line, or the rest
-// of the text from three backticks.
+// Positions of code and addresses, marked in linear time. Fences and blocks follow the message renderer.
+// A backtick span closes on a run of the same length in its block. Left open, it covers its line,
+// or the rest of the text from three backticks. An escaped run opens nothing but may close.
 function guardedText(value) {
     const guarded = new Uint8Array(value.length);
     const guard = (from,to) => guarded.fill(1,from,to);
-    const runs = [...value.matchAll(/`+/g)], closing = new Map(), later = new Map();
-    for (let i=runs.length-1; i>=0; i--) {
-        closing.set(runs[i].index,later.get(runs[i][0].length));
-        later.set(runs[i][0].length,runs[i]);
+    let at = 0, covered = 0, fence = null, ticks = [];
+    function pair() {
+        const later = new Map();
+        for (let i=ticks.length-1; i>=0; i--) {
+            ticks[i].close = later.get(ticks[i].length);
+            later.set(ticks[i].length,ticks[i]);
+        }
+        for (const {index,length,close,escaped,end} of ticks) {
+            if (escaped || index < covered) continue;
+            if (close) covered = close.index+length;
+            else covered = length >= 3 ? value.length : end;
+            guard(index,covered);
+        }
+        ticks = [];
     }
-    let at = 0, covered = 0, fence = null, run = 0;
     // The capture keeps line breaks, so that offsets stay exact.
     for (const [i,line] of value.split(/(\r\n?|\n)/).entries()) {
         const start = at;
@@ -156,19 +165,23 @@ function guardedText(value) {
         }
         const open = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
         if (open && !(open[1][0]==='`' && open[2].includes('`'))) {
+            pair();
             fence = new RegExp('^\\s*'+open[1][0]+'{'+open[1].length+',}\\s*$');
             guard(start,end);
             continue;
         }
         if (/^(?: {4}|\t)/.test(line)) guard(start,end);
-        for (; run<runs.length && runs[run].index<end; run++) {
-            const tick = runs[run], length = tick[0].length, close = closing.get(tick.index);
-            if (tick.index < start || tick.index < covered) continue;
-            if (close) covered = close.index+length;
-            else covered = length >= 3 ? value.length : end;
-            guard(tick.index,covered);
+        // A title, list item, quote or rule is a block of its own; a blank line only ends one.
+        const alone = /^(?:#{1,6}\s+.|\s*(?:[-*+]|\d{1,6}[.)])\s+.|> |\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(line);
+        if (alone || !line.trim()) pair();
+        let escape = -1;
+        for (const {0:text,index} of line.matchAll(/\\+|`+/g)) {
+            if (text[0] === '\\') escape = text.length%2 ? index+text.length : -1;
+            else ticks.push({index:start+index,length:text.length,escaped:index===escape,end});
         }
+        if (alone) pair();
     }
+    pair();
     // Line breaks inside a fence stay unmarked; no word contains one.
     for (const token of value.matchAll(/\S+/g))
         if (token[0].includes('://')) guard(token.index,token.index+token[0].length);

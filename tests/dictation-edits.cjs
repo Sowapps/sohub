@@ -26,6 +26,29 @@ for (const value of ['~~~\ncode\n~~~\nsohub','````\n```\n````\nsohub','````\n```
     const after = term(value,['SoHub']);
     assert.equal(after?.at,value.lastIndexOf('sohub'),value);
 }
+// A stray backtick never pairs across blocks, so later code stays code.
+for (const eol of ['\n','\r\n']) {
+    for (const lines of [
+        ['Press the ` key.','','Run `sohub` now.'],
+        ['- Press the ` key.','- Run `sohub` now.'],
+        ['1. Press the ` key.','2. Run `sohub` now.'],
+        ['# The ` key','Run `sohub` now.'],
+        ['> Press the ` key.','> Run `sohub` now.'],
+        ['Press the ` key.','---','Run `sohub` now.'],
+        ['Press the ` key.','~~~','code','~~~','Run `sohub` now.'],
+        ['Press the \\` key, run `sohub` now.'],
+        ['Run `a','sohub\\` now.'],
+    ]) assert.equal(term(lines.join(eol),['SoHub']),null,lines.join(eol));
+    for (const lines of [
+        ['Press the ` key.','','Run `x` then sohub'],
+        ['- Press the ` key.','- Run `x` then sohub'],
+        ['Type \\` then sohub'],
+        ['Type \\\\`x` then sohub'],
+    ]) {
+        const value = lines.join(eol);
+        assert.equal(term(value,['SoHub'])?.at,value.lastIndexOf('sohub'),value);
+    }
+}
 assert.equal(term('Demande à Foxy.',[undefined,'Foxie']).name,'Foxie');
 assert.equal(term('Demande à Foxie.',['Foxy']).name,'Foxy');
 assert.equal(term('Demande à Foxy.',['SoHub']),null);
