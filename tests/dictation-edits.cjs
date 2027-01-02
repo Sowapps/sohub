@@ -30,6 +30,7 @@ for (const value of ['~~~\ncode\n~~~\nsohub','````\n```\n````\nsohub','````\n```
 for (const eol of ['\n','\r\n']) {
     for (const lines of [
         ['Press the ` key.','','Run `sohub` now.'],
+        ['\\`` x ``sohub``'],
         ['| A | B |','|---|---|','| ` | x |','| y | `sohub` |'],
         ['| A | B |','|---|---|','| ` | `sohub` |'],
         ['| A | B |','|---|---|','| ` | x |','Run `sohub` now.'],
