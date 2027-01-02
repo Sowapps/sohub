@@ -110,7 +110,7 @@ const messageTree = (() => {
             query.type = 'search';
             query.placeholder = t.treeSearch;
             query.setAttribute('aria-label',t.treeSearch);
-            search.append(drawing('magnifier'),voiceFields.wrap(query,query.getAttribute('aria-label') || query.placeholder));
+            search.append(drawing('magnifier'),window.voiceFields?.wrap(query,query.getAttribute('aria-label') || query.placeholder) ?? query);
             const tools = element('div','','treeTools'), results = element('span',''), fold = element('button','');
             results.setAttribute('role','status');
             tools.append(results,fold);

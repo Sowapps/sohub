@@ -78,7 +78,7 @@ function spokenName(input) {
     const title = node('label',t.accessName);
     title.htmlFor = input.id = 'accessName';
     const group = node('div');
-    group.append(title,voiceFields.wrap(input,t.accessName));
+    group.append(title,window.voiceFields?.wrap(input,t.accessName) ?? input);
     return group;
 }
 

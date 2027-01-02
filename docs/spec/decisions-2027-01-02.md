@@ -39,3 +39,8 @@ The operator approved these day outcomes. Each is tracked independently.
 The lead proposed an [inset control](../design/champ-r14.html) in place
 of the [separate button](../design/dictee-r14.html). This layout is a
 design choice, pending feedback on real devices. See [mobile work](target/mobile.md).
+
+The operator then required the [conversation microphone](../design/micro-r14.html)
+in free text fields. Capture reports input and state. Only the enclosing form
+decides submission. Immediate sending during capture belongs solely to chat.
+This replaces the initial separate control and its inset stop button.

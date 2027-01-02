@@ -304,7 +304,7 @@ const threadDrawer = (() => {
         if (current?.detail) jump(current,current.detail.item);
     },'drawerSource');
     detail.hidden = source.hidden = true;
-    panel.append(top,voiceFields.wrap(search,t.threadSearch),tabs,viewport,detail,source);
+    panel.append(top,window.voiceFields?.wrap(search,t.threadSearch) ?? search,tabs,viewport,detail,source);
 
     const reduced = matchMedia('(prefers-reduced-motion:reduce)');
     const history = $('#history');

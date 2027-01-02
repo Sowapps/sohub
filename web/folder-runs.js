@@ -24,7 +24,7 @@ function folderRuns(place, locationsChanged) {
         const label = element('label', title);
         const input = document.createElement(type === 'select' ? 'select' : 'input');
         if (type !== 'select') input.type = type;
-        if (type === 'text' || type === 'search') {
+        if ((type === 'text' || type === 'search') && window.voiceFields) {
             label.htmlFor = input.id = 'filter-'+crypto.randomUUID();
             const row = voiceFields.wrap(input,title);
             row.prepend(label);
