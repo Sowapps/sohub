@@ -118,6 +118,13 @@ class Accounting(unittest.TestCase):
         self.assertEqual(report['gaps'],[])
         self.assertEqual(report['lots']['3']['calls'],1)
 
+    def test_fast_path_skips_only_known_old_native_records(self):
+        def native(line):
+            return json.dumps(json.loads(line),separators=(',',':'))+'\n'
+        self.append(native(self.reply.replace(stamp,'2026-01-02T09:59:59.999Z'))+
+                    native(self.reply)+self.reply.replace('one','two'))
+        self.assertEqual(self.report()['total']['calls'],2)
+
     def test_partial_and_legacy(self):
         self.append(record('event_msg',type='token_count',info=dict(
             total_token_usage={'total_tokens':45},last_token_usage=metric))*2 + self.reply[:-2])

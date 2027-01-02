@@ -46,6 +46,9 @@ with tempfile.TemporaryDirectory() as work:
         events.chmod(0o600)
         with contextlib.redirect_stdout(io.StringIO()):
             return gate['assess'](folder,record,head,phase,now=5)
+    brief = run([first, passed, blocked], 'brief')
+    assert brief['active']==[1] and brief['blocked']==['pdf'] and brief['passed']==['cards']
+    assert run([first, passed, second], 'brief')['events_digest'] != brief['events_digest']
     def denied(rows, phase='close'):
         try:
             run(rows, phase)

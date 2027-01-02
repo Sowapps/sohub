@@ -346,6 +346,13 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
     stale = {k for k, item in latest.items() if item['status'] == 'passed'} - passed
     partial = not expected <= passed or not required <= ended.keys()
     choice = scheduler.choose(opened, ended, latest, now, waived) if scheduler else None
+    if phase == 'brief':
+        return dict(active=[i+1 for i in sorted(opened.keys()-ended.keys())],
+                    finished=[i+1 for i in sorted(ended)],
+                    next=[choice[0], choice[1]+1] if choice else None,
+                    blocked=sorted(k for k,v in latest.items() if v['status']!='passed'),
+                    stale=sorted(stale), passed=sorted(passed), missing=sorted(missing),
+                    events_digest=hashlib.sha256(json.dumps(events,sort_keys=True).encode()).hexdigest())
     if phase == 'next':
         require(choice is not None)
         return dict(status=choice[0], lot=choice[1]+1)

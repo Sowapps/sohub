@@ -54,10 +54,19 @@ def total(rows):
     return result
 
 
-def events(path, markers, issues):
+def events(path, markers, issues, start=None):
     # Filter by record kind before decoding. Ignore an in-flight trailing line.
     with private(path).open('rb') as stream:
         for line in stream:
+            # Native JSONL leads with a UTC timestamp. Avoid searching huge
+            # historic snapshots. Non-standard layouts use the full parser.
+            if start is not None and line.startswith(b'{"timestamp":"') and line.endswith(b'\n'):
+                try:
+                    prefix = line[14:48].split(b'"',1)[0].decode('ascii')
+                    if prefix.endswith('Z') and instant(prefix) < start:
+                        continue
+                except ValueError:
+                    pass
             if not any(marker in line for marker in markers):
                 continue
             if not line.endswith(b'\n'):
@@ -74,7 +83,7 @@ def codex(path, thread, start, end, issues, timeline=None):
     observed_at = {}
     actual, snapshots = {}, {}
     spawns = set()
-    for stamp, row in events(path, (b'"token_usage_record"', b'"token_count"', b'"spawn_agent"'), issues):
+    for stamp, row in events(path, (b'"token_usage_record"', b'"token_count"', b'"spawn_agent"'), issues, start):
         if not start <= stamp <= end:
             continue
         try:

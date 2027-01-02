@@ -166,6 +166,27 @@ def previous_intake(root, directory):
     print('Read only. Compare with operator messages and outstanding target entries.')
 
 
+def brief(root, directory, record, expected=None):
+    """Project the verified ledgers without replaying conversation or changing authority."""
+    def git(*args):
+        return sp.check_output(['git', *args], cwd=root, text=True).strip()
+    head = git('rev-parse','HEAD')
+    rows = history(directory, record)
+    if not rows or git('status','--porcelain') or list(gaps(root,rows,head)):
+        raise ValueError('Review the working tree or unresolved decisions')
+    status = LEDGER['assess'](directory,record,head,'brief')
+    data = dict(plan=record['plan'], revision=head, baseline=record['baseline'],
+                holder=record['holder'], decisions=digest(LEDGER['read'](journal(directory,record))),
+                alarm=(directory/(record['plan']+'.alarm')).exists(), **status)
+    data['records'] = sorted({item['record'] for item in rows})
+    data['seal'] = digest(json.dumps(data, sort_keys=True).encode())
+    if expected is not None and data['seal'] != expected:
+        raise ValueError('Checkpoint changed')
+    if git('rev-parse','HEAD') != head or git('status','--porcelain'):
+        raise ValueError('Working tree changed')
+    return data
+
+
 def main(args):
     directory = POLICY['home']()
     # Each isolated copy resolves the same primary journal and handover lock.
@@ -180,7 +201,9 @@ def main(args):
         if 'edit' not in record['scope']:
             raise ValueError()
         LEDGER['baseline'](directory,record)
-        if args == ['capture']:
+        if args[:1] == ['brief'] and len(args) in (1,2):
+            print(json.dumps(brief(ROOT,directory,record,*args[1:]),sort_keys=True))
+        elif args == ['capture']:
             capture(directory,record,json.load(sys.stdin, object_pairs_hook=LEDGER['unique']))
         elif args == ['resume']:
             incomplete = report(ROOT,directory,record)
@@ -189,7 +212,7 @@ def main(args):
                 raise SystemExit(1)
             print('Review digest',digest(LEDGER['read'](journal(directory,record))))
         else:
-            raise SystemExit('Expected capture or resume')
+            raise SystemExit('Expected capture, brief or resume')
 
 
 if __name__ == '__main__':

@@ -54,3 +54,15 @@ parent and actual in-window counters, without assigning pre-plan responses.
 A new spawn without counters is a gap. Claude aggregate jobs have no
 per-response timestamps in this report. Use the unallocated total.
 See [synthetic cases](../../tests/test_effort.py).
+
+### Bounded resumption
+
+After a commit, `python3 -IB scripts/dev/memory.py brief` gives the active
+and finished lots, blockers, missing or stale proofs and decision references.
+Compare a saved result with `memory.py brief SEAL` before relying on it.
+On refusal, inspect the current scope and outstanding changes, then use
+`memory.py resume` for the decision details. A seal compares two observations.
+It does not prove a grant, replace the operator's messages or restore a session.
+Check any alarm separately. Start a reviewer with the authorized outcome,
+constraints, exact diff references and evidence, without passing the chat.
+The client controls retained conversation history and compaction.
