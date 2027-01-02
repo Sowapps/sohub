@@ -1,6 +1,15 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 2 January 2027 · Charge resumed work once
+
+Repeated setup and automatic retries consumed time without changing the
+cause of prior failures. The operator approved [cost reservation](test-cost.md#resumed-deliveries)
+before each group during recovery. The lead retained the running case,
+the original checks and the separate working copies. Check concurrent
+reservation and interrupted work with [the clock cases](../../tests/test_budget.py).
+Check preparation isolation and single attempts with [matrix cases](../../tests/matrix.py).
+
 ## 2 January 2027 · Keep a blocked delivery open
 
 A legacy supervisor could complete a failed delivery and start the opening.

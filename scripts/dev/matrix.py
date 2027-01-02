@@ -8,7 +8,7 @@
   matrix.py plan MODE      print the choice and its reasons without running anything
 
 The model behind the real clients is simulated on this host. No provider quota is used.
-A failed suite runs once more, alone. The summary names it, so that an unstable case is never hidden.
+Outside a resumed delivery a failed suite runs once more alone. The summary names unstable cases.
 """
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager, nullcontext
@@ -385,7 +385,7 @@ def capacity(pressure=Path('/proc/pressure')):
     return 2
 
 
-def execute(suites, env, head, observed=None):
+def execute(suites, env, head, observed=None, *, retry=True):
     # Each terminal suite already runs multiple clients and browsers. Overlap
     # with a browser share can exhaust local registration and input deadlines.
     failed = []
@@ -403,10 +403,13 @@ def execute(suites, env, head, observed=None):
                 name = quick.pop()
                 jobs[name] = app.submit(run, name, *args)
                 active.add(jobs[name])
-            _, active = wait(active, return_when=FIRST_COMPLETED)
+            completed, active = wait(active, return_when=FIRST_COMPLETED)
+            # Do not keep launching groups after a policy or infrastructure stop.
+            for job in completed:
+                job.result()
         failed.extend(name for name, job in jobs.items() if not job.result())
     # A retry cannot become a first-pass success after interruption.
-    unstable = [name for name in failed if run(name, env, head)]
+    unstable = [name for name in failed if run(name, env, head)] if retry else []
     return [name for name in failed if name not in unstable], unstable
 
 
@@ -450,6 +453,7 @@ def main(args):
         head = git('rev-parse', 'HEAD')
         files = diff(ROOT, since, head)
         review = None
+        guarded = False
         if os.path.lexists(active):
             record = json.loads(EVIDENCE['read'](active))
             directory = runpy.run_path(str(ROOT/'scripts/dev/adp.py'))['home']()
@@ -460,6 +464,8 @@ def main(args):
                     raise ValueError('Stable checks require a separate reviewed scope')
             else:
                 review = reviewed(ROOT,directory,record,head,files)
+                if directory and 'edit' in record['scope']:
+                    guarded = 'resumption' in EVIDENCE['baseline'](directory,record)
         integrated = args[0]=='stable' or (not review and args[0]=='release' and 'endurance' in required(files))
         proof = json.loads(PROOF.read_text()) if integrated and PROOF.is_file() else None
         current = versions() if integrated else {}
@@ -472,7 +478,8 @@ def main(args):
         if dry or not suites:
             return 0
         budget = runpy.run_path(str(ROOT/'scripts/dev/check_time.py'))
-        return verify(args[0], suites, current, head, {CHECKS, supervisor/'local/checks'}, budget['admit'])
+        return verify(args[0], suites, current, head, {CHECKS, supervisor/'local/checks'},
+                      budget['admit'], guarded=guarded)
 
 
 def covered(folders, head, suites, context):
@@ -524,11 +531,12 @@ def remember(folders, head, context, passed, unstable):
     return saved
 
 
-def verify(mode, suites, current, head, folders, admit=None):
+def verify(mode, suites, current, head, folders, admit=None, *, guarded=False):
     env = dict(os.environ, SOHUB_ENDURANCE='180' if mode == 'stable' else '20')
     # This per-command ID must not enter the runner or the inventoried environment.
     # Keep both the supervisor session and the thread for every authority check.
     env.pop('CODEX_TOOL_CALL_ID', None)
+    env.pop('SOHUB_ARCHIVE_POOL', None)
     began = time.time()
     if mode == 'release':
         # Check before loading the private runtime, even if no suite needs to start.
@@ -548,7 +556,14 @@ def verify(mode, suites, current, head, folders, admit=None):
     remaining = [name for name in suites if name not in reused]
     if remaining and admit:
         admit(remaining, COST)
-    failed, unstable = execute(remaining, env, head, (context, passed) if context else None)
+    # The first admitted archive consumer pays for preparation. Never accept
+    # a caller's template, and never reuse it across release invocations.
+    pool = (tempfile.TemporaryDirectory(prefix='sohub-archive-', dir='/tmp')
+            if guarded and len(remaining) > 1 else nullcontext())
+    with pool as folder:
+        child = dict(env, SOHUB_ARCHIVE_POOL=folder) if folder else env
+        failed, unstable = execute(remaining, child, head, (context, passed) if context else None,
+                                   retry=not guarded)
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain'):
         invalidate_checkpoints(passed)
         raise SystemExit('The checkout changed during the run. Nothing is proven.')

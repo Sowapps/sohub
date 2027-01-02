@@ -140,6 +140,38 @@ def fake(suite, env, head):
 with patch.dict(glob, run=fake):
     assert matrix['execute'](['good', 'shaky', 'bad'], {}, 'd'*40) == (['bad'], ['shaky'])
 
+calls.clear()
+with patch.dict(glob, run=fake):
+    assert matrix['execute'](['good','shaky'], {}, 'd'*40, retry=False) == (['shaky'], [])
+    assert sorted(calls) == ['good','shaky']
+
+fixtures = runpy.run_path(str(ROOT/'scripts/dev/fixtures.py'))
+copy = fixtures['materialize']
+with tempfile.TemporaryDirectory(prefix='sohub-archive-', dir='/tmp') as tmp:
+    pool = Path(tmp)
+    def prepare(directory, revision):
+        (directory/'probe').write_text(revision)
+    with patch.dict(copy.__globals__, build=Mock(side_effect=prepare)) as tools:
+        copy(pool, 'a'*40, pool/'one')
+        (pool/'one/probe').write_text('private')
+        copy(pool, 'a'*40, pool/'two')
+        assert (pool/'two/probe').read_text() == 'a'*40
+        assert tools['build'].call_count == 1
+        for revision in ('b'*40, '../other'):
+            try:
+                copy(pool, revision, pool/'three')
+                raise AssertionError('Accepted unrelated revision')
+            except (FileExistsError, ValueError):
+                assert not (pool/'three').exists()
+    with tempfile.TemporaryDirectory(prefix='sohub-archive-', dir='/tmp') as bad:
+        with patch.dict(copy.__globals__, build=Mock(side_effect=RuntimeError)) as tools:
+            for problem in (RuntimeError,FileExistsError):
+                try:
+                    copy(Path(bad), 'a'*40, pool/'absent')
+                    raise AssertionError('Expected failure')
+                except problem:
+                    assert not (pool/'absent').exists() and tools['build'].call_count == 1
+
 # Each terminal suite already launches its own group of clients.
 pools = Mock(wraps=glob['ThreadPoolExecutor'])
 with patch.dict(glob, run=lambda name,*_: calls.append(name) or True, ThreadPoolExecutor=pools):

@@ -8,7 +8,7 @@ import time
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import uuid
 
 api = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/budget.py'))
@@ -171,6 +171,34 @@ class CheckTime(unittest.TestCase):
         self.assertIn('Repeated groups 1', warnings.getvalue())
         self.assertEqual(out.getvalue().splitlines(), [
             'tests unitaires · 21.00 s', 'tests d’intégration · 9.00 s', 'tests fonctionnels · 6.00 s'])
+
+    def test_reserve_under_load(self):
+        state = dict(spent=0, development=30, running={}, runs=[])
+        reserve = clock['reservation']
+        self.assertEqual(reserve(state, 1, 'a', 20, 1), 20)
+        key = clock['begin'](state, 1, 'a', 20, 'unit')
+        state['running'][key]['reserved'] = 20
+        self.assertRaises(ValueError, reserve, state, 4, 'b', 1, 1)
+        self.assertRaises(ValueError, reserve, state, 4, 'b', 10, 2)
+        self.assertEqual(reserve(state, 4, 'b', 9, 2), 9)
+        self.assertRaises(ValueError, reserve, state, 24, 'b', 7, 2)
+        clock['finish'](state, 19, key, 1)
+        self.assertRaises(ValueError, reserve, state, 20, 'a', 1, 2)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            record = dict(plan='P', baseline='A', review=dict(started=1))
+            runner = clock['run']
+            with patch.dict(runner.__globals__, supervise=Mock(return_value=0)) as methods:
+                self.assertRaises(ValueError, runner, root, record, 'group', 1, 'unit', lambda: 1)
+                methods['supervise'].assert_not_called()
+                with clock['ledger'](root, record) as stored:
+                    stored['development'] = 10
+                self.assertEqual(runner(root, record, 'group', 1, 'unit', lambda: 1), 0)
+                with clock['ledger'](root, record) as stored:
+                    row, = stored['runs']
+                    self.assertEqual((row['capacity'],row['reserved']), (1,1))
+                (root/'P.superseded.json').touch()
+                self.assertRaises(ValueError, runner, root, record, 'group', 1, 'unit', lambda: 1)
 
     def test_no_runtime_cutoff(self):
         with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()) as warnings:

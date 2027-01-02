@@ -74,6 +74,23 @@ def admit(groups, costs):
             raise SystemExit('Acceptance: '+str(error)) from None
 
 
+def reservation(state, now, name, estimate, capacity):
+    """Admit under the ledger lock. Concurrent estimates bind unspent time too."""
+    if state['running'] and len(state['running']) >= capacity:
+        raise ValueError('Host capacity changed, retain completed groups and resample')
+    pending = 0
+    for job in state['running'].values():
+        age = now-job['start']
+        if age < 0 or 'reserved' not in job:
+            raise ValueError('Reconcile active attempts before admitting more work')
+        pending += max(0, job['reserved']-age)
+    charge = projected(state, name, estimate)
+    remaining = state['development'] - machine_total(state, now) - pending
+    if charge <= 0 or charge >= remaining:
+        raise ValueError(f'Insufficient allowance for {name}. Need {charge:.1f}s, remaining {remaining:.1f}s')
+    return charge
+
+
 def begin(state, now, name, estimate, category):
     forecast(state, now, [name], {name:estimate})
     if not state['running']:
@@ -193,11 +210,17 @@ def supervise(group):
         return process.wait()
 
 
-def run(directory, record, name, estimate, category):
+def run(directory, record, name, estimate, category, capacity=None):
     if directory is None:
         return supervise(name)
     with ledger(directory, record) as state:
-        key = begin(state, time.monotonic(), name, estimate, category)
+        now = time.monotonic()
+        if capacity:
+            slots = capacity()
+            charge = reservation(state, now, name, estimate, slots)
+        key = begin(state, now, name, estimate, category)
+        if capacity:
+            state['running'][key].update(reserved=charge, capacity=slots)
     result = 'interrupted'
     try:
         result = supervise(name)
@@ -263,7 +286,8 @@ def main():
             matrix['authorize_group'](DEV.parents[1],directory,record,args.group)
         estimate = matrix['COST'].get(args.group, 1)
         category = matrix['category'](args.group)
-        return run(directory, record, args.group, estimate, category)
+        guarded = directory and 'resumption' in matrix['EVIDENCE']['baseline'](directory, record)
+        return run(directory, record, args.group, estimate, category, matrix['capacity'] if guarded else None)
     sp.run([sys.executable, '-IB', DEV/'authority.py', '--hook', 'verify'], check=True, stdout=sp.DEVNULL)
     sample = snapshot(root, record)
     with ledger(directory, record) as state:

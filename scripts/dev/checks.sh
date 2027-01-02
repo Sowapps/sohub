@@ -125,12 +125,18 @@ esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
 case "$action" in
     feature-api|work-client|spoken-input|account-page|archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft|session-ports|session-mcp|session-api|session-phone)
-        mkdir "$work/source"
-        git archive "$revision" | tar -xf - -C "$work/source"
-        cd "$work/source"
-        python3 -IB scripts/dev/renewal.py --archive
+        if [[ -n ${SOHUB_ARCHIVE_POOL:-} ]]; then
+            python3 -IB scripts/dev/fixtures.py "$revision" "$work/source"
+            cd "$work/source"
+        else
+            mkdir "$work/source"
+            git archive "$revision" | tar -xf - -C "$work/source"
+            cd "$work/source"
+            python3 -IB scripts/dev/renewal.py --archive
+        fi
         ;;
 esac
+unset SOHUB_ARCHIVE_POOL
 case "$action" in
     session-ports)
         python3 -IB tests/architecture.py

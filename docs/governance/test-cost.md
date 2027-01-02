@@ -38,12 +38,31 @@ read-only Forge observations. Both isolate stdin and the process group.
 Review the contents of scripts and any invocation outside these entry
 points. These controls cannot intercept an arbitrary shell command.
 
+## Resumed deliveries
+
+For [an approved delivery recovery](../../scripts/dev/README.md#continuing-a-blocked-delivery),
+the operator requires the supervisor to reserve the cost of each group.
+The [clock](../../scripts/dev/check_time.py) checks the available slots and
+the greater of the initial estimate and the latest attempt. It counts past
+attempts, current elapsed time and the unused part of each reservation under
+one lock. Insufficient capacity leaves the group pending. Review pressure,
+evidence and genuine active effort before another start. A reservation is an
+estimate. No deadline interrupts a running case.
+
+For these recoveries the [matrix](../../scripts/dev/matrix.py) reports the
+first failure. Correct its cause before resuming. Each invocation gets its
+own private [committed archive](../../scripts/dev/fixtures.py), prepared by the
+first admitted consumer. Subsequent consumers receive independent copies.
+A failed preparation cannot be reused. No database or browser state passes
+between groups. The final inventory and revision checks still apply.
+
 ## Effort accounting
 
 On 1 January 2027 the operator corrected the 31 December runtime ceiling.
 Preparation and writing must take less active effort than development.
-Long runs call for investigation. Never refuse or interrupt a useful
-check because of the ratio. This applies to both clients.
+Long runs call for investigation. Outside the specific admission rule
+for resumed deliveries, keep the ratio advisory for both clients.
+In all cases let work in flight finish.
 
 The holder records cumulative active seconds for each contributor under
 one stable private name with
