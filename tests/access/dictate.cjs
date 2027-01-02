@@ -139,6 +139,7 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
                     }
                 };
             });
+            await page.evaluate(() => { active.point.activity.project = 'Rapport'; });
             await field.fill('Draft');
             for (const speech of [false,true]) {
                 await page.evaluate(value => { window.speechSample = value; },speech);
@@ -154,6 +155,11 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
             assert.deepEqual(sizes.slice(count),[2*(32000+2*5600)],'Preserve the pause, quiet ending and both 350 ms margins');
             assert.equal(await field.inputValue(),'Draft Le rapport est prêt. Ready to review.');
             assert.equal(sends.length,0);
+            const suggestion = page.locator('#voiceTerm');
+            await suggestion.getByRole('button',{name:labels.voiceTermKeep}).tap();
+            assert(await suggestion.isHidden());
+            assert.equal(await field.inputValue(),'Draft Le rapport est prêt. Ready to review.');
+            await page.evaluate(project => { active.point.activity.project = project; },point.activity.project);
             sample = false;
         }
         // Live: the words appear while the person speaks, replace themselves, and respect a correction.

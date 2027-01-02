@@ -20,9 +20,9 @@ assert.equal(term('sohub puis suite',['SoHub'],6),null);
 for (const value of ['`sohub`','```\nsohub\n```','    sohub','/srv/sohub','sohub.js','a@sohub','mon_sohub','https://x.test/?q=sohub'])
     assert.equal(term(value,['SoHub']),null,value);
 // Tilde and longer fences, longer inline runs, and spans left open.
-for (const value of ['~~~\nsohub\n~~~','````md\n```\nsohub\n```\n````','~~~\r\n```\r\nsohub','``a ` sohub``','``sohub','Voir ```\nsohub'])
+for (const value of ['`a\nsohub`','``a\r\nsohub``','~~~\nsohub\n~~~','````md\n```\nsohub\n```\n````','~~~\r\n```\r\nsohub','``a ` sohub``','``sohub','Voir ```\nsohub'])
     assert.equal(term(value,['SoHub']),null,value);
-for (const value of ['~~~\ncode\n~~~\nsohub','````\n```\ncode\n```\n````\nsohub','``a ` b`` sohub','``ouvert\nsohub']) {
+for (const value of ['~~~\ncode\n~~~\nsohub','````\n```\n````\nsohub','````\n```\ncode\n```\n````\nsohub','``a ` b`` sohub','``ouvert\nsohub']) {
     const after = term(value,['SoHub']);
     assert.equal(after?.at,value.lastIndexOf('sohub'),value);
 }

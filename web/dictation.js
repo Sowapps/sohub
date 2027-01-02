@@ -145,14 +145,16 @@ function guardedText(value) {
     let at = 0, covered = 0, fence = null, run = 0;
     // The capture keeps line breaks, so that offsets stay exact.
     for (const [i,line] of value.split(/(\r\n?|\n)/).entries()) {
-        const start = at, end = at += line.length;
+        const start = at;
+        at += line.length;
+        const end = at;
         if (i%2) continue;
         if (fence) {
             guard(start,end);
             if (fence.test(line)) fence = null;
             continue;
         }
-        const open = start >= covered && /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+        const open = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
         if (open && !(open[1][0]==='`' && open[2].includes('`'))) {
             fence = new RegExp('^\\s*'+open[1][0]+'{'+open[1].length+',}\\s*$');
             guard(start,end);
@@ -161,8 +163,8 @@ function guardedText(value) {
         if (/^(?: {4}|\t)/.test(line)) guard(start,end);
         for (; run<runs.length && runs[run].index<end; run++) {
             const tick = runs[run], length = tick[0].length, close = closing.get(tick.index);
-            if (tick.index < covered) continue;
-            if (close && (length >= 3 || close.index < end)) covered = close.index+length;
+            if (tick.index < start || tick.index < covered) continue;
+            if (close) covered = close.index+length;
             else covered = length >= 3 ? value.length : end;
             guard(tick.index,covered);
         }
