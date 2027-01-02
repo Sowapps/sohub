@@ -131,6 +131,30 @@ function voiceOrigin(draft) {
     if (spoken) return typed ? 'mixed' : 'dictated';
 }
 
+// First dictated word or phrase that differs from a known name only by case, accents, spaces or hyphens.
+// Only value[from,to] is searched. Code, addresses, paths and identifiers are never offered.
+function voiceTerm(value, from, to, names) {
+    const fold = text => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+    const known = names.filter(name => typeof name === 'string' && fold(name));
+    const guarded = [...value.matchAll(/```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*(?:`|$)|^(?: {4}|\t).*|\S*:\/\/\S*/gm)];
+    const words = [...value.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+        .filter(word => word.index >= from && word.index+word[0].length <= to);
+    for (let first = 0; first < words.length; first++) {
+        const at = words[first].index;
+        for (let last = first; last < words.length; last++) {
+            const end = words[last].index+words[last][0].length;
+            if (last > first && !/^[ -]$/.test(value.slice(words[last-1].index+words[last-1][0].length,words[last].index))) break;
+            const word = value.slice(at,end);
+            const name = known.find(item => fold(item) === fold(word));
+            if (!name || known.includes(word)) continue;
+            if (/[_@./\\#-]$/.test(value.slice(0,at)) || /^(?:[_@/\\-]|\.[\p{L}\p{N}])/u.test(value.slice(end))) continue;
+            if (guarded.some(zone => at < zone.index+zone[0].length && end > zone.index)) continue;
+            return {at,end,word,name};
+        }
+    }
+    return null;
+}
+
 // Speak instead of typing. The sound goes to the local service of this installation, comes back as text in the editor,
 // and is forgotten. Nothing is sent to the conversation: the person reads, corrects and sends.
 (() => {
@@ -362,6 +386,87 @@ function voiceOrigin(draft) {
         if (live) void speak(job);
     }
     erase?.addEventListener('click',clearSpeech);
+    // Local opt-in spelling of the contact's own names. Nothing changes without a press, and any other
+    // change of the editor or of the conversation withdraws the offer.
+    const termSuggestion = (() => {
+        let bar, label, apply, keep, revert, current = null;
+        const valid = item => active === item.chat && shown(item.chat) && item.chat.authorized
+            && canWrite(item.chat.point) && !recovery.pending(item.chat) && field.value === item.value;
+        const hide = () => {
+            current = null;
+            if (bar) bar.hidden = true;
+        };
+        function watch(item) {
+            if (current !== item) return;
+            if (valid(item)) requestAnimationFrame(() => watch(item));
+            else hide();
+        }
+        function write(item, value, voice) {
+            const added = value.length-field.value.length;
+            const caret = [field.selectionStart,field.selectionEnd]
+                .map(at => at <= item.at ? at : Math.max(item.at,at+added));
+            item.chat.voice = voice;
+            field.value = value;
+            field.setSelectionRange(...caret);
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+        function replace() {
+            const item = current;
+            if (!item || !valid(item)) return hide();
+            const {at,end,name} = item, old = draft(item.chat);
+            const value = item.value.slice(0,at)+name+item.value.slice(end);
+            let voice;
+            if (old) {
+                const take = voiceTake(old.value,at,end,old);
+                take.speak(value,at,end);
+                voice = {...take.snapshot(at,at+name.length),change:old.change};
+            }
+            const previous = {value:item.value,voice:old};
+            write(item,value,voice);
+            Object.assign(item,{previous,value:field.value});
+            apply.hidden = keep.hidden = true;
+            revert.hidden = false;
+        }
+        function undoReplacement() {
+            const item = current;
+            if (!item?.previous || !valid(item)) return hide();
+            write(item,item.previous.value,item.previous.voice);
+            hide();
+        }
+        function button(key, run) {
+            const control = document.createElement('button');
+            control.type = 'button';
+            control.textContent = t[key];
+            control.addEventListener('click',run);
+            return control;
+        }
+        function build() {
+            bar = document.createElement('div');
+            bar.id = 'voiceTerm';
+            bar.setAttribute('role','status');
+            label = document.createElement('span');
+            apply = button('voiceTermApply',replace);
+            keep = button('voiceTermKeep',hide);
+            revert = button('voiceTermUndo',undoReplacement);
+            bar.append(label,apply,keep,revert);
+            (history || field).before(bar);
+        }
+        return {
+            offer(chat, from, to) {
+                if (!chat.authorized) return;
+                const found = voiceTerm(field.value,from,to,[chat.point.activity?.project,chat.point.name]);
+                if (!found) return;
+                const item = {...found,chat,value:field.value};
+                if (!valid(item)) return;
+                if (!bar) build();
+                current = item;
+                label.textContent = t.voiceTerm.replace(/\{(word|name)\}/g,(match,key) => found[key]);
+                apply.hidden = keep.hidden = bar.hidden = false;
+                revert.hidden = true;
+                watch(item);
+            },
+        };
+    })();
     // While a person speaks, the last passage is provisional: `tail` is its exact text in the editor, replaced each time.
     // False when the person corrected these words meanwhile: their text wins and nothing is written.
     function insert(job, chat, text, last) {
@@ -409,6 +514,7 @@ function voiceOrigin(draft) {
         job.tail = last ? '' : added;
         job.before = before;
         job.after = after;
+        if (last) termSuggestion.offer(chat,from,from+added.length);
         return true;
     }
     // Once the person has corrected the provisional words, the sound that gave them is done. Only what follows is still written.

@@ -5,7 +5,20 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const context = {document:{querySelector:()=>null}};
 vm.runInNewContext(fs.readFileSync(require.resolve('../web/dictation.js'),'utf8'),context);
-const {voiceTake,voiceOrigin} = context;
+const {voiceTake,voiceOrigin,voiceTerm} = context;
+
+const term = (value,names,from=0) => voiceTerm(value,from,value.length,names);
+const found = term('Ouvre so hub demain',[undefined,'SoHub']);
+assert.equal(found.word,'so hub');
+assert.equal(found.name,'SoHub');
+assert.equal(found.at,6);
+assert.equal(found.end,12);
+assert.equal(term('Voir eclair.',['Éclair']).name,'Éclair');
+assert.equal(term('Ouvre SoHub',['SoHub']),null);
+assert.equal(term('Ouvre sohub',[]),null);
+assert.equal(term('sohub puis suite',['SoHub'],6),null);
+for (const value of ['`sohub`','```\nsohub\n```','    sohub','/srv/sohub','sohub.js','a@sohub','mon_sohub','https://x.test/?q=sohub'])
+    assert.equal(term(value,['SoHub']),null,value);
 
 const take = voiceTake('🌿 mardi matin',3,8);
 take.edit('Oui 🌿 mardi matin');
