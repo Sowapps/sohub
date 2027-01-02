@@ -308,7 +308,11 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
                 assert.deepEqual(sizes.slice(from),gap === .2 ? [174400,35200] : [206400], 'Breath '+gap);
             }
             // A stop while the last preview is in flight must reuse it.
-            await field.fill('');
+            // The same take offers the project's spelling for the dictated word only, never for the typed one.
+            await field.fill('unique ');
+            const { project } = point.activity;
+            point.activity.project = 'Uniqué';
+            await page.evaluate(name => { active.point.activity.project = name; },point.activity.project);
             await mic.tap();
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'listening');
             await page.evaluate(() => {
@@ -327,7 +331,15 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
             await page.evaluate(() => window.finishPreview('Unique'));
             await page.waitForFunction(() => document.querySelector('#dictate').dataset.state === 'idle');
             assert.equal(await page.evaluate(() => { Object.assign(phone,window.restorePhone); return window.calls; }),1);
-            assert.equal(await field.inputValue(),'Unique');
+            assert.equal(await field.inputValue(),'unique Unique');
+            const offer = page.locator('#voiceTerm'), submitted = sends.length;
+            await offer.getByRole('button',{name:labels.voiceTermApply}).tap();
+            assert.equal(await field.inputValue(),'unique Uniqué');
+            await offer.getByRole('button',{name:labels.voiceTermUndo}).tap();
+            assert.equal(await field.inputValue(),'unique Unique');
+            assert.equal(sends.length,submitted,'Neither the correction nor its undo sends');
+            point.activity.project = project;
+            await page.evaluate(name => { active.point.activity.project = name; },project);
             // The microphone keeps sending samples after the last words.
             // Only reuse the exact recognizer input of this passage.
             for (const ending of ['silence','quiet word','corrected','pending']) {

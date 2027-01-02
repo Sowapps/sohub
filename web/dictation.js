@@ -131,21 +131,34 @@ function voiceOrigin(draft) {
     if (spoken) return typed ? 'mixed' : 'dictated';
 }
 
-// First dictated word or phrase that differs from a known name only by case, accents, spaces or hyphens.
-// Only value[from,to] is searched. Code, addresses, paths and identifiers are never offered.
+// First dictated word or phrase that differs from a known name only by case, accents, spaces, hyphens
+// or a final "ie" heard as "y" (Foxy for Foxie). Names with other delimiters and names sharing a spelling
+// are left out. Only value[from,to] is searched. Code, addresses, paths and identifiers are never offered.
 function voiceTerm(value, from, to, names) {
     const fold = text => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
-    const known = names.filter(name => typeof name === 'string' && fold(name));
+    const sounds = folded => folded.replace(/ie$/,'y');
+    const known = names.filter(name => typeof name === 'string' && /^[\p{L}\p{M}\p{N} -]+$/u.test(name));
+    const spellings = new Map();
+    for (const name of known) {
+        const key = sounds(fold(name));
+        if (key) spellings.set(key,spellings.has(key) && spellings.get(key) !== name ? null : name);
+    }
+    if (!spellings.size) return null;
+    // A heard "ie" is one character longer than its key. No longer phrase can match.
+    const longest = Math.max(...[...spellings.keys()].map(key => key.length))+1;
     const guarded = [...value.matchAll(/```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*(?:`|$)|^(?: {4}|\t).*|\S*:\/\/\S*/gm)];
     const words = [...value.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
         .filter(word => word.index >= from && word.index+word[0].length <= to);
     for (let first = 0; first < words.length; first++) {
         const at = words[first].index;
+        let folded = '';
         for (let last = first; last < words.length; last++) {
             const end = words[last].index+words[last][0].length;
             if (last > first && !/^[ -]$/.test(value.slice(words[last-1].index+words[last-1][0].length,words[last].index))) break;
+            folded += fold(words[last][0]);
+            if (folded.length > longest) break;
             const word = value.slice(at,end);
-            const name = known.find(item => fold(item) === fold(word));
+            const name = spellings.get(sounds(folded));
             if (!name || known.includes(word)) continue;
             if (/[_@./\\#-]$/.test(value.slice(0,at)) || /^(?:[_@/\\-]|\.[\p{L}\p{N}])/u.test(value.slice(end))) continue;
             if (guarded.some(zone => at < zone.index+zone[0].length && end > zone.index)) continue;
@@ -389,18 +402,15 @@ function voiceTerm(value, from, to, names) {
     // Local opt-in spelling of the contact's own names. Nothing changes without a press, and any other
     // change of the editor or of the conversation withdraws the offer.
     const termSuggestion = (() => {
-        let bar, label, apply, keep, revert, current = null;
+        let bar, label, apply, keep, revert, current = null, writing = false;
+        const namesOf = chat => [chat.point.activity?.project,chat.point.name];
         const valid = item => active === item.chat && shown(item.chat) && item.chat.authorized
-            && canWrite(item.chat.point) && !recovery.pending(item.chat) && field.value === item.value;
+            && canWrite(item.chat.point) && !recovery.pending(item.chat) && field.value === item.value
+            && namesOf(item.chat).every((name,i) => name === item.names[i]);
         const hide = () => {
             current = null;
             if (bar) bar.hidden = true;
         };
-        function watch(item) {
-            if (current !== item) return;
-            if (valid(item)) requestAnimationFrame(() => watch(item));
-            else hide();
-        }
         function write(item, value, voice) {
             const added = value.length-field.value.length;
             const caret = [field.selectionStart,field.selectionEnd]
@@ -408,7 +418,10 @@ function voiceTerm(value, from, to, names) {
             item.chat.voice = voice;
             field.value = value;
             field.setSelectionRange(...caret);
+            // This input is the offer's own: it must not withdraw its Undo.
+            writing = true;
             field.dispatchEvent(new Event('input',{bubbles:true}));
+            writing = false;
         }
         function replace() {
             const item = current;
@@ -454,16 +467,22 @@ function voiceTerm(value, from, to, names) {
         return {
             offer(chat, from, to) {
                 if (!chat.authorized) return;
-                const found = voiceTerm(field.value,from,to,[chat.point.activity?.project,chat.point.name]);
+                const names = namesOf(chat);
+                const found = voiceTerm(field.value,from,to,names);
                 if (!found) return;
-                const item = {...found,chat,value:field.value};
+                const item = {...found,chat,names,value:field.value};
                 if (!valid(item)) return;
                 if (!bar) build();
                 current = item;
                 label.textContent = t.voiceTerm.replace(/\{(word|name)\}/g,(match,key) => found[key]);
                 apply.hidden = keep.hidden = bar.hidden = false;
                 revert.hidden = true;
-                watch(item);
+            },
+            check() {
+                if (current && !writing && !valid(current)) hide();
+            },
+            dismiss(chat) {
+                if (!chat || current?.chat === chat) hide();
             },
         };
     })();
@@ -862,6 +881,7 @@ function voiceTerm(value, from, to, names) {
     // Only the outbox can commit the visible words. Dropping the rest is synchronous,
     // including during the last syllable, a retry, or an unanswered phone request.
     function abandon(chat) {
+        termSuggestion.dismiss(chat);
         for (let i = words.length-1; i >= 0; i--) {
             const {job} = words[i];
             if (chat && !belongs(job,chat)) continue;
@@ -919,8 +939,10 @@ function voiceTerm(value, from, to, names) {
         if (session && !session.stopped && (!shown(session.chat) || !canWrite(session.chat.point))) leave();
         if (comment && (blocked || active!==comment.chat)) comment.abort();
         if (words.length) place();
+        termSuggestion.check();
         reveal();
     },300);
+    field.addEventListener('input',termSuggestion.check);
     document.addEventListener('sohub-ended',() => { comment?.abort(); abandon(); });
     draw();
     void look();

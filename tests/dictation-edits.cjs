@@ -19,6 +19,15 @@ assert.equal(term('Ouvre sohub',[]),null);
 assert.equal(term('sohub puis suite',['SoHub'],6),null);
 for (const value of ['`sohub`','```\nsohub\n```','    sohub','/srv/sohub','sohub.js','a@sohub','mon_sohub','https://x.test/?q=sohub'])
     assert.equal(term(value,['SoHub']),null,value);
+assert.equal(term('Demande à Foxy.',[undefined,'Foxie']).name,'Foxie');
+assert.equal(term('Demande à Foxie.',['Foxy']).name,'Foxy');
+assert.equal(term('Demande à Foxy.',['SoHub']),null);
+assert.equal(term('Demande à Foxy.',['Foxy','Foxie']),null);
+assert.equal(term('Demande à foxy.',['Foxy','Foxie']),null);
+assert.equal(term('Ouvre so hub',['SoHub','So-Hub']),null);
+assert.equal(term('Ouvre so hub',['SoHub','SoHub']).name,'SoHub');
+for (const name of ['So_Hub','So.Hub','So/Hub','@SoHub']) assert.equal(term('Ouvre sohub',[name]),null,name);
+assert.equal(term('Voir marie so phie.',['Marie-Sophie']).word,'marie so phie');
 
 const take = voiceTake('🌿 mardi matin',3,8);
 take.edit('Oui 🌿 mardi matin');

@@ -64,6 +64,8 @@ The [Android package and web manifest](../../android.md) declare multipart docum
 
 An unanswered microphone request and missing first samples have separate deadlines. After Stop a single deadline covers pending previews, both providers and retries. The [local recovery control](../../../web/voice-field.js) starts a new take. It cannot submit a form. A late permission grant releases the stream. See [interruption cases](../../../tests/access/dictate.cjs).
 
+In the conversation, a finalized passage may offer a local spelling from the authorized project's name or the current contact. The person can keep the words, replace them or undo the replacement. The offer is tied to that text and conversation. It does not enroll a vocabulary with a provider. See [recognition and corrections](../../dictation.md#local-project-suggestions).
+
 See [service entry](../../../src/Http/Dictation.php), [streaming tests](../../../tests/speech-live.cjs), [edit tests](../../../tests/dictation-edits.cjs) and [model checks](../../../tests/speech-model.py).
 
 [Field dictation](../../dictation.md#speaking-into-a-field) covers text

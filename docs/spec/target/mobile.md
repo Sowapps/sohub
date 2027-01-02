@@ -47,7 +47,7 @@ The operator asked on 1 January for a vocabulary of project names, short
 forms and very short explanations. Assess scoped vocabulary support in each
 recognizer before changing the transcript. Compare homophones, out-of-project
 terms, edited text, latency and false substitutions. Avoid sending a private
-project list to an unapproved provider. This is a study, implementation pending.
+project list to an unapproved provider. [Local suggestions](../current/mobile.md) cover spelling in the composer. Provider guidance, descriptions and real homophone accuracy remain open.
 
 - Status: retained
 - Horizon: unassigned

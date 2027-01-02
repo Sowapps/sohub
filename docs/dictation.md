@@ -1,5 +1,9 @@
 # Local dictation
 
+## Local project suggestions
+
+The composer can offer a spelling after recognition. It compares a newly dictated passage with the project and contact names already present for the active authorized conversation. Only the person can apply a suggestion. The resulting replacement can be undone while the draft is unchanged. Editing, sending or switching conversations invalidates the offer. This does not alter the existing recognizer spelling conventions below. It does not send names to the recognizer. Test [matching](../tests/dictation-edits.cjs) separately from [user interaction](../tests/access/dictate.cjs).
+
 ## Live dictation and French endings · r5 study
 
 The operator asked to compare two views and investigate unexpected words after a French utterance. This is a study. The [compact view](design/voice-r5.html#discrete) keeps the conversation visible for replies. The [full-screen view](design/voice-r5.html#full) gives the draft more room for long passages but hides the question. Prefer compact by default and expand on request. Switching views should keep a single take, its draft and its insertion position. The demonstration uses the [SH mark](../web/icon.svg), Boréal colors and a scripted French reply. Stop, resume, correct the draft, replay and compare both themes. Reduced motion keeps a static mark. No microphone, recognition, persistence or message delivery occurs. The animated level is illustrative.
