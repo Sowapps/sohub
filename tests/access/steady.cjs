@@ -41,7 +41,7 @@ module.exports = async function steady(context, base) {
     });
     const bubble = text => page.locator('#history article').filter({hasText:text});
     try {
-        await page.goto(base+'/app/');
+        await page.goto(base+'/app/',{waitUntil:'domcontentloaded'});
         await page.locator('#rows .row').first().tap();
         // A quote always tells what it answers. Missing is only said when the server says so.
         await bubble('Réponse à un ancien').getByText('Le texte exact du vieux message').waitFor();

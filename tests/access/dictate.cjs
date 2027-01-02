@@ -77,7 +77,7 @@ module.exports = async function dictate(context, base, {androidCaret=false}={}) 
         assert.equal(await mic.getAttribute('aria-label'),labels.dictateStop);
         assert(await mic.locator('.voiceLevel').isVisible());
         assert(await mic.evaluate(node => node.style.getPropertyValue('--level').length > 0));
-        await page.waitForFunction(() => document.querySelector('.voiceDetails span').textContent !== '0:00');
+        await page.waitForFunction(() => document.querySelector('#dictate .voiceDetails span').textContent !== '0:00');
         assert.match(await mic.locator('.voiceDetails span').first().textContent(),/^\d+:\d\d$/);
         if (shots) await page.screenshot({path:shots+'/dictate.png'});
         // A delivery during a dictation never reloads the page.
