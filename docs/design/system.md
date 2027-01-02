@@ -436,7 +436,7 @@ The operator requested direct typing and half the phone message margins. Below 8
 
 On entering a conversation, follow [conversation entry](#conversation-entry-and-loading): use the heading as a neutral reading position, without scrolling the document or outlining the peer name. Preserve the keyboard indicator for interactive controls. Never take focus back from a dialog, an answer, the history or a user who closed the keyboard during a refresh. Saved text is protected during verification. A fresh offline draft must stay separate. After sending or clearing that text and reopening the same authorized thread, recover its previous draft only if the editor is free. Never merge drafts, send old text implicitly or transfer it across devices.
 
-Android Reply uses native focus. For a tap that landed during a protected draft read, request the keyboard once on unlock only while activation and focus still belong to that interaction. Cancel on blur, another press or visibility change. The [VirtualKeyboard specification](https://w3c.github.io/virtual-keyboard/) and [MDN API notes](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard/show) describe the constraints. The browser test records requests. Only a physical device can verify the keyboard actually appeared.
+Android Reply uses native focus and requests the keyboard. Tapping the editor relies on native focus. The [VirtualKeyboard specification](https://w3c.github.io/virtual-keyboard/) and [MDN API notes](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard/show) describe the constraints. The browser test records requests. Only a physical device can verify the keyboard actually appeared.
 
 ### Personal preferences and delivery · AC
 

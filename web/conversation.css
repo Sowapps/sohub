@@ -21,6 +21,8 @@
 }
 #conversation textarea { max-height: min(9rem, 22dvh) }
 #conversation .heading { gap: 6px; min-height: 56px; padding-block: 6px }
+/* This programmatic reading landmark has no action. Its button retains its focus ring. */
+#conversation .heading h1:focus { outline: none }
 #conversation .heading h1 { margin: 0; min-width: 0; flex: 1; font-size: 1.125rem }
 #conversation .heading button { display: flex; align-items: center; justify-content: center; padding: 0; min-height: 44px; min-width: 44px; margin: 0 }
 #conversation .heading #details { justify-content: start; width: 100%; gap: 6px; font: inherit; color: var(--ink) }

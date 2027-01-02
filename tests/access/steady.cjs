@@ -56,11 +56,11 @@ module.exports = async function steady(context, base) {
         const focus = () => page.evaluate(() => document.activeElement === document.querySelector('#draft') ? 'draft'
             : document.activeElement === document.querySelector('#conversation h1') ? 'thread' : 'other');
         await page.waitForFunction(() => active?.initialized && !document.querySelector('#draft').readOnly);
-        assert.equal(await focus(),'other');
+        assert.equal(await focus(),'thread');
         await draft.fill('Brouillon conservé');
         const entered = async () => {
             await page.waitForFunction(() => active?.initialized && !document.querySelector('#draft').readOnly);
-            assert.equal(await focus(),'other');
+            assert.equal(await focus(),'thread');
             assert.equal(await draft.inputValue(),'Brouillon conservé');
         };
         await page.waitForFunction(() => !active.draftSaving && active.savedDraft === active.text);

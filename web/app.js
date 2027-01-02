@@ -295,7 +295,8 @@ cancelQuote?.addEventListener('touchend', event => {
 
 // Entering a conversation leaves the keyboard closed and the draft untouched.
 function focusThread() {
-    document.activeElement?.blur?.();
+    // Keep an accessible reading position without activating a control.
+    $('#conversation h1').focus({preventScroll:true});
 }
 
 // Only an explicit action on the editor asks for the keyboard.
