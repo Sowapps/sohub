@@ -198,6 +198,8 @@ case "$action" in
         SOHUB_BROWSER_ONLY=ongoing php tests/access.php --browser ;;
     spoken-input)
         node tests/dictation-edits.cjs
+        # Standalone covers voice fields. The authenticated run covers submission.
+        node tests/access/forms-r27.cjs
         SOHUB_BROWSER_ONLY=forms-r27,dictate,folder-runs,trees,thread-drawer php tests/access.php --browser ;;
     account-page) php tests/account.php --browser ;;
     session-api)
