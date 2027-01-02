@@ -63,7 +63,7 @@ ALLOWED = {
     'feature-index': r'(?:src/(?:Application/(?:FeatureIndex|OperationSurface|FolderRuns)|Protocol/(?:AccessAdvice|Fault))|tests/(?:features|integrity|mcp|versioning|access/launches))\.php',
     'work-client': r'(?:scripts/dev/agent|scripts/remote/claude-channel|tests/standalone-channel)\.py|docs/agent\.md|web/live\.js|tests/access/ongoing\.cjs|docs/design/lots-r14\.html',
     'account-page': r'web/account\.(?:css|php)|docs/design/compte-r14\.html',
-    'spoken-input': r'web/(?:(?:voice-field|dictation|forms|form-schema|manage|folder-runs|trees)\.js|(?:app|touch|thread-drawer)\.css)|src/Http/Web\.php|tests/(?:access/(?:forms-r27|dictate|trees)|speech-live)\.cjs|docs/design/(?:champ|dictee|micro)-r14\.html',
+    'spoken-input': r'web/(?:(?:voice-field|dictation|forms|form-schema|manage|folder-runs|trees)\.js|(?:app|touch|thread-drawer)\.css)|src/Http/Web\.php|tests/(?:access/(?:forms-r27|dictate|trees)|speech-live)\.cjs|docs/design/(?:champ|dictee|micro)-r14\.html|docs/design/dictee-r15\.html',
     # Prefer the specific consumers over the broader, shared PHP adapters.
     'session-storage': r'database/087_session_context\.sql',
     'session-link': r'(?:scripts/link|src/Link/(?:CancelChannel|Cancellation|ContextTarget|HttpsDeliveryTransport|HttpsEndpoint|NativeTranscript|TmuxCancellation|TmuxEditor|TmuxPermission)|tests/cancel)\.php|tests/architecture\.py',
@@ -75,7 +75,7 @@ ALLOWED = {
     'assistant-content': r'src/(?:Http/(?:Api|Mcp/Tools)|Protocol/(?:Contract|DocumentPage|ProjectContract)|Application/(?:AssistantDocuments|DocumentReader|ProjectStore|Projects|Registry))\.php',
     'message-storage': r'database/[0-9]+_message_lifetime\.sql|scripts/dev/queue\.sql',
     'message-lifetime': r'(?:src/(?:Application/(?:Access|Actions|Mailbox|MessageLifetime)|Infrastructure/(?:HostLink|DirectMessages|CurrentAccess|PendingReceipt|WebInbox|ConversationDirectory|Queue/HeldMessages)|Protocol/Operation)|tests/(?:run|message-lifetime|access/(?:actions|late|operations)))\.php',
-    'message-recovery': r'web/(?:(?:app|scope|sessions|thread-drawer)\.js|conversation\.css|shell\.php|read-policy\.json)|tests/access/(?:message-recovery|pending-menu|steady)\.cjs|docs/design/message-recovery\.html',
+    'message-recovery': r'web/(?:(?:app|scope|sessions|thread-drawer)\.js|conversation\.css|shell\.php|read-policy\.json)|tests/access/(?:message-recovery|pending-menu|steady|acceptance|continuity)\.cjs|docs/design/(?:message-recovery|entree-r15)\.html',
     'assistant-storage': r'database/[0-9]+_assistant_[a-z]+\.sql',
     'assistant-rights': r'(?:src/(?:Identity|Infrastructure)/[A-Za-z]+|src/Application/AssistantRights|src/Protocol/Operation|scripts/install)\.php',
     'assistant-chat': r'(?:src/(?:Http/Mcp|Infrastructure)/[A-Za-z]+|public/index|tests/access(?:/assistant[-a-z]*)?|tests/assistant-journey/(?:setup|fixture))\.php|tests/assistant-journey\.py',

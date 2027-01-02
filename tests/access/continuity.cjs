@@ -38,7 +38,7 @@ module.exports = async function continuity(context,base) {
         await page.getByText(first.name,{exact:true}).click();
         await page.waitForFunction(()=>active?.initialized && active.authorized);
         await page.locator('#history table').waitFor();
-        assert(await page.locator('#draft').evaluate(n=>n===document.activeElement));
+        assert(await page.locator('#draft').evaluate(n=>n!==document.activeElement));
         await page.locator('#history button.jump').tap();
         await page.locator('#history article.highlight').waitFor();
         assert.equal(pages,1);

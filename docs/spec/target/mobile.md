@@ -13,6 +13,20 @@
 no automatic focus on conversation entry. Verify a cold open, notification,
 return and switch without the keyboard. An explicit Reply still targets the editor.
 
+The [entry mockup](../../design/entree-r15.html) and its
+[design rules](../../design/system.md#conversation-entry-and-loading) define both
+corrections before development.
+
+Loading: every read ends with content, a retryable error or withdrawn access.
+
+- A first read shows a local row. A refresh keeps known messages and shows a
+  discrete right-aligned indicator.
+- A failure stops the indicator and offers Retry. Quiet polls do not restart it.
+- Retry runs one read at a time and never duplicates a message or a send.
+- A refused read (403 or 404) removes the thread content, ends draft restoration
+  and offers the conversation list. The saved draft is neither shown nor erased.
+- A notification lookup that fails offers Retry instead of loading forever.
+
 At narrow phone widths, verify the [compact blocker](../../design/lots-r14.html#hold)
 on an untagged report. Keep the reason, the state icon and the action visible
 when the label wraps. Allow enlarged text to grow without clipping. This is a
@@ -32,6 +46,8 @@ Check a locked handset and closed app through the actual provider, including los
 The operator reported a detour through the session list on 30 December 2026. Verify the [direct transition](../current/mobile.md#entry-and-return) on a real handset. Measure time to first useful message on warm and cold launch. Check a different open conversation, offline wake and access withdrawn while asleep. Never expose cached content from another account.
 
 ## MB-003 Speech quality and correction
+
+See [r15 decisions](../mobile-decisions-r15.md) for the approved recovery and suggestion cases. Keep these open until verified with each provider.
 
 The operator asked on 1 January for a vocabulary of project names, short
 forms and very short explanations. Assess scoped vocabulary support in each

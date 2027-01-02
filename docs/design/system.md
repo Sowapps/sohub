@@ -434,9 +434,9 @@ The [offline draft](flow.html#offline) keeps the existing offline notice, local-
 
 The operator requested direct typing and half the phone message margins. Below 860 px use 9 px between incoming bubbles and the left edge of the conversation, and between outgoing bubbles and the right edge. The operator clarified the minimum gap on the opposite side after comparing the mobile previews. Cap both directions at 94% of the space between the two 9 px insets. At 393 px this leaves 31.5 px on the opposite side. Limit swipe feedback to the remaining 6% so even the moving bubble stays inside the thread. Keep the full-width history notice and session separator in place during the gesture. Keep the 60 px reply threshold and reduced-motion behavior. From 860 px retain the desktop cap of 78%. Preserve the 12 px editor inset, full-width top rule, message padding, vertical rhythm and desktop layout. Measure bubbles on both edges, including at 320 px with a visible keyboard.
 
-On entering a writable conversation focus the message field once, without scrolling the document or outlining the peer name. Preserve the keyboard indicator for interactive controls. Use the heading as a neutral reading position in an archive. Never take focus back from a dialog, an answer, the history or a user who closed the keyboard during a refresh. Saved text is protected during verification. A fresh offline draft must stay separate. After sending or clearing that text and reopening the same authorized thread, recover its previous draft only if the editor is free. Never merge drafts, send old text implicitly or transfer it across devices.
+On entering a conversation, follow [conversation entry](#conversation-entry-and-loading): use the heading as a neutral reading position, without scrolling the document or outlining the peer name. Preserve the keyboard indicator for interactive controls. Never take focus back from a dialog, an answer, the history or a user who closed the keyboard during a refresh. Saved text is protected during verification. A fresh offline draft must stay separate. After sending or clearing that text and reopening the same authorized thread, recover its previous draft only if the editor is free. Never merge drafts, send old text implicitly or transfer it across devices.
 
-Android entry uses native focus. For a tap that landed during a protected draft read, request the keyboard once on unlock only while activation and focus still belong to that interaction. Cancel on blur, another press or visibility change. The [VirtualKeyboard specification](https://w3c.github.io/virtual-keyboard/) and [MDN API notes](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard/show) describe the constraints. The browser test records requests. Only a physical device can verify the keyboard actually appeared.
+Android Reply uses native focus. For a tap that landed during a protected draft read, request the keyboard once on unlock only while activation and focus still belong to that interaction. Cancel on blur, another press or visibility change. The [VirtualKeyboard specification](https://w3c.github.io/virtual-keyboard/) and [MDN API notes](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard/show) describe the constraints. The browser test records requests. Only a physical device can verify the keyboard actually appeared.
 
 ### Personal preferences and delivery · AC
 
@@ -506,3 +506,17 @@ Use one ordinary full-width row with the prior time and state, distinct from the
 ## [Opening an alert](notice-r5.html)
 
 Reuse the conversation surface and existing back control. A short status replaces the thread during verification. Keep the network status visible and use the same space for withdrawal. On success the regular conversation owns the first content and focus. No contact name or message comes from the notification.
+
+## [Conversation entry and loading](entree-r15.html)
+
+Opening from the list, a notification, Back or a switch never focuses the editor. Focus the heading and restore the draft. Only a writing gesture, such as Reply or a touch in the field, opens the keyboard.
+
+Show a first read as a local row in the thread. During a refresh, keep the messages and place a small indicator at the right of the status line. On failure, replace the indicator with a short error and Retry. Background polls stay quiet until one succeeds. Disable Retry while its read runs.
+
+Withdrawn access is final: remove the thread content, show one sentence and the route to the conversations. Offer no Retry and keep the saved draft hidden.
+
+## [Dictation recovery and suggestions](dictee-r15.html)
+
+Reuse field controls. Keep the error next to its microphone, maintain a
+readable cause and provide a fresh take. Keep typed words editable. Offer
+changes individually, with the original visible and an explicit choice.

@@ -1,5 +1,13 @@
 # Web, Android and speech
 
+## Entering a conversation
+
+Selecting a conversation restores its draft without requesting the keyboard.
+This also applies after going back and opening a notification for the current
+thread. Reply still targets the editor. A silent refresh preserves an active
+selection. See the [entry scenarios](../../../tests/access/steady.cjs) and
+[design](../../design/entree-r15.html).
+
 ## Reading interrupted messages
 
 The [phone recovery view](../../design/message-recovery.md) gives pending text a bounded wait, uses the last available message and offers a retry only on a recoverable row. An expired or inaccessible message, a revoked context and a network interruption have different outcomes. A retry never sends another reply. Check [both languages](../../../tests/access/message-recovery.cjs).

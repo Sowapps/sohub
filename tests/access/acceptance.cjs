@@ -51,9 +51,11 @@ module.exports = async function acceptance(context,base) {
         }
         await rows.first().tap();
         await page.waitForFunction(()=>active?.initialized);
-        assert(await draft.evaluate(node=>document.activeElement===node && !node.readOnly));
+        assert(await draft.evaluate(node=>document.activeElement!==node && !node.readOnly));
         assert.equal(await page.locator('#recipient').evaluate(node=>getComputedStyle(node).outlineStyle),'none');
-        assert.deepEqual(await page.evaluate(()=>window.keyboardRequests),[['draft',false]]);
+        assert.deepEqual(await page.evaluate(()=>window.keyboardRequests),[]);
+        await draft.tap();
+        assert(await draft.evaluate(node=>document.activeElement===node));
         await page.keyboard.type('Original draft');
         assert.equal(await draft.inputValue(),'Original draft');
         const originalSize=page.viewportSize();
@@ -85,8 +87,8 @@ module.exports = async function acceptance(context,base) {
         await page.locator('#details').focus();
         await page.evaluate(()=>syncHistory(false,true));
         assert(await page.locator('#details').evaluate(n=>n===document.activeElement));
-        assert.equal(await page.evaluate(()=>window.keyboardRequests.length),1);
-        console.log('Direct composer entry, bilateral gutters and refresh focus passed');
+        assert.equal(await page.evaluate(()=>window.keyboardRequests.length),0);
+        console.log('Unfocused entry, bilateral gutters and refresh focus passed');
         assert.equal(await page.locator('#history article.outgoing small').innerText(),
             copy.replyWithheld);
         const saved=()=>page.waitForFunction(()=>active.initialized && !active.draftSaving && !active.draftFailed && active.savedDraft===active.text);
@@ -124,6 +126,9 @@ module.exports = async function acceptance(context,base) {
         assert.equal(await page.locator('#syncStatus').textContent(),'');
         assert.equal(await page.locator('#history article.outgoing').count(),1);
         assert(!await draft.isEditable(),'A pending restore must not replace the previous draft');
+        assert(await draft.evaluate(node=>document.activeElement!==node));
+        await draft.tap();
+        assert(await draft.evaluate(node=>document.activeElement===node));
         await page.keyboard.type('early edit');
         assert.equal(await draft.inputValue(),'');
         assert.equal(await page.evaluate(()=>active.draftRevision||0),0);

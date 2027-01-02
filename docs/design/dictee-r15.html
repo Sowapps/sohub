@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SoHub · Attente et reprise de la dictée</title>
+<style>
+:root{--ink:#163247;--accent:#056da4;--muted:#547084;--line:#cbdce5;--paper:#fff;--bg:#edf4f8;--wash:#def2ff;--danger:#ba243a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#edf5fa;--accent:#91d6ff;--muted:#a6c2d1;--line:#395061;--paper:#172735;--bg:#0e1c27;--wash:#173d53;--danger:#ff9aaa;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.45 system-ui;overflow-wrap:anywhere}
+main{max-width:480px;margin:auto;padding:16px}article{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px}
+h1{font-size:19px;margin:0 0 14px}label{font-weight:600;font-size:14px}
+textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+textarea{display:block;width:100%;min-height:150px;padding:11px 55px 11px 11px;resize:vertical}
+button{min-height:44px;min-width:44px;padding:8px 14px;color:var(--accent);font-weight:600;cursor:pointer}
+.field{position:relative;margin:6px 0}
+.mic{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--wash)}
+.mic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
+.mic span{display:none;width:20px;height:20px;border-radius:50%}
+.waiting .mic svg,.listening .mic svg{display:none}
+.waiting .mic span{display:block;border:3px solid var(--line);border-top-color:var(--accent);animation:turn 1s linear infinite}
+.listening .mic{background:var(--danger)}.listening .mic span{display:block;width:14px;height:14px;border-radius:3px;background:var(--paper)}
+@keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.waiting .mic span{animation:none}}
+p{margin:8px 0;font-size:14px;color:var(--muted)}
+.panel{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--wash)}.panel p{margin:0 0 8px;color:var(--ink)}
+.error{border-color:var(--danger);background:var(--paper)}.error strong{color:var(--danger)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+nav{margin-top:20px}nav p{margin-bottom:6px}
+</style>
+<main>
+<article id="card">
+<h1>Signaler un incident</h1>
+<label for="detail">Commentaire</label>
+<div class="field">
+<textarea id="detail" rows="5" aria-describedby="privacy">La dictée de foxy s’arrête sur mon téléphone.</textarea>
+<button type="button" class="mic" id="mic" aria-label="Dicter le commentaire"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span aria-hidden="true"></span></button>
+</div>
+
+<section class="panel" id="terms" aria-label="Termes du projet">
+<p id="termText">Terme du projet : remplacer « foxy » par « Foxie » ?</p>
+<div class="actions">
+<button type="button" id="apply">Remplacer par Foxie</button>
+<button type="button" id="keep">Garder « foxy »</button>
+<button type="button" id="undo" hidden>Annuler le remplacement</button>
+</div>
+</section>
+
+<p id="status" role="status"></p>
+
+<div class="panel error" id="error" role="alert" hidden>
+<p><strong id="errorTitle"></strong></p>
+<p id="errorHelp"></p>
+<div class="actions">
+<button type="button" id="retry">Réessayer la dictée</button>
+<button type="button" id="dismiss">Continuer au clavier</button>
+</div>
+</div>
+
+<p id="privacy">SoHub ne conserve aucun enregistrement audio.</p>
+</article>
+
+<nav aria-label="Simulation de la maquette">
+<p>Maquette : le micro est simulé. Choisir un événement.</p>
+<div class="actions">
+<button type="button" data-event="open">Le micro s’ouvre</button>
+<button type="button" data-event="words">Des mots arrivent</button>
+<button type="button" data-event="denied">Micro refusé</button>
+<button type="button" data-event="absent">Micro indisponible</button>
+<button type="button" data-event="network">Réseau coupé</button>
+</div>
+</nav>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const card=$('card'),field=$('detail')
+const statuses={idle:'',waiting:'Ouverture du micro… Ne parle pas encore. Touche le micro pour annuler.',listening:'Je t’écoute. Le texte apparaîtra à l’emplacement choisi.'}
+const errors={
+denied:['Le micro est bloqué pour ce site.','Autorise le micro dans les réglages du navigateur, puis réessaie. Ton texte est conservé.'],
+absent:['Aucun micro utilisable.','Branche un micro ou ferme l’application qui l’utilise, puis réessaie. Ton texte est conservé.'],
+network:['La dictée a perdu la connexion.','Vérifie le réseau, puis réessaie. Ton texte et tes corrections sont conservés.']}
+let state='idle',range,before
+function show(next){
+state=next;card.className=next
+$('status').textContent=statuses[next]??''
+$('error').hidden=!errors[next]
+if(errors[next]){$('errorTitle').textContent=errors[next][0];$('errorHelp').textContent=errors[next][1]}
+$('mic').setAttribute('aria-label',next==='waiting'?'Annuler la dictée':next==='listening'?'Arrêter la dictée':'Dicter le commentaire')
+}
+const active=()=>state==='waiting'||state==='listening'
+function start(){range=[field.selectionStart,field.selectionEnd];show('waiting')}
+function suggest(){
+const found=/\bfoxy\b/i.test(field.value)
+$('terms').hidden=!found
+$('termText').hidden=$('apply').hidden=$('keep').hidden=!found
+$('undo').hidden=true
+}
+$('mic').onclick=()=>active()?show('idle'):start()
+$('retry').onclick=start
+$('dismiss').onclick=()=>{show('idle');field.focus()}
+field.oninput=()=>{if(active())show('idle');suggest()}
+$('apply').onclick=()=>{
+show('idle');before=field.value
+field.value=before.replace(/\bfoxy\b/i,'Foxie')
+$('termText').textContent='« foxy » remplacé par « Foxie ».'
+$('apply').hidden=$('keep').hidden=true;$('undo').hidden=false
+}
+$('undo').onclick=()=>{field.value=before;$('termText').textContent='Terme du projet : remplacer « foxy » par « Foxie » ?';suggest()}
+$('keep').onclick=()=>{$('terms').hidden=true}
+for(const button of document.querySelectorAll('[data-event]'))button.onclick=()=>{
+const event=button.dataset.event
+if(event==='open'){if(state==='waiting')show('listening')}
+else if(event==='words'){
+if(state!=='listening')return
+field.setRangeText(' Elle coupe après quelques mots.',...range,'end')
+show('idle');suggest()
+}else if(active())show(event)
+}
+field.setSelectionRange(field.value.length,field.value.length)
+show('idle')
+</script></html>

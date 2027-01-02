@@ -238,7 +238,7 @@ case "$action" in
         php tests/run.php
         for area in actions activity late batch forms; do php tests/access.php "--$area"; done ;;
     message-phone)
-        SOHUB_BROWSER_ONLY=message-recovery,steady,pending-menu php tests/access.php --browser ;;
+        SOHUB_BROWSER_ONLY=acceptance,continuity,message-recovery,steady,pending-menu php tests/access.php --browser ;;
     foxie-api)
         php tests/access.php --assistant
         python3 -IB tests/assistant-journey.py

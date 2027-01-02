@@ -1,5 +1,16 @@
 # Interface guide
 
+## Mobile reading and dictation
+
+[Conversation entry](entree-r15.html) leaves the editor unfocused. Reply
+expresses intent to type. Preserve the draft in both cases. Show initial
+loading where the first row belongs and use a quiet right-aligned indicator
+when retaining content. Keep retry beside the affected item.
+
+[Voice recovery](dictee-r15.html) keeps the reason and the restart action
+beside the microphone. Suggest a replacement without altering the field.
+Only the parent form can submit. See [decisions](../spec/mobile-decisions-r15.md).
+
 ## [Free text and confirmation](champ-r14.html)
 
 Put a microphone inside each eligible free-text field. Preserve its label,

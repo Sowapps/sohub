@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrée et chargement d’une conversation · SoHub</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#dde9ee;color:#122f40;font:1rem/1.45 system-ui}
+body>h1{font-size:1.125rem;margin:0 0 4px}
+body>p{margin:0 0 12px;font-size:.875rem;max-width:44rem}
+.board{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+figure{margin:0;width:min(320px,100%)}
+figcaption{font-size:.8125rem;font-weight:600;margin-bottom:6px}
+.phone{display:flex;flex-direction:column;height:520px;overflow:hidden;background:#edf5f8;border:1px solid #9fb6c2;border-radius:18px}
+header{display:flex;align-items:center;gap:8px;background:white;border-top:4px solid #075e93;padding:6px 9px}
+header h2{margin:0;font-size:1rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{min-width:44px;min-height:44px;font:600 .875rem system-ui;color:#075e93;background:white;border:1px solid currentColor;border-radius:12px;padding:4px 10px}
+header button{border:0;font-size:1.25rem;padding:0}
+.status{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:2px 9px;color:#4d6370;font-size:.75rem}
+.spin{width:.75rem;height:.75rem;flex:none;border:2px solid currentColor;border-top-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.spin{animation:turn 1s linear infinite}}
+@keyframes turn{to{transform:rotate(1turn)}}
+main{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:9px;min-height:0}
+main.empty{justify-content:flex-start}
+article{max-width:94%;padding:8px 10px;background:white;border-radius:14px;font-size:.875rem}
+article.out{align-self:flex-end;background:#d3e7f2}
+.row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:12px;font-size:.875rem}
+.row span:not(.spin){flex:1;min-width:0}
+.error{color:#9e2f30}
+form{display:flex;gap:6px;align-items:flex-end;padding:8px 12px;background:white;border-top:1px solid #9fb6c2}
+.quote{font-size:.75rem;color:#075e93;border-left:3px solid;padding-left:6px;margin-bottom:4px}
+.field{flex:1;min-width:0;min-height:44px;padding:10px;border:1px solid #9fb6c2;border-radius:12px;font-size:.875rem;color:#4d6370}
+.field.focus{border:2px solid #075e93;color:#122f40}
+.field.focus::after{content:'|'}
+.keys{height:170px;flex:none;display:grid;place-items:center;background:#c5d3da;font-size:.8125rem}
+</style>
+<h1>Entrée et chargement d’une conversation</h1>
+<p>Le clavier ne s’ouvre qu’après un geste d’écriture. Un chargement a toujours une fin : contenu, erreur avec reprise, ou accès retiré.</p>
+<div class="board">
+
+<figure><figcaption>1 · Entrée (liste, notification, retour, changement) : pas de clavier</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub · Reprise des envois</h2></header>
+<main><article>La recette est prête à relire.</article><article class="out">Je regarde ce soir.</article></main>
+<form><div class="field">Mais vérifie aussi le journal</div><button type="button">Envoyer</button></form></div>
+<figcaption>Le brouillon est restauré, sans curseur.</figcaption></figure>
+
+<figure><figcaption>2 · « Répondre » : saisie et clavier</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub · Reprise des envois</h2></header>
+<main><article>La recette est prête à relire.</article></main>
+<form><div style="flex:1;min-width:0"><div class="quote">Atelier SoHub — La recette est prête…</div><div class="field focus">Mais vérifie aussi le journal</div></div><button type="button">Envoyer</button></form>
+<div class="keys">Clavier du téléphone</div></div></figure>
+
+<figure><figcaption>3 · Premier chargement : ligne locale</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub</h2></header>
+<main class="empty"><div class="row" role="status"><i class="spin"></i><span>Chargement des messages…</span></div></main>
+<form><div class="field">Écrire un message</div><button type="button" disabled>Envoyer</button></form></div></figure>
+
+<figure><figcaption>4 · Actualisation : les messages restent</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub</h2></header>
+<div class="status" role="status"><i class="spin"></i>Actualisation…</div>
+<main><article>La recette est prête à relire.</article><article class="out">Je regarde ce soir.</article></main>
+<form><div class="field">Écrire un message</div><button type="button">Envoyer</button></form></div></figure>
+
+<figure><figcaption>5 · Échec du premier chargement</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub</h2></header>
+<main class="empty"><div class="row error" role="alert"><span>Impossible de charger les messages.</span><button>Réessayer</button></div></main>
+<form><div class="field">Écrire un message</div><button type="button" disabled>Envoyer</button></form></div></figure>
+
+<figure><figcaption>6 · Échec d’actualisation</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Atelier SoHub</h2></header>
+<div class="status" role="status">Messages non actualisés <button>Réessayer</button></div>
+<main><article>La recette est prête à relire.</article></main>
+<form><div class="field">Écrire un message</div><button type="button">Envoyer</button></form></div></figure>
+
+<figure><figcaption>7 · Accès retiré : aucun contenu, aucune reprise</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Conversation</h2></header>
+<main class="empty"><div class="row" role="alert"><span>Cette conversation n’est plus accessible.</span></div><button>Voir les conversations</button></main></div></figure>
+
+<figure><figcaption>8 · Notification : vérification impossible</figcaption>
+<div class="phone"><header><button aria-label="Retour aux conversations">‹</button><h2>Conversation</h2></header>
+<main class="empty"><div class="row error" role="alert"><span>Impossible d’ouvrir la conversation.</span><button>Réessayer</button></div></main></div></figure>
+
+</div>
+</html>

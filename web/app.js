@@ -293,18 +293,16 @@ cancelQuote?.addEventListener('touchend', event => {
     cancelReply();
 }, {passive:false});
 
-// A tap can focus the read-only editor before its saved draft has loaded.
-// Request the keyboard once when that same, still focused editor unlocks.
-let keyboardFor;
-function cancelKeyboard() { keyboardFor = null; }
+// Entering a conversation leaves the keyboard closed and the draft untouched.
+function focusThread() {
+    document.activeElement?.blur?.();
+}
+
+// Only an explicit action on the editor asks for the keyboard.
 function requestKeyboard(field) {
     if (document.hidden || document.activeElement !== field || field.readOnly || !navigator.userActivation?.isActive) return;
     try { navigator.virtualKeyboard?.show(); } catch { /* Native focus remains available. */ }
 }
-document.addEventListener('pointerdown',cancelKeyboard,true);
-document.addEventListener('visibilitychange',cancelKeyboard);
-window.addEventListener('blur',cancelKeyboard);
-$('#draft')?.addEventListener('blur',cancelKeyboard);
 function controls() {
     if (!active || blocked) return;
     const chat = active;
@@ -340,10 +338,6 @@ function controls() {
     $('#draft').required = !attached;
     $('#draft').readOnly = Boolean(waiting);
     draftEditor?.sync();
-    if (!waiting && keyboardFor === chat) {
-        cancelKeyboard();
-        if (canWrite(chat.point)) requestKeyboard($('#draft'));
-    }
     const send = $('#sendMessage'), hasText = !!chat.text.trim(), speaking = !!dictation?.owns(chat);
     const immediate = speaking && hasText;
     if (send.hasAttribute('data-now') !== immediate) {
@@ -800,9 +794,8 @@ function enter(node, motion) {
     node.classList.add(motion);
     node.addEventListener('animationend', () => node.classList.remove(motion), {once:true});
 }
-function select(point, previous = null, touch = false, firstUnread = null) {
+function select(point, previous = null, firstUnread = null) {
     document.dispatchEvent(new Event('sohub-navigating'));
-    cancelKeyboard();
     pendingDestination = null;
     if (history.state?.scope !== scope || history.state?.contact !== point.id) {
         const operation = active ? 'replaceState' : 'pushState';
@@ -831,12 +824,8 @@ function select(point, previous = null, touch = false, firstUnread = null) {
     warmHistory(active);
     renderChat();
     network();
-    // Only entry moves focus. A silent replacement must not open the keyboard.
-    if (!previous) {
-        const field = canWrite(point) && $('#draft');
-        (field || $('#conversation h1')).focus({preventScroll:true});
-        if (touch && field?.readOnly && document.activeElement === field) keyboardFor = active;
-    }
+    // Only entry moves focus. A silent replacement keeps the composer as it is.
+    if (!previous) focusThread();
     document.dispatchEvent(new Event('sohub-contact'));
     const reading = !active.sending && syncHistory(false, !!active.updated);
     void recovery.start(active);
@@ -1252,7 +1241,7 @@ function row(item) {
     }
     line.point = item;
     if (enabled) line.addEventListener('click', event =>
-        select(line.point,null,event.isTrusted && event.pointerType==='touch',
+        select(line.point,null,
             event.target.closest('.unread') ? line.point.first_unread_id : null));
     return line;
 }
@@ -1584,6 +1573,8 @@ function openNotification(destination) {
     $('#search').value = '';
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     if (reset || active && active.point.id!==contact) directory('contacts');
+    // An already open conversation is entered again without passing through select().
+    if (active?.point.id===contact) focusThread();
     restoring = null;
     const state = {scope,contact,notice:destination.permission===true ? 'permission' : 'message'};
     if (state.notice==='message' && valid(destination.message)) state.message=destination.message;
@@ -1630,7 +1621,7 @@ async function restoreThread(state) {
             delete document.body.dataset.notice;
             history.replaceState({scope,contact:point.id},'');
             let reading;
-            if (!active) reading = select(point,null,false,state.message);
+            if (!active) reading = select(point,null,state.message);
             else {
                 active.point = point;
                 if (state.message) active.pendingJump=state.message;

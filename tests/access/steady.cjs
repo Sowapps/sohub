@@ -51,6 +51,34 @@ module.exports = async function steady(context, base) {
         await page.goto(base+'/app/',{waitUntil:'domcontentloaded'});
         page.setDefaultTimeout(20000);
         await page.locator('#rows .row').first().tap();
+        // Entering never focuses the draft. Only a reply or the person's own tap does.
+        const draft = page.locator('#draft');
+        const focus = () => page.evaluate(() => document.activeElement === document.querySelector('#draft') ? 'draft'
+            : document.activeElement === document.querySelector('#conversation h1') ? 'thread' : 'other');
+        await page.waitForFunction(() => active?.initialized && !document.querySelector('#draft').readOnly);
+        assert.equal(await focus(),'other');
+        await draft.fill('Brouillon conservé');
+        const entered = async () => {
+            await page.waitForFunction(() => active?.initialized && !document.querySelector('#draft').readOnly);
+            assert.equal(await focus(),'other');
+            assert.equal(await draft.inputValue(),'Brouillon conservé');
+        };
+        await page.waitForFunction(() => !active.draftSaving && active.savedDraft === active.text);
+        await page.locator('#back').tap();
+        await page.locator('#rows .row').first().tap();
+        await entered();
+        await draft.focus();
+        await page.evaluate(() => openNotification({contact:active.point.id,view:scope}));
+        await entered();
+        await draft.focus();
+        await page.evaluate(() => select(active.point));
+        await entered();
+        await page.evaluate(() => selectReply(active,active.history.find(item => canReply(active,item))));
+        assert.equal(await focus(),'draft');
+        await page.evaluate(() => syncHistory(false,true));
+        assert.equal(await focus(),'draft');
+        await page.evaluate(() => cancelReply());
+        await draft.fill('');
         // A quote always tells what it answers. Missing is only said when the server says so.
         await bubble('Réponse à un ancien').getByText('Le texte exact du vieux message').waitFor();
         assert.equal(await bubble('Réponse à un disparu').locator('.jump bdi').innerText(),await page.evaluate(() => t.missingQuote));
