@@ -15,6 +15,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
     const list = $('#peerList'), status = $('#peerStatus'), form = $('#peerForm');
     const choice = $('#peerChoice'), allow = $('#allowPeer'), none = $('#peerNone');
     const shared = $('#peerShared');
+    // Held from the start: ending access removes the page, and a later cleanup must still reach these.
+    const heading = $('#peerHeading'), owner = $('#peerOwner'), warning = $('#peerWarning');
     let assistants = new Map(), selectedRevision;
     const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
     function connections(result) {
@@ -83,7 +85,7 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         exchange.replaceChildren();
         rendered = '';
         hasMore = false;
-        $('#peerHeading').textContent = $('#peerOwner').textContent = $('#peerWarning').textContent = '';
+        heading.textContent = owner.textContent = warning.textContent = '';
     }
 
     function name(item,id) {
@@ -179,8 +181,8 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
             return;
         }
         const title = chat.point.name+' / '+peer(item).label;
-        $('#peerHeading').textContent = title;
-        $('#peerWarning').textContent = trouble;
+        heading.textContent = title;
+        warning.textContent = trouble;
         const key = JSON.stringify([messages,hasMore,unreadable,title]);
         if (rendered===key) return;
         const atEnd = !rendered || exchange.scrollHeight-exchange.scrollTop-exchange.clientHeight < 10;
@@ -234,7 +236,7 @@ const dialogueEndpoint = point => !!point && !point.archived_at && Date.parse(po
         const own = assistants.get(chat.point.id);
         const creatable = dialogueEndpoint(chat.point) || !!own;
         // An ended session cannot start a dialogue. What it was allowed can still be withdrawn.
-        $('#peerOwner').textContent = identify(chat.point.id,own?.name ?? chat.point.name);
+        owner.textContent = identify(chat.point.id,own?.name ?? chat.point.name);
         showHistory();
         const text = trouble || outcome || (items ? '' : t.peerLoading);
         if (status.textContent !== text) status.textContent = text;

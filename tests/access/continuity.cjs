@@ -90,6 +90,8 @@ module.exports = async function continuity(context,base) {
         await page.reload();
         await page.locator('.end').waitFor();
         assert(!await page.evaluate(()=>Object.keys(localStorage).some(name=>name.startsWith('sohub.draft.v1/'))));
+        // Closing the page after denial repeats the cleanup on a page whose content is gone.
+        await page.evaluate(()=>document.dispatchEvent(new Event('sohub-suspending')));
         assert.deepEqual(errors,[]);
         console.log('Mobile Back, older quotation, compact Markdown, sealed draft, safe update and denial passed.');
     } finally { await page.close(); }
