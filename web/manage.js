@@ -74,6 +74,14 @@ function field(title, control) {
     return label;
 }
 
+function spokenName(input) {
+    const title = node('label',t.accessName);
+    title.htmlFor = input.id = 'accessName';
+    const group = node('div');
+    group.append(title,voiceFields.wrap(input,t.accessName));
+    return group;
+}
+
 function credentials() {
     const name = node('input');
     name.required = true;
@@ -84,7 +92,7 @@ function credentials() {
     until.required = true;
     until.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     return {
-        fields: [field(t.accessName, name), field(t.validUntil, until)],
+        fields: [spokenName(name), field(t.validUntil, until)],
         data: () => ({name: name.value.trim(), valid_until: new Date(until.value).toISOString().replace('.000Z', 'Z')})
     };
 }
@@ -357,7 +365,7 @@ function pairing() {
         action(t.pairPhone, t.phoneHelp, 'devices.prove', () => {
             const [challenge_id, proof] = code.value.trim().split('.');
             return {challenge_id, code: proof, name: name.value.trim()};
-        }, undefined, [field(t.pairCode, code), field(t.accessName, name)]);
+        }, undefined, [field(t.pairCode, code), spokenName(name)]);
     }));
     if (pendingChallenge && can('devices.review') && can('devices.confirm')) {
         const challenge_id = pendingChallenge;

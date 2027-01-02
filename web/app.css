@@ -132,3 +132,16 @@ textarea { flex: 1; font-size: 1rem; line-height: 22px; min-height: 44px; max-he
 .tabs svg { display: block; margin: 0 auto 3px }
 .tabs [aria-current] { color: var(--accent) }
 .end { padding: 32px; text-align: center }
+
+/* One reserved control for a spoken field, never an overlay on its text. */
+.voiceInput { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:0 6px; min-width:0; flex:1 }
+.voiceInput:has(> [hidden]) { display:none }
+.voiceInput > :is(input,textarea) { min-width:0; width:100%; grid-column:1 }
+.voiceInput > [role=status] { grid-column:1/-1; font-size:.875rem; overflow-wrap:anywhere }
+.voiceInput > [role=status]:empty { display:none }
+.voiceInput > button.fieldMic { display:none; place-items:center; width:44px; height:44px; padding:0; border:1px solid var(--border); background:var(--card); color:var(--ink) }
+.hasFieldVoice .voiceInput > :is(input,textarea):not(:disabled,[readonly]) + .fieldMic { display:grid }
+.fieldMic svg { width:21px; height:21px; stroke:currentColor; stroke-width:2; fill:none }
+.voiceInput .fieldMic[aria-pressed=true] { background:var(--accent); color:var(--card) }
+.fieldMic[aria-pressed=true] svg { display:none }
+.fieldMic[aria-pressed=true]::after { content:""; width:14px; height:14px; border-radius:3px; background:currentColor }

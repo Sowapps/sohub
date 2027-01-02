@@ -106,11 +106,11 @@ const messageTree = (() => {
             exit.append(touch.icon('dismiss'));
             exit.onclick = close.onclick = () => sheet.close();
             bar.append(element('h2',tree.title),exit);
-            const search = element('label','','treeSearch'), query = element('input','');
+            const search = element('div','','treeSearch'), query = element('input','');
             query.type = 'search';
             query.placeholder = t.treeSearch;
             query.setAttribute('aria-label',t.treeSearch);
-            search.append(drawing('magnifier'),query);
+            search.append(drawing('magnifier'),voiceFields.wrap(query,query.getAttribute('aria-label') || query.placeholder));
             const tools = element('div','','treeTools'), results = element('span',''), fold = element('button','');
             results.setAttribute('role','status');
             tools.append(results,fold);

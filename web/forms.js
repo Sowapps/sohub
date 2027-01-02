@@ -127,7 +127,7 @@ window.SoHubForms = (() => {
             search.placeholder = copy('formSearch');
             search.setAttribute('aria-label', copy('formSearchField', title));
             search.addEventListener('input', () => filter(field.row));
-            wrap.append(search);
+            wrap.append(window.voiceFields?.wrap(search,search.getAttribute('aria-label')) ?? search);
         }
         if (!select) {
             wrap.append(...entries.map(entry => entry.node));
@@ -221,7 +221,7 @@ window.SoHubForms = (() => {
         control.addEventListener('change', () => {
             if ((context.raw[q.id][0] || '') !== control.value) input();
         });
-        wrap.append(control);
+        wrap.append(window.voiceFields?.wrap(control,field.title,Number(q.max || rules.limit(q.kind))) ?? control);
         inputs.push(control);
         if (range) inputs.push(range);
         field.write = values => {

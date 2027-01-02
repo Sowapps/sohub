@@ -213,5 +213,5 @@ window.SoHubFormSchema = (() => {
         return {answers, text: lines.join('\n')};
     }
 
-    return {valid, options, resolve, issue, payload, file};
+    return {valid, limit, options, resolve, issue, payload, file};
 })();

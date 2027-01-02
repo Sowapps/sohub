@@ -1,5 +1,7 @@
 # Visual system · proposal
 
+[Field voice](dictee-r14.html) pairs one persistent text surface and a fixed-size microphone or stop control. No microphone on a secret.
+
 [Account](compte-r14.html) uses a neutral inset for editing and separate rows for permissions. The final outlined warning withdraws a connection.
 
 ## [Assistant content](assistant-content.html)

@@ -631,6 +631,7 @@
     "linkCheck": "La session n’est pas apparue. Vérifie qu’elle tourne dans le terminal.",
     "showSource": "Afficher le texte brut",
     "showMarkdown": "Afficher le Markdown",
+    "voiceFieldLimit": "Texte trop long pour ce champ.",
     "dictate": "Dicter",
     "dictateStop": "Terminer la dictée",
     "dictateWriting": "Écriture en cours…",

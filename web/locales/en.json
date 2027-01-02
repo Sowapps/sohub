@@ -631,6 +631,7 @@
     "linkCheck": "The session has not appeared. Check the host connection.",
     "showSource": "Show plain text",
     "showMarkdown": "Show Markdown",
+    "voiceFieldLimit": "Text too long for this field.",
     "dictate": "Dictate",
     "dictateStop": "Finish dictation",
     "dictateWriting": "Writing…",

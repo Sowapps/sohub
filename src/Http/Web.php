@@ -454,7 +454,7 @@ final readonly class Web
             'cancel.js' => 'text/javascript', 'terminal-draft.js' => 'text/javascript',
             'folder-runs.js' => 'text/javascript', 'folder-runs.css' => 'text/css',
             'shared-text.js' => 'text/javascript',
-            'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
+            'quota.js' => 'text/javascript', 'quota.css' => 'text/css', 'sessions.js' => 'text/javascript', 'sessions.css' => 'text/css', 'touch.js' => 'text/javascript', 'touch.css' => 'text/css', 'pictures.js' => 'text/javascript', 'voice-field.js' => 'text/javascript', 'dictation.js' => 'text/javascript', 'recorder.js' => 'text/javascript',
             'conversation.css' => 'text/css', 'conversation.js' => 'text/javascript', 'messages.js' => 'text/javascript',
             'trees.css' => 'text/css', 'trees.js' => 'text/javascript',
             'thread-drawer.css' => 'text/css', 'thread-drawer.js' => 'text/javascript',

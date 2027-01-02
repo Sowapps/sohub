@@ -1,5 +1,11 @@
 # Interface guide
 
+## [Free text and confirmation](dictee-r14.html)
+
+Put a microphone beside each eligible free-text field. Preserve its label,
+show the stop action while listening and stop on edit or dismissal. For a
+single external step show the destination and one confirmation.
+
 ## [Account sections](compte-r14.html)
 
 Use named destinations for profile, assistants and security. Pair each

@@ -64,6 +64,8 @@ FILE_GUIDE = (
 )
 FORM_GUIDE = (
     'Ask an authorized structured question with optional custom response button. '
+    'For one external step, give the direct link in message and a single confirmation choice. '
+    'Check the outcome independently. Use text or textarea for optional dictation, never request secrets. '
     'Fields follow display order. Use options or stable value/label choices for single and multiple. '
     'Keep field IDs and choice values stable across translations. Match in_reply_to to the question receipt ID. '
     'Reference earlier answers only. Use defaults as suggestions, never for a decision or a file. '

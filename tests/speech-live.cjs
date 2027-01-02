@@ -50,6 +50,7 @@ const output=data=>process.stdout.write(data+'\n');
                     return Response.json({text:await recognize(btoa(raw))});
                 };
             });
+            await page.addScriptTag({path:require('node:path').resolve(__dirname,'../web/voice-field.js')});
             await page.addScriptTag({path:require('node:path').resolve(__dirname,'../web/dictation.js')});
             await page.locator('#dictate').click();
             await page.waitForFunction(()=>window.source?.onmessage);

@@ -62,6 +62,7 @@ $connection = static function () use ($offers, $escape, $label) {
     <?php endif ?>
     <script defer src="/app/ui-<?= $escape($language) ?>.js"></script>
     <script defer src="/app/phone.js"></script>
+    <script defer src="/app/voice-field.js"></script>
     <script defer src="/app/network.js"></script>
     <script defer src="/app/spoken.js"></script>
     <script defer src="/app/preferences.js"></script>
@@ -140,6 +141,9 @@ $connection = static function () use ($offers, $escape, $label) {
     <i></i>
 </div>
 <script src="/app/launch.js"></script>
+<template id="fieldMicrophone">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><?= $symbols['microphone']['svg'] ?></svg>
+</template>
 <template id="noticeArtwork">
     <?php foreach (['messageNotice','actions','download','dismiss'] as $art): ?>
         <svg data-use="<?= $art ?>" aria-hidden="true" viewBox="0 0 24 24"><?= $symbols[$art]['svg'] ?></svg>
@@ -199,7 +203,8 @@ $connection = static function () use ($offers, $escape, $label) {
         <p class="intro"><?= $label('firstHelp') ?></p>
         <form class="card" action="/computer" method="post">
             <input type="hidden" name="view" value="<?= $escape($context) ?>">
-            <label><?= $label('computerName') ?><input name="name" required maxlength="100" autocomplete="off"></label>
+            <label for="computerName"><?= $label('computerName') ?></label>
+            <input id="computerName" name="name" required maxlength="100" autocomplete="off">
             <p class="meta"><?= $label('deviceHelp') ?></p>
             <button type="submit" class="primary"><?= $label('firstComputer') ?></button>
         </form>
@@ -298,11 +303,11 @@ $connection = static function () use ($offers, $escape, $label) {
             <div id="continuations" hidden></div>
             <dialog id="continuationEditor" aria-label="<?= $label('resumeDraft') ?>"></dialog>
             <?php endif ?>
-            <label id="searchBox">
+            <div id="searchBox">
                 <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><?= $symbols['search']['svg'] ?></svg>
                 <input id="search" type="search" autocomplete="off" maxlength="256" aria-label="<?= $label('search') ?>"
                        placeholder="<?= $label('search') ?>">
-            </label>
+            </div>
             <details id="placeFilter" hidden>
                 <summary><span><?= $label('placeFilter') ?></span> <span id="placeChosen"></span></summary>
                 <label><?= $label('placeServer') ?><select id="placeServer"><option value=""><?= $label('placeAll') ?></option></select></label>

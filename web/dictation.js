@@ -135,7 +135,11 @@ function voiceOrigin(draft) {
 // and is forgotten. Nothing is sent to the conversation: the person reads, corrects and sends.
 (() => {
     const button = document.querySelector('#dictate'), field = document.querySelector('#draft');
-    if (!button || !field || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
+    const composer = !!(button && field);
+    if (!composer && !document.querySelector('#access')) return;
+    const unavailable = () => composer ? blocked : stopped;
+    const owner = () => composer ? active : null;
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
     const RATE = 16000, PART = 45*RATE, LIVE_PART = 15*RATE, LONGEST = 58*RATE;
     const erase = document.querySelector('#eraseDictation');
     const history = document.querySelector('#voiceHistory'), undo = document.querySelector('#voiceUndo');
@@ -150,15 +154,17 @@ function voiceOrigin(draft) {
     for (let i = 0; i < 6; i++) meter.append(document.createElement('i'));
     finishing.textContent = t.dictateFinishing;
     details.append(elapsed,meter,finishing);
-    button.append(details);
+    button?.append(details);
 
     // The service can be absent. The button only shows when it answers.
     async function look() {
-        if (blocked || document.hidden || !active || !navigator.onLine || Date.now()-known < 60000) return;
+        if (unavailable() || document.hidden || !navigator.onLine || Date.now()-known < 60000) return;
         known = Date.now();
         const answer = await fetch('/app/dictation',{headers:{'X-SoHub-View':scope},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)}).catch(() => null);
         if (!answer || session) return;
-        button.hidden = answer.status !== 204 && !phone.chosen();
+        const offered = answer.status === 204 || phone.chosen();
+        if (button) button.hidden = !offered;
+        voiceFields.available(offered);
         live = answer.headers.get('X-SoHub-Live') === '1';
     }
     function draw() {
@@ -610,8 +616,8 @@ function voiceOrigin(draft) {
     // onReady fires once on first audio. The caller owns text limits and
     // insertion, and aborts its signal on dismissal. A preview is the whole take.
     function short({signal,onReady,onPreview}) {
-        if (session || comment || blocked || button.hidden || signal.aborted) return null;
-        const job = comment = {cancel:new AbortController(),chat:active};
+        if (session || comment || unavailable() || button?.hidden || signal.aborted) return null;
+        const job = comment = {cancel:new AbortController(),chat:owner()};
         let resolve, reject, length = 0;
         const result = new Promise((ok,fail)=>{resolve=ok;reject=fail;});
         const chunks = [];
@@ -731,6 +737,13 @@ function voiceOrigin(draft) {
             +old.mask.slice(from,from+width)+'0'.repeat(added-offset-width)+old.mask.slice(to);
         const formatted = chat.voice = {value:after,mask};
         return () => { if (chat.voice === formatted) chat.voice = old; };
+    }
+    voiceFields.connect(short);
+    if (!composer) {
+        document.addEventListener('visibilitychange',() => { if (document.hidden) comment?.abort(); else void look(); });
+        document.addEventListener('sohub-ended',() => comment?.abort());
+        void look();
+        return;
     }
     dictation = {
         short, sync, format, edited,

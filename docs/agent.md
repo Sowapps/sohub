@@ -69,6 +69,11 @@ Check that the current client and route support previews before sending. If supp
 | A repeatable, authorized service the person can start later | `sohub_declare` | Offer a weekly report with a period selector |
 | Status of an existing task | `sohub_tasks` | Reopen the result after a connection loss |
 
+When the operator must confirm one outside action, put the direct link in
+the question message and offer a single option naming the completed action.
+An ordinary reply still allows explanation. Verify the effect separately.
+Free text fields support dictation. Never use them for secrets.
+
 Use the smallest interaction that solves the need. A one-off answer needs no catalogue entry. For a recurring service, explain where the person can find it and declare it once for that session. Avoid mirroring the card in a second chat message. Use localized labels, stable field IDs and short forms. Add steps only when they help the person make a decision. A file field accepts images, text or PDF independently of the conversation camera. If the necessary tool is missing, report that limitation. Do not invent a successful action or use a plan as a substitute.
 
 ### Declared session actions

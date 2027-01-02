@@ -30,11 +30,11 @@ const schema = [
 // running application is available. The browser suite uses the real shell.
 async function standalone(page) {
     await page.route('http://127.0.0.1/test', route => route.fulfill({contentType:'text/html',
-        body:'<!doctype html><html lang="fr"><meta name="viewport" content="width=device-width,initial-scale=1"><main><article></article></main>'}));
+        body:'<!doctype html><html lang="fr"><meta name="viewport" content="width=device-width,initial-scale=1"><template id="fieldMicrophone"><svg></svg></template><main><article></article></main>'}));
     await page.goto('http://127.0.0.1/test');
     const asset = name => path.resolve(__dirname, '../../web', name);
     for (const name of ['app','conversation','questions','forms']) await page.addStyleTag({path:asset(name+'.css')});
-    for (const name of ['messages','form-schema','forms','questions']) await page.addScriptTag({path:asset(name+'.js')});
+    for (const name of ['voice-field','messages','form-schema','forms','questions']) await page.addScriptTag({path:asset(name+'.js')});
     await page.evaluate(({fr,schema}) => {
         Object.assign(window, {
             t:fr, blocked:false, canWrite:()=>true, rights:[], active:null, outbox:{drain(){}},
@@ -219,6 +219,51 @@ async function reusable(page) {
     assert.deepEqual(results.values.file,['12345678-1000-4010-8100-000000000002']);
 }
 
+async function spoken(page) {
+    const report = await page.evaluate(async () => {
+        let finish, preview, aborted = false;
+        voiceFields.connect(({signal,onPreview})=>{
+            preview = onPreview;
+            signal.addEventListener('abort',()=>{aborted=true;});
+            return {stop(){},result:new Promise(resolve=>{finish=resolve;})};
+        });
+        voiceFields.available(true);
+        const host = document.createElement('article');
+        document.body.append(host);
+        const schema = ['text','textarea','email','number'].map(kind=>({kind,id:kind,label:kind,required:false}));
+        const form = SoHubForms.mount(host,{schema});
+        const fields = host.querySelectorAll('.fieldMic');
+        const text = host.querySelector('input'), area = host.querySelector('textarea');
+        const pause = () => new Promise(resolve=>setTimeout(resolve,0));
+        fields[0].click();
+        preview('Bonjour');
+        const visible = text.value;
+        text.value = 'Correction';
+        text.dispatchEvent(new Event('input'));
+        finish('Trop tard');
+        await pause();
+        const kept = aborted && text.value==='Correction';
+        fields[1].click();
+        preview('Brouillon');
+        finish('Réponse');
+        await pause();
+        const answers = form.payload().answers;
+        const overflow = host.scrollWidth > host.clientWidth;
+        fields[1].click();
+        form.setDisabled(true,true);
+        finish('Ancienne version');
+        await pause();
+        const locked = !fields[1].getClientRects().length && area.value==='Réponse';
+        form.destroy();
+        host.remove();
+        return {count:fields.length,visible,kept,answers,locked,overflow};
+    });
+    assert.equal(report.count,2);
+    assert.equal(report.visible,'Bonjour');
+    assert(report.kept && report.locked && !report.overflow,JSON.stringify(report));
+    assert.deepEqual(report.answers.slice(0,2),[{id:'text',values:['Correction']},{id:'textarea',values:['Réponse']}]);
+}
+
 async function boundaries(page) {
     const result=await page.evaluate(async schema=>{
         const chat={history:[],queue:[]};
@@ -272,7 +317,7 @@ module.exports = async function forms(context,base) {
         else await standalone(page);
         await checkForm(page,!base);
         await reusable(page);
-        if(!base) await boundaries(page);
+        if(!base) { await boundaries(page); await spoken(page); }
         assert.deepEqual(errors,[]);
         console.log('Guided controls, dependent choices, slides, review, upload state and answer passed');
     } finally {await page.close();}

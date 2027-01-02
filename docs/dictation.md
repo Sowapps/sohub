@@ -202,3 +202,17 @@ some changes in initial capitalization and punctuation. The extra English senten
 Run `python3 -IB tests/speech-model.py --tail` in the same offline setup as the pause test. The test pairs a public French sample with either silence or a synthetic spoken “Thank you”, then adds the same decaying reflections to each. It compares the model on the original samples and the actual editor preparation. Nothing from a user's microphone is used.
 
 On the local Parakeet TDT 0.6B v3 int8 image, none of the four unspoken endings acquired those words. Both dry recordings with a spoken ending retained it. With reflections, the model omitted the spoken ending in both paths. This synthetic case cannot establish the cause of the reported insertion. It demonstrates that removal by phrase would lose valid speech. Keep the text editable and preserve the original until the take is resolved. Compare additional authorized recordings and endpoint detection separately before changing recognition policy.
+
+## Speaking into a field
+
+The [field control](design/dictee-r14.html) uses the same short capture
+as reaction comments. Each take lasts up to 20 seconds. The configured
+recognizer receives audio only. Live previews follow the existing setting.
+Each preview replaces just this take. Editing, closing a form, navigating
+away or disabling a field invalidates the take. The input event follows the
+ordinary validation and draft path. A microphone never submits an answer.
+
+Register a known non-secret free-text control with `voiceFields.wrap`.
+Keep typed addresses, credentials, pairing challenges, other structured
+values and read-only outputs outside that list. The separate account
+origin does not inherit authenticated SoHub speech access.
