@@ -7,10 +7,8 @@
 - Source: [Day decisions](../decisions-2027-01-02.md#feature-discovery-and-follow-up)
 - Evidence: [Feature checks](../../../tests/features.php)
 
-Verify one compact feature summary per caller with access details on demand.
-Keep the compatible tool names and schemas stable on grant or withdrawal.
-Cover structured refusals, renewal, missed events, correlated replies and
-device receipt independently. Separate account actions and shared identity.
+Verify renewal, missed events, correlated replies and device receipt
+independently on the live client. Separate account actions and shared identity.
 
 ## AC-011 Optional content on a shared connection
 

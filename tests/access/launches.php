@@ -219,6 +219,17 @@ try {
         require dirname(__DIR__).'/http/run.php';
     }
     $f->sql('UPDATE launch_target SET online_until=now() WHERE host_id=?',[$north]);
+    $offlineRequest = ['request_id'=>$f->id('offline.launch')] + $write;
+    $offline = $tools->call($pc,$allowed,(object)['name'=>Operation::Launch->tool(),
+        'arguments'=>json_decode(json_encode($offlineRequest, JSON_THROW_ON_ERROR), flags:JSON_THROW_ON_ERROR)]);
+    $f->check(!str_contains($offline['content'][0]['text'],'offline'), 'A withdrawn offer reveals no availability');
+    $f->sql('INSERT INTO launch_access VALUES (?,?)',[$pc,$exact['offer_id']]);
+    $offline = $tools->call($pc,$allowed,(object)['name'=>Operation::Launch->tool(),
+        'arguments'=>json_decode(json_encode($offlineRequest, JSON_THROW_ON_ERROR), flags:JSON_THROW_ON_ERROR)]);
+    $f->sql('DELETE FROM launch_access WHERE context_id=? AND profile_id=?',[$pc,$exact['offer_id']]);
+    $detail = json_decode($offline['content'][0]['text'], true, flags:JSON_THROW_ON_ERROR)['error'];
+    $f->check($offline['isError'] && $detail['reason']==='offline' && $detail['code']==='unavailable',
+        'Offline explanation preserves the original service error');
     $call(Operation::Launch,$exact,503);
     foreach (['network','group'] as $scope) {
         $select=$choose($scope);

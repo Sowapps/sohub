@@ -20,6 +20,14 @@ A known operation refused by the registry returns a tool error. A selector
 outside the interface remains unknown. See the [tunnel journey](../../../tests/assistant-journey.py)
 and [withdrawal](../../../tests/access/assistant-withdrawal.php).
 
+For refusals, keep the original error code, HTTP status and retry flag.
+[Recovery advice](../../../src/Protocol/AccessAdvice.php) adds a short reason,
+responsible party and remedy. Only a visible, current offer with no online
+device can report offline. A hidden resource stays indistinguishable from a
+missing one. Use the original receipt to resolve uncertain writes.
+[Checks](../../../tests/mcp.php) cover unknown selectors, unsupported tools
+and withdrawal after discovery.
+
 ## Identity and consent
 
 The account owner may [label a shared connection](../../assistant-identity.md)

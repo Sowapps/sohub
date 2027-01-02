@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sowapps\SoHub\Http\Mcp;
 
 use Sowapps\SoHub\Application\{AssistantEvents, AssistantNotification, Context};
+use Sowapps\SoHub\Protocol\AccessAdvice;
 use stdClass;
 
 final readonly class EventMethods
@@ -35,7 +36,7 @@ final readonly class EventMethods
         }
         if (!in_array($args->stream, $this->events->streams($caller), true)) {
             throw new RpcError(-32003, 'Permission required for this stream', 200,
-                ['reason'=>'permission_required','feature'=>'wake']);
+                ['feature'=>'wake'] + AccessAdvice::for('permission_required'));
         }
         if ($method === 'events/unsubscribe') {
             $this->events->unsubscribe($caller, $args->stream, $delivery->url);

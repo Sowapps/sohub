@@ -86,7 +86,16 @@ $badArgs = $call;
 $badArgs['params']['arguments']['limit'] = '2';
 $f->check($post($badArgs, 200, $headers)[0]['result']['isError'], 'Operation input error is a tool error');
 $f->sql("DELETE FROM allowed_operation WHERE context_id = ? AND operation = 'devices.list'", [$f->id('phone')]);
-$f->check($post($call, 200, $headers)[0]['result']['isError'], 'Cached tool remains known but access is refused');
+$blocked = $post($call, 200, $headers)[0]['result'];
+$reason = json_decode($blocked['content'][0]['text'], true, flags:JSON_THROW_ON_ERROR)['error'];
+$f->check($blocked['isError'] && $reason['reason'] === 'permission_required'
+    && $reason['owner'] === 'owner' && $reason['remedy'], 'Cached tool refused with a non-identifying remedy');
+foreach (['sohub_1_installation_locks_v1'=>'unsupported','unknown_v1'=>'unknown'] as $name=>$cause) {
+    $absent = $call;
+    $absent['params']['name'] = $name;
+    $error = $post($absent, 400, ['HTTP_MCP_NAME'=>$name] + $headers)[0]['error'];
+    $f->check($error['data']['reason'] === $cause, 'Distinguish unknown and unsupported');
+}
 $f->sql("INSERT INTO allowed_operation VALUES (?, 'devices.list', 1)", [$f->id('phone')]);
 
 $f->sql("INSERT INTO request_budget (id, capacity, window_seconds) VALUES (?, 1, 30)", [$f->id('mcp-budget')]);

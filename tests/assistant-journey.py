@@ -133,6 +133,10 @@ class AssistantJourney(unittest.TestCase):
         if error:
             payload = json.loads(result['content'][0]['text'])
             self.assertEqual(payload['error']['code'], error)
+            if error in ('forbidden','not_found'):
+                advice = payload['error']
+                self.assertEqual(advice['reason'], 'unknown' if error == 'not_found' else 'permission_required')
+                self.assertTrue(advice['owner'] and advice['remedy'])
             return
         return result['structuredContent']['result']
 

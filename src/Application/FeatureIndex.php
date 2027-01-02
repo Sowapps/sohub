@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sowapps\SoHub\Application;
 
-use Sowapps\SoHub\Protocol\{Fault, Operation as Op};
+use Sowapps\SoHub\Protocol\{AccessAdvice, Fault, Operation as Op};
 use stdClass;
 
 /** Discovery describes the current connection. It never authorizes or locates a target. */
@@ -99,7 +99,7 @@ final readonly class FeatureIndex
         }
         if ($detail) {
             foreach ($access as $key => $reason) {
-                $item['access'][] = ['name'=>$key, 'allowed'=>$reason === null] + ($reason ? ['reason'=>$reason] : []);
+                $item['access'][] = ['name'=>$key, 'allowed'=>$reason === null] + ($reason ? AccessAdvice::for($reason) : []);
             }
         }
         return $item;

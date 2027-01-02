@@ -38,7 +38,12 @@ final readonly class FolderRuns
             $hidden = $input->hidden_names ?? false;
             if ($hidden && empty($profile['hidden_names'])) throw Fault::hidden();
             $targets = self::select($profile);
-            if (!$targets) throw Fault::unavailable();
+            if (!$targets) {
+                // Classify only an authorized, current offer. Never infer a host from a hidden target.
+                if ($profile['current'] && $profile['hosts'] && !array_filter($profile['hosts'],
+                    static fn ($host) => $host['online'])) throw Fault::offline();
+                throw Fault::unavailable();
+            }
             $items = array_map(fn($host) => $this->store->record($viewer,$profile,$host,$input->kind,
                 hidden:$hidden,startUntil:$agent?$query->expires_at:null),$targets);
         } else {

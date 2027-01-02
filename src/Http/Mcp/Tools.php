@@ -7,6 +7,7 @@ namespace Sowapps\SoHub\Http\Mcp;
 use Sowapps\SoHub\Application\{AssistantEvents, FeatureIndex, Registry};
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Operation;
+use Sowapps\SoHub\Protocol\AccessAdvice;
 use stdClass;
 
 final readonly class Tools
@@ -103,7 +104,12 @@ final readonly class Tools
                 return $this->result($fault->payload(), true);
             }
         }
-        throw new RpcError(-32602, 'Unknown tool');
+        foreach (Operation::cases() as $known) {
+            if ($known->tool() === $params->name) {
+                throw new RpcError(-32602, 'Unsupported tool', 400, AccessAdvice::for('unsupported'));
+            }
+        }
+        throw new RpcError(-32602, 'Unknown tool', 400, AccessAdvice::for('unknown'));
     }
 
     private function result(array $value, bool $error): array

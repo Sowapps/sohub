@@ -11,6 +11,7 @@ final class Fault extends \RuntimeException
         public readonly int $status,
         string $message,
         public readonly ?int $retryAfter = null,
+        private readonly ?string $limitation = null,
     ) {
         parent::__construct($message);
     }
@@ -35,12 +36,23 @@ final class Fault extends \RuntimeException
         return new self('unavailable', 503, 'The service is temporarily unavailable.');
     }
 
+    public static function offline(): self
+    {
+        return new self('unavailable', 503, 'No eligible device is online.', limitation:'offline');
+    }
+
     public function payload(): array
     {
+        $reason = $this->limitation ?? match ($this->reason) {
+            'forbidden' => 'permission_required',
+            'unavailable' => 'unavailable',
+            'not_found' => 'unknown',
+            default => null,
+        };
         return ['error' => [
             'code' => $this->reason,
             'message' => $this->getMessage(),
             'retryable' => in_array($this->status, [429, 503], true),
-        ]];
+        ] + ($reason === null ? [] : AccessAdvice::for($reason))];
     }
 }
