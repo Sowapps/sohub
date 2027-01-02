@@ -145,7 +145,8 @@ function workSummary(chat) {
     const percent = overdue ? null : job.percent;
     const notice = [overdue ? t.lastReportAge.replace('{minutes}',String(minutes)) : null,
         mode==='offline' ? t.offlineMessage : null].filter(Boolean).join(' · ');
-    const value = [reason,Number.isInteger(percent) ? percent+' %' : null,notice].filter(Boolean).join(' · ');
+    const obstacle = job.state==='blocked' && reason!==stage ? stage : null;
+    const value = [obstacle,reason,Number.isInteger(percent) ? percent+' %' : null,notice].filter(Boolean).join(' · ');
     return {mode,value,job,overdue,reason,percent,notice};
 }
 

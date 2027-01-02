@@ -181,6 +181,9 @@ class Protocol(unittest.TestCase):
         descriptions = {entry['name']:entry['description'] for entry in answers[1]['result']['tools']}
         self.assertIn(guide, descriptions['sohub_plan'])
         for help_text in (answers[0]['result']['instructions'], descriptions['sohub_post']):
+            self.assertIn('Use blocked for an unresolved obstacle',help_text)
+            self.assertIn('Reserve waiting for an expected pause',help_text)
+            self.assertNotIn('When blocked use waiting',help_text)
             for term in ('sohub_post', 'operation', 'GO answer', 'short label', 'waiting', 'reason and next action',
                          'percent unless measured', 'completed', 'failed', 'cancelled', 'Never duplicate'):
                 self.assertIn(term, help_text)
