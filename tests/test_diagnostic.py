@@ -39,9 +39,15 @@ class Diagnostic(unittest.TestCase):
             path.write_text(f'Start {head} supervisor-unit\nprivate\n')
             now = [0]
             self.assertEqual(wait(read,2,lambda:now[0],lambda n:now.__setitem__(0,now[0]+n))['state'],'timeout')
+            with path.open('a') as f:
+                f.write('End supervisor-unit 0s exit 0\n')
+            self.assertEqual(read()['state'],'pending')
+            with path.open('a') as f:
+                f.write('x'*300)
+            self.assertEqual(read()['state'],'pending')
             def finish(_):
                 with path.open('a') as f:
-                    f.write('End supervisor-unit 2s exit 143\n')
+                    f.write(f'\nComplete {name}\nEnd supervisor-unit 2s exit 143\n')
             self.assertEqual(wait(read,2,sleep=finish),dict(state='failed',code=143,seconds=2))
             path.write_text(path.read_text().replace('143','0'))
             self.assertEqual(read()['state'],'finished')

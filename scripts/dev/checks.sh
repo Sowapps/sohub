@@ -85,6 +85,7 @@ finish() {
     if [[ -n "$work" && ! -e "$cluster/postmaster.pid" ]]; then
         python3 -IB -c 'import shutil,sys;shutil.rmtree(sys.argv[1])' "$work" || code=1
     fi
+    printf '\nComplete %s\n' "$(basename "$record" .log)"
     echo "End $action $((SECONDS-start))s exit $code"
     exit "$code"
 }

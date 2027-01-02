@@ -67,6 +67,8 @@ def status(folder, revision, name):
             raise ValueError()
         stream.seek(max(0,os.fstat(stream.fileno()).st_size-256))
         last = stream.read().split(b'\n')
+    if len(last) < 3 or last[-3] != f'Complete {name}'.encode():
+        return dict(state='pending')
     end = re.fullmatch(rb'End '+group.encode()+rb' (\d+)s exit (\d+)',last[-2])
     if end and not last[-1]:
         return dict(state='failed' if int(end[2]) else 'finished',seconds=int(end[1]),code=int(end[2]))
