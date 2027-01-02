@@ -2,8 +2,8 @@
 # @author Florent HAZARD <f.hazard@sowapps.com>
 """Read the plan's local usage evidence. No network, message text or identifiers in the report."""
 import argparse
-from collections import Counter
-from datetime import datetime, timedelta, timezone
+from collections import Counter, defaultdict
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -70,7 +70,8 @@ def events(path, markers, issues):
                 issues.add('unreadable event')
 
 
-def codex(path, thread, start, end, issues):
+def codex(path, thread, start, end, issues, timeline=None):
+    observed_at = {}
     actual, snapshots = {}, {}
     spawns = set()
     for stamp, row in events(path, (b'"token_usage_record"', b'"token_count"', b'"spawn_agent"'), issues):
@@ -83,6 +84,7 @@ def codex(path, thread, start, end, issues):
                 if not key:
                     raise ValueError()
                 value = tokens(data['usage'])
+                observed_at.setdefault(('actual', key), stamp)
                 if actual.setdefault(key, value) != value:
                     issues.add('conflicting response')
             elif kind == 'event_msg' and data.get('type') == 'token_count' and data.get('info'):
@@ -90,6 +92,7 @@ def codex(path, thread, start, end, issues):
                 # Legacy counters include a compaction placeholder on some clients.
                 key = info['total_token_usage']['total_tokens']
                 value = tokens(info['last_token_usage'])
+                observed_at.setdefault(('legacy', key), stamp)
                 snapshots.setdefault(key, value)
             elif kind == 'response_item' and data.get('type') == 'function_call' and data.get('name') == 'spawn_agent':
                 spawns.add(data['call_id'])
@@ -101,6 +104,10 @@ def codex(path, thread, start, end, issues):
         issues.add('unmatched snapshots')
     if not actual and not snapshots:
         issues.add('no Codex responses')
+    if timeline is not None:
+        source = 'actual' if actual else 'legacy'
+        timeline.extend((observed_at[source, key], value)
+                        for key, value in (actual or snapshots).items())
     return total((actual or snapshots).values()), len(snapshots), len(spawns)
 
 
@@ -112,42 +119,50 @@ def meta(path):
     return row['payload']
 
 
-def codex_tree(folder, thread, start, end, issues):
+def codex_tree(folder, thread, start, end, issues, timeline=None):
     root, = folder.rglob('*-' + identity(thread) + '.jsonl')
     if meta(root)['id'] != thread:
         raise ValueError()
-    # Read only first-line metadata to establish direct and nested parentage.
-    candidates = {}
-    day = datetime.fromtimestamp(start, timezone.utc).date()
-    last = datetime.fromtimestamp(end, timezone.utc).date()
-    while day <= last:
-        for path in (folder / day.strftime('%Y/%m/%d')).glob('rollout-*.jsonl'):
-            if path == root:
-                continue
-            try:
-                data = meta(path)
-                source = data.get('source')
-                spawn = source.get('subagent', {}).get('thread_spawn', {}) if isinstance(source, dict) else {}
-                parent = data.get('parent_thread_id') or spawn.get('parent_thread_id')
-                if parent and start <= instant(data['timestamp']) <= end:
-                    candidates.setdefault(parent, []).append((identity(data['id']), path))
-            except (ValueError, KeyError, TypeError, OSError, AttributeError):
-                continue
-        day += timedelta(days=1)
-    jobs = [(thread, root)]
+    # A previous assignment may be resumed days later. Inspect headers,
+    # then read only descendants, including an idle parent of a live child.
+    candidates = defaultdict(list)
+    for path in folder.glob('*/*/*/rollout-*.jsonl'):
+        if path == root:
+            continue
+        try:
+            data = meta(path)
+            source = data.get('source')
+            spawn = source.get('subagent', {}).get('thread_spawn', {}) if isinstance(source, dict) else {}
+            parent = data.get('parent_thread_id') or spawn.get('parent_thread_id')
+            created = instant(data['timestamp'])
+            if parent and created <= end:
+                candidates[parent].append((identity(data['id']), path, created >= start))
+        except (ValueError, KeyError, TypeError, OSError, AttributeError):
+            continue
+    jobs = [(thread, root, False)]
     seen = set()
     reports = []
-    observed = expected = 0
-    for key, path in jobs:
+    observed = expected = created_count = 0
+    for key, path, new in jobs:
         if key in seen:
+            issues.add('duplicate Codex session')
             continue
         seen.add(key)
-        count, legacy, spawns = codex(path, key, start, end, issues)
+        jobs.extend(candidates.get(key, ()))
+        if key != thread and not new and path.stat().st_mtime < start:
+            continue
+        local = set()
+        count, legacy, spawns = codex(path, key, start, end, local, timeline)
+        if key != thread and not new and not count['calls'] and not spawns:
+            local.discard('no Codex responses')
+            issues.update(local)
+            continue
+        issues.update(local)
+        created_count += int(new)
         reports.append(count)
         observed += legacy
         expected += spawns
-        jobs.extend(candidates.get(key, ()))
-    if expected != len(reports) - 1:
+    if expected != created_count:
         issues.add('mission count mismatch')
     return reports, observed
 
@@ -202,7 +217,39 @@ def assignment(job, issues, plan, start, end):
         return total([])
 
 
-def collect(root, record, start, end, *, home=None):
+def allocate(directory, plan, timeline, totals, issues):
+    """Keep ambiguous timing visible rather than double charging parallel work."""
+    result = defaultdict(list)
+    boundaries = []
+    try:
+        log = private(directory / (plan+'.events.jsonl'))
+        for line in log.read_text().splitlines():
+            item = json.loads(line)
+            if item['status'] in ('start', 'finish', 'reopen'):
+                boundaries.append((float(item['at']), item['status'], int(item['lot'])))
+    except (OSError, KeyError, ValueError, TypeError):
+        boundaries.clear()
+        issues.add('missing lot boundaries')
+    active = set()
+    pending = iter(sorted(boundaries, key=lambda row: row[0]))
+    edge = next(pending, None)
+    for stamp, value in sorted(timeline):
+        while edge and edge[0] <= stamp:
+            if edge[1] == 'finish':
+                active.discard(edge[2])
+            else:
+                active.add(edge[2])
+            edge = next(pending, None)
+        label = 'outside' if not active else 'parallel' if len(active)>1 else str(next(iter(active)))
+        result[label].append(value)
+    lines = {k: total(v) for k,v in result.items()}
+    rest = {k:v-sum(row[k] for row in lines.values()) for k,v in totals.items()}
+    if any(rest.values()):
+        lines['unallocated'] = rest
+    return lines
+
+
+def collect(root, record, start, end, *, home=None, lots=False):
     if not 0 < start <= end or end - start > 31 * 86400:
         raise ValueError()
     issues = set()
@@ -210,12 +257,13 @@ def collect(root, record, start, end, *, home=None):
     supervisor = root / 'local/supervisor'
     client = record['holder']
     legacy = None
+    timeline = [] if lots else None
     if client == 'codex':
         thread = identity(private(supervisor / 'thread').read_text().strip())
         if os.environ.get('CODEX_THREAD_ID', thread) != thread:
             raise ValueError()
         reports, legacy = codex_tree(Path(os.getenv('CODEX_HOME', home / '.codex')) / 'sessions',
-                                     thread, start, end, issues)
+                                     thread, start, end, issues, timeline)
     elif client == 'claude':
         thread = identity(private(supervisor / 'claude-thread').read_text().strip())
         path, = (home / '.claude/projects').glob('*/' + thread + '.jsonl')
@@ -249,7 +297,10 @@ def collect(root, record, start, end, *, home=None):
         issues.add('declared mission count mismatch')
     def aggregate(items):
         return total(tuple(item[k] for k in FIELDS) for item in items)
-    return dict(plan=record['plan'], holder=client, missions=len(reports)-1, lead=reports[0],
+    extra = {}
+    if lots:
+        extra['lots'] = allocate(supervisor, record['plan'], timeline, aggregate(reports), issues)
+    return dict(**extra, plan=record['plan'], holder=client, missions=len(reports)-1, lead=reports[0],
                 delegated=aggregate(reports[1:]), total=aggregate(reports),
                 legacy_samples=legacy, gaps=sorted(issues))
 
@@ -266,6 +317,7 @@ def record_for(root, plan=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lots', action='store_true', help='Split counters at lot boundaries')
     parser.add_argument('--closed', help='Archived plan, requires --until')
     parser.add_argument('--until', help='Inclusive timestamp with UTC offset')
     args = parser.parse_args()
@@ -273,7 +325,7 @@ def main():
         parser.error('Supply the archived measurement boundary.')
     record = record_for(ROOT, args.closed)
     report = collect(ROOT, record, record['review']['started'],
-                     instant(args.until) if args.until else datetime.now().timestamp())
+                     instant(args.until) if args.until else datetime.now().timestamp(), lots=args.lots)
     print(json.dumps(report, sort_keys=True))
 
 

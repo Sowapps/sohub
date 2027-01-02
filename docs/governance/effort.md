@@ -30,3 +30,27 @@ Codex response IDs include summaries and linked descendants created during the i
 Totals sum observed values. Read `gaps` first. Missing observations never prove zero cost. Cache reads, uncached input and output are separate measures. Token sums across clients express volume only. Quota changes are shared and cannot be assigned to one session. Never infer a provider charge or remaining quota from token counts.
 
 Verify with the offline tests for [usage](../../tests/test_effort.py), [work](../../tests/test_work.py) and [notifications](../../tests/test_budget.py), then compare the [shared decisions](authoring.md) blind on both clients.
+
+## Instrumentation scope · 2 January 2027
+
+The operator requested an assessment of repeated context, tool output and
+reviews for equivalent outcomes. Earlier totals could miss returning agents.
+The following scope preserves the existing acceptance and review requirements.
+
+- Measure each lot and include returning review sessions within the approved interval.
+- Resume from verified references and detect drift before reusing a checkpoint.
+- Bound diagnostic output and surface changes, failures and completion.
+- Compare reviewer context cost against coverage and defect detection.
+- Warn on lot budgets and reconcile measured results with forecasts.
+- Publish the reviewed tools and guides after focused checks on the development host.
+- Assess actual savings and retain unverified outcomes for a comparable live run.
+
+### Attribution
+
+Use `python3 -IB scripts/dev/effort.py --lots` with the usual interval options.
+A Codex response belongs to its recorded completion time. Time outside lots
+and overlapping lots stay separate. A reused child is identified by its
+parent and actual in-window counters, without assigning pre-plan responses.
+A new spawn without counters is a gap. Claude aggregate jobs have no
+per-response timestamps in this report. Use the unallocated total.
+See [synthetic cases](../../tests/test_effort.py).

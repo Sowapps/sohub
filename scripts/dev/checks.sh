@@ -171,7 +171,7 @@ case "$action" in
         python3 -IB tests/assistant-guide.py
         exit ;;
     supervisor-integration)
-        for group in evidence continuation test_work test_assignments memory test_budget matrix test_watch authority review test_incident; do
+        for group in test_effort evidence continuation test_work test_assignments memory test_budget matrix test_watch authority review test_incident; do
             python3 -IB "tests/$group.py"
         done
         exit ;;

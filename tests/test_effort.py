@@ -64,6 +64,38 @@ class Accounting(unittest.TestCase):
         self.assertEqual(report['missions'],1)
         self.assertEqual(report['total'],dict(calls=2,input=84,fresh=4,cached=80,output=6,total=90))
 
+    def test_reused_child_bounded_by_response_not_spawn(self):
+        self.append(self.reply)
+        child = str(uuid.uuid4())
+        old = '2026-01-01T10:00:00Z'
+        for key in (child, str(uuid.uuid4())):
+            path = self.session(key,self.owner)
+            folder = self.logs.with_name('01')
+            folder.mkdir(exist_ok=True)
+            usage = record('token_usage_record',thread_id=key,response_id='old',usage=metric)
+            text = (path.read_text()+usage).replace(stamp,old)
+            if key == child:
+                text += usage.replace('old','new')*2
+                text += usage.replace(stamp,'2026-01-02T10:01:00Z')
+            path.unlink()
+            (folder/path.name).write_text(text)
+        self.meta['review']['missions'] = 1
+        self.assertEqual(self.report()['gaps'],[])
+        self.assertEqual(self.report()['delegated']['calls'],1)
+
+    def test_lot_timing_does_not_duplicate_parallel_responses(self):
+        self.append(self.reply)
+        for second in (1,2,3,4):
+            self.append(self.reply.replace('one',str(second)).replace('00Z',f'0{second}Z'))
+        events = [('start',1),('start',2),('finish',1),('finish',2)]
+        (self.scope/'M.events.jsonl').write_text(''.join(
+            json.dumps(dict(status=op,lot=lot,at=start+i))+'\n'
+            for i,(op,lot) in enumerate(events,1)))
+        report = tool['collect'](self.root,self.meta,start,start+20,home=self.root,lots=True)
+        self.assertEqual({k:v['calls'] for k,v in report['lots'].items()},
+                         {'outside':2,'1':1,'parallel':1,'2':1})
+        self.assertEqual(sum(r['fresh'] for r in report['lots'].values()),10)
+
     def test_missing_and_invalid(self):
         self.append(record('response_item',type='function_call',name='spawn_agent',call_id='absent'))
         self.append(record('token_usage_record',thread_id=self.owner,response_id='two',
