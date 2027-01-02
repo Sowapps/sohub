@@ -601,7 +601,7 @@ module.exports = async function dictate(context, base, {androidCaret=false, fixt
         assert.deepEqual(errors,[]);
         console.log('Dictation written at the caret and left to the person');
     } catch (error) {
-        report('dictate');
+        report('dictate',error);
         throw error;
     } finally {
         if (fixtureBrowser) await page.context().close();

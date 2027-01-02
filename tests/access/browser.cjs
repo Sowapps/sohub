@@ -15,14 +15,22 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         });
         if (spoken) {
             const standalone = await browser.newContext({locale:'fr-FR',hasTouch:true,isMobile:true});
+            const report = require('./browser-health.cjs')(standalone);
             try {
                 await require('./forms-r27.cjs')(standalone);
+            } catch (error) {
+                report('standalone',error);
+                throw error;
             } finally {
                 await standalone.close();
             }
         }
         const context = await newContext();
-        if (process.env.SOHUB_BROWSER_ONLY==='launch-live') return await require('./launch-live.cjs')(context,base);
+        if (process.env.SOHUB_BROWSER_ONLY==='launch-live') {
+            const report = require('./browser-health.cjs')(context);
+            try { return await require('./launch-live.cjs')(context,base); }
+            catch (error) { report('launch-live',error); throw error; }
+        }
         if (process.env.SOHUB_REMOTE_CYCLES) {
             return await require('./remote.cjs')(context,base,Number(process.env.SOHUB_REMOTE_CYCLES));
         }
@@ -58,7 +66,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
                 if (name==='dictate' && spoken) await scenario(isolated, base, {fixtureBrowser:browser});
                 else await scenario(isolated, base, name==='message-recovery' ? newContext : undefined);
             } catch (error) {
-                report(name);
+                report(name,error);
                 throw error;
             } finally {
                 await isolated.close();

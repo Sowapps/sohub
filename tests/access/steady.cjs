@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 module.exports = async function steady(context, base) {
     const page = await context.browser().newPage({locale:'fr-FR', viewport:{width:360,height:780}, isMobile:true, hasTouch:true,
         extraHTTPHeaders:{'X-Fixture-Key':process.env.SOHUB_FIXTURE_KEY, Authorization:'Bearer test-web-phone'}});
+    const report = require('./browser-health.cjs')(page.context());
     page.setDefaultTimeout(20000);
     const errors = [], shots = process.env.SOHUB_TEST_SHOTS;
     page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
@@ -81,5 +82,8 @@ module.exports = async function steady(context, base) {
         await page.locator('#history article').first().waitFor();
         assert.deepEqual(errors,[]);
         console.log('Late message, update, quoted message and ended sign-in recovered without help');
+    } catch (error) {
+        report('steady',error);
+        throw error;
     } finally { await page.close(); }
 };

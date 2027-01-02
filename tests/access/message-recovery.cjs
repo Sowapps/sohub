@@ -7,6 +7,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
     for (const language of ['fr','en']) {
         const copy = require('../../web/locales/'+language+'.json');
         const context = language==='fr' ? original : await newContext('en-US');
+        const report = require('./browser-health.cjs')(context);
         const page = await context.newPage();
         page.setDefaultTimeout(timeoutMs+4000);
         const errors = [], writes = [], shots = process.env.SOHUB_TEST_SHOTS;
@@ -89,6 +90,9 @@ module.exports = async function messageRecovery(original,base,newContext) {
             }
             assert.deepEqual(writes,[]);
             assert.deepEqual(errors,[]);
+        } catch (error) {
+            report('message-recovery-'+language,error);
+            throw error;
         } finally {
             await context.setOffline(false);
             await page.close();

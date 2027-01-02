@@ -99,6 +99,8 @@ if [[ $action == tooling || $action == supervisor-unit ]]; then
     bash -n scripts/dev/checks.sh
     if [[ $action == supervisor-unit ]]; then
         groups=(test_impact)
+        if [[ -f local/runtime/env.sh ]]; then source local/runtime/env.sh; fi
+        node tests/browser-health.cjs
     else
         groups=(matrix test_work evidence review authority preflight specs test_budget)
     fi
