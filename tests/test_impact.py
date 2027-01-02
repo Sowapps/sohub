@@ -34,6 +34,7 @@ for name, expected in {
     'database/087_session_context.sql': {'restore','session-api','session-phone'},
     'src/Link/TmuxPermission.php': {'session-ports','session-api','terminal-draft'},
     'scripts/dev/mcp-install.py': {'session-mcp'},
+    'tests/workstation-exchange.py': {'session-mcp'},
     'src/Infrastructure/TerminalCancel.php': {'session-api','session-phone','foxie-api'},
     'src/Application/Actions.php': {'session-phone','message-receipts','session-mcp'},
     'web/shell.php': {'session-phone','message-phone','foxie-api'},

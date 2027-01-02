@@ -275,6 +275,42 @@ class ExchangeTest(unittest.TestCase):
         self.exchange.step(self.receive)
         self.assertEqual(len(self.events), 1)
 
+    def test_status_read_after_relay_interruption(self):
+        # The channel restarted after local emission but before the receipt reached SoHub.
+        self.loss = ACK
+        with self.assertRaises(OSError):
+            self.exchange.step(self.receive)
+        proof = self.calls[-1]
+        self.connect()
+        self.assertTrue(self.exchange.step(self.receive))
+        self.assertEqual(self.calls[2:], [proof, proof])
+        self.assertNotIn('pending', self.saved)
+
+        route = api['TASK_ROUTES']['tasks']
+        latest = dict(report_id=uid(), reported_at=stamp(time.time()))
+        lot = dict(id=uid(), name='Delivery', state='running', position=2, total=3, phase='Recette', **latest)
+        work = dict(id=uid(), title='Transfer', report_id=uid(), reported_at=stamp(time.time()),
+                    state='running', lots=[lot], reminders=[lot['report_id']])
+
+        def status():
+            answer = json.loads(self.exchange.publish('tasks', dict(work=True)))
+            self.assertEqual(answer['work']['id'], work['id'])
+            return api['reminder_text'](answer)
+
+        payload = dict(result=dict(items=[], actions=[], work=work))
+        with patch.object(self.exchange, 'call', return_value=payload) as read:
+            self.assertIn('lot 2', status())
+            lot.update(state='completed', report_id=uid())
+            with self.assertRaises(ValueError):
+                status()
+            work['reminders'] = []
+            self.assertEqual(status(), '')
+            self.assertEqual(read.call_count, 3)
+            read.assert_called_with(route, {'work': True})
+        self.reply()
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual([op for op, _ in self.calls], [POLL, DISPATCH, ACK, ACK, SEND])
+
     def test_answer_arrives_during_ack_backoff(self):
         parent = uid()
         self.dispatch['reply_context'] = dict(id=parent, excerpt='Choose a color')

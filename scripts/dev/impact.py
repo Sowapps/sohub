@@ -68,7 +68,7 @@ ALLOWED = {
     'session-storage': r'database/087_session_context\.sql',
     'session-link': r'(?:scripts/link|src/Link/(?:CancelChannel|Cancellation|ContextTarget|HttpsDeliveryTransport|HttpsEndpoint|NativeTranscript|TmuxCancellation|TmuxEditor|TmuxPermission)|tests/cancel)\.php|tests/architecture\.py',
     'session-controls': r'(?:src/(?:Application/CancelRequests|Http/TerminalControls|Infrastructure/(?:DirectoryQuery|TerminalCancel|TerminalPermission|WebPush))|tests/access/(?:cancel|compact))\.php',
-    'session-client': r'(?:scripts/dev/mcp-install|scripts/remote/exchange|tests/(?:mcp-install|test_mcp_client))\.py',
+    'session-client': r'(?:scripts/dev/mcp-install|scripts/remote/exchange|tests/(?:mcp-install|test_mcp_client|workstation-exchange))\.py',
     'session-screen': r'web/(?:(?:attachments|cancel|capture-live|capture|lots|peers|pictures)\.js|(?:sessions|capture)\.css|dialogs\.php)|tests/access/(?:lots|peers|terminal-live|locations|session-control)\.cjs|docs/design/(?:assistant-peers|lots-r13|session-context|terminal-r13)\.html',
     'shared-screen': r'web/(?:shell\.php|locales/(?:en|fr)\.json)',
     'lot-progress': r'(?:src/(?:Application/(?:ActionStore|Actions|LotProgress|OngoingWork)|Infrastructure/(?:AgentActions|OperationHistory)|Protocol/(?:ActionContract|WorkProgress))|tests/access/(?:actions|operations))\.php',

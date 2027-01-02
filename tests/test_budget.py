@@ -301,6 +301,22 @@ class CheckTime(unittest.TestCase):
         self.assertIn('10% left', alerts.getvalue())
         self.assertIn('claude quota unknown', alerts.getvalue())
 
+    def test_interruption_reaps_only_owned_runner(self):
+        import os
+        import signal
+        with tempfile.TemporaryDirectory() as shared:
+            unrelated = Path(shared) / 'prior'
+            unrelated.touch()
+            with self.assertRaises(SystemExit) as stopped:
+                with clock['isolated_process'](['sleep', '10'], cwd=shared) as runner:
+                    self.assertEqual(os.getpgid(runner.pid), runner.pid)
+                    self.assertNotEqual(os.getpgrp(), runner.pid)
+                    # Raise inside the owner. Never signal the calling terminal.
+                    clock['interrupted'](signal.SIGTERM, None)
+            self.assertEqual(stopped.exception.code, 143)
+            self.assertIn(runner.returncode, (-signal.SIGTERM, -signal.SIGKILL))
+            self.assertTrue(unrelated.is_file())
+
     def test_group_exit(self):
         from unittest.mock import Mock, call
         import signal

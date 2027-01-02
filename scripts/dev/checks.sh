@@ -152,6 +152,7 @@ case "$action" in
         php tests/port-driver.php
         exit ;;
     session-mcp)
+        python3 -IB tests/workstation-exchange.py
         python3 -IB tests/mcp-install.py
         python3 -IB tests/test_mcp_client.py
         python3 -IB tests/mcp-policy.py

@@ -282,6 +282,19 @@ checks. For a speech asset registration the shared HTTP adapter admits only
 the exact insertion and an optional version change. Broader edits need a new
 impact analysis. A full account browser check covers structural style changes.
 
+The `session-mcp` group exercises [relay recovery](../../tests/workstation-exchange.py).
+After a break between emission and acknowledgement, restart from the saved
+receipt. Repeat only the original proof. Refresh progress independently and
+reject a reminder tied to a superseded report. These checks cover protocol
+recovery. They cannot establish that an external assistant rendered the message.
+
+Under pressure, inspect the current run's phase, receipt and scratch directory.
+[Runner checks](../../tests/test_budget.py) distinguish an interrupted process
+group from a late browser profile write. The owner stops its group before
+removing its own profile. A hard kill of the owner or a detached database can
+still leave resources. Identify the owner and database state before any cleanup.
+Never sweep a shared temporary directory or retry an uncertain delivery.
+
 The `foxie-api` group runs the [private conversation journey](../../tests/assistant-journey.py)
 against disposable PostgreSQL data through both HTTP handlers. It uses no
 provider or network account. Reuse its lost-response case before live qualification.
