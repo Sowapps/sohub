@@ -149,6 +149,12 @@ fixtures = runpy.run_path(str(ROOT/'scripts/dev/fixtures.py'))
 copy = fixtures['materialize']
 with tempfile.TemporaryDirectory(prefix='sohub-archive-', dir='/tmp') as tmp:
     pool = Path(tmp)
+    (pool/('f'*40)).mkdir()
+    try:
+        copy(pool, 'f'*40, pool/'tampered')
+        raise AssertionError('Accepted prefilled tree')
+    except ValueError:
+        assert not (pool/'tampered').exists()
     def prepare(directory, revision):
         (directory/'probe').write_text(revision)
     with patch.dict(copy.__globals__, build=Mock(side_effect=prepare)) as tools:

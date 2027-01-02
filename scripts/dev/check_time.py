@@ -30,6 +30,8 @@ def effort(state, elapsed, worker, development, preparation):
     legacy = {'lead': dict(development=state['development'])} if state['development'] else {}
     workers = state.setdefault('workers', legacy)
     prior = workers.get(worker, {})
+    # Only the increment since the new GO consumes this execution's elapsed time.
+    elapsed += state.get('carried', {}).get(worker, 0)
     if (development < prior.get('development', 0)
             or preparation is not None and preparation < prior.get('preparation', 0)
             or development + (preparation or prior.get('preparation', 0)) > elapsed):
@@ -197,6 +199,21 @@ def isolated_process(command, **options):
         signal.signal(signal.SIGTERM, prior)
 
 
+def runner_environment(root, parent):
+    env = dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid()))
+    if 'SOHUB_ARCHIVE_POOL' in env:
+        # Only the matrix creates a fresh pool. Never consume a shell's path.
+        try:
+            args = (parent/'cmdline').read_bytes().split(b'\0')
+            if (args[1] != b'-IB' or (parent/'cwd').resolve(strict=True) != root
+                    or (parent/'exe').resolve(strict=True) != Path(sys.executable).resolve()
+                    or (root/os.fsdecode(args[2])).resolve() != DEV/'matrix.py'):
+                env.pop('SOHUB_ARCHIVE_POOL')
+        except (OSError, ValueError, IndexError):
+            env.pop('SOHUB_ARCHIVE_POOL')
+    return env
+
+
 def supervise(group):
     if not re.fullmatch(r'[a-z][a-z0-9-]*', group):
         raise ValueError('Expected a check group')
@@ -206,7 +223,8 @@ def supervise(group):
     if not path.is_file() or path.resolve()!=path:
         raise ValueError('Missing or redirected check script')
     command = [sys.executable,'-IB',script] if group == 'manifest' else ['bash',script,group]
-    with isolated_process(command, cwd=root, env=dict(os.environ, SOHUB_CHECK_CHILD=str(os.getpid()))) as process:
+    env = runner_environment(root, Path('/proc',str(os.getppid())))
+    with isolated_process(command, cwd=root, env=env) as process:
         return process.wait()
 
 

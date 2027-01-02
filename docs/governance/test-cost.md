@@ -54,7 +54,10 @@ first failure. Correct its cause before resuming. Each invocation gets its
 own private [committed archive](../../scripts/dev/fixtures.py), prepared by the
 first admitted consumer. Subsequent consumers receive independent copies.
 A failed preparation cannot be reused. No database or browser state passes
-between groups. The final inventory and revision checks still apply.
+between groups. A direct invocation ignores an inherited template path.
+A contributor's previous development and preparation remain charged.
+Only new time must fit inside the resumed window. The final inventory and
+revision checks still apply.
 
 ## Effort accounting
 

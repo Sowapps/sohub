@@ -30,6 +30,8 @@ def materialize(pool, revision, target):
     template = pool/revision
     with os.fdopen(os.open(pool/'build.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+b') as out:
         fcntl.flock(out, fcntl.LOCK_EX)
+        if template.exists() and not (pool/'started').is_file():
+            raise ValueError('Unowned archive')
         if not template.exists():
             # Exclusive marker makes a failed or interrupted preparation terminal for this run.
             (pool/'started').touch(exist_ok=False)

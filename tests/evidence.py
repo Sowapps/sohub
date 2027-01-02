@@ -244,7 +244,7 @@ new = dict(old, plan='Sample-V2', baseline='new', evidence=fresh['go'], review=d
 clock = dict(scope=['old', 1], running={}, development=2, spent=1, runs=[dict(result='interrupted')])
 failure = [dict(id='ship', status='blocked', at=4)]
 carried = resume['amendment'](prior, fresh, old, new, failure, clock)
-assert carried == dict(clock, scope=['new', 5]) and clock['scope'] == ['old', 1]
+assert carried == dict(clock, scope=['new', 5], carried={'lead': 2}) and clock['scope'] == ['old', 1]
 for decision, record, history, budget in (
         (prior, new, failure, clock),
         (fresh, dict(new, scope=['edit', 'deploy']), failure, clock),

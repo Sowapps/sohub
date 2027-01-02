@@ -172,6 +172,31 @@ class CheckTime(unittest.TestCase):
         self.assertEqual(out.getvalue().splitlines(), [
             'tests unitaires · 21.00 s', 'tests d’intégration · 9.00 s', 'tests fonctionnels · 6.00 s'])
 
+    def test_recovery_effort(self):
+        state = dict(development=1930, workers={'lead': dict(development=1930, preparation=610)},
+                     carried={'lead': 2540})
+        clock['effort'](state, 1, 'lead', 1931, 610)
+        self.assertEqual(state['development'], 1931)
+        self.assertRaises(ValueError, clock['effort'], state, 1, 'lead', 1932, 610)
+        self.assertRaises(ValueError, clock['effort'], state, 1, 'new', 2, 0)
+        self.assertRaises(ValueError, clock['effort'], state, 1, 'lead', 1930, 610)
+
+    def test_omit_untrusted_archive(self):
+        import os
+        import sys
+        env = clock['runner_environment']
+        key = 'SOHUB_ARCHIVE_POOL'
+        root = clock['DEV'].parents[1]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {key:'foreign'}):
+            parent = Path(tmp)
+            (parent/'cwd').symlink_to(root)
+            (parent/'exe').symlink_to(sys.executable)
+            (parent/'cmdline').write_bytes(b'python3\0-IB\0scripts/dev/matrix.py\0release\0')
+            self.assertIn(key, env(root, parent))
+            (parent/'cmdline').write_bytes(b'python3\0-IB\0other.py\0')
+            self.assertNotIn(key, env(root, parent))
+            self.assertNotIn(key, env(root, parent/'absent'))
+
     def test_reserve_under_load(self):
         state = dict(spent=0, development=30, running={}, runs=[])
         reserve = clock['reservation']

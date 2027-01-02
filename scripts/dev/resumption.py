@@ -50,7 +50,12 @@ def amendment(previous, current, old, new, events, clock):
             any(latest.get(k, {}).get('status') in ('failed', 'blocked')
                     for k in previous['criteria'][-2]))
     require(clock['scope'] == [old['baseline'], old['review']['started']] and not clock['running'])
-    return dict(clock, scope=[new['baseline'], new['review']['started']])
+    return dict(clock, scope=[new['baseline'], new['review']['started']], carried=carried_effort(clock))
+
+
+def carried_effort(clock):
+    workers = clock.get('workers', {'lead': dict(development=clock['development'])})
+    return {name: row['development'] + row.get('preparation', 0) for name, row in workers.items()}
 
 
 def resume(policy, directory, plan, checkout):
