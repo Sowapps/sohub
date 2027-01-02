@@ -2,6 +2,7 @@
 /** @author Florent HAZARD <f.hazard@sowapps.com> */
 declare(strict_types=1);
 
+use Sowapps\SoHub\Http\Mcp\Tools;
 use Sowapps\SoHub\Identity\{Delegations, Erasure};
 use Sowapps\SoHub\Protocol\Operation;
 
@@ -10,14 +11,41 @@ $personalId = $subscribe($subscription)['result']['id'];
 $peerId = $subscribe($peerSub)['result']['id'];
 $before = count($receiver->attempts);
 $peerThread = $tool($access,Operation::Peers)['items'][0]['id'];
+// A cached catalogue must stay usable across a rights change. Compare the
+// complete schemas on one grant and ask the same MCP endpoint for fresh rights.
+$features = static function (?string $feature = null, bool $configured = true) use ($access,$eventRpc,$f): array {
+    $request = ['name'=>Tools::FEATURES,'arguments'=>(object)($feature === null ? [] : ['feature'=>$feature])];
+    $reply = $eventRpc($access,'tools/call',$request,Tools::FEATURES,$configured);
+    $index = $reply['result']['structuredContent']['result'];
+    $f->check($index['version'] === 1 && count($index['items']) > 0, 'Live feature index via MCP');
+    return array_column($index['items'],null,'feature');
+};
+$catalogue = $rpc($access)['tools'];
+$beforeAccess = $features();
+$f->check($beforeAccess['agents']['status']==='available' && $beforeAccess['wake']['status']==='available'
+    && $beforeAccess['inbox']['status']==='available' && $beforeAccess['terminal']['reason']==='unsupported',
+    'An active dialogue allows both streams but grants no terminal control');
+$f->check($features('wake',false)['wake']['reason']==='not_configured',
+    'The absence of a callback service is distinct from a missing permission');
 $f->registry->dialogues($f->id('phone'),(object)['action'=>'revoke','dialogue_id'=>$peerThread]);
 $exists = fn ($key) => (bool)$f->sql('SELECT 1 FROM assistant_subscription WHERE id=?',[$key])->fetchColumn();
 $f->check(!$exists($peerId) && $exists($personalId),'Only peer wake retired');
 $f->check(isset($subscribe($peerSub)['error']),'No peer renewal after withdrawal');
-$f->check(in_array(Operation::PeerSend->tool(),array_column($rpc($access)['tools'],'name'),true),
-    'Retiring the last pair keeps the tool visible');
-$f->check($rpc($access,Operation::PeerSend,$write('ended.peer',['dialogue_id'=>$peerThread,'text'=>'After']))['isError'],
-    'An ended pair cannot send');
+$f->check(in_array(Operation::PeerSend->tool(),array_column($catalogue,'name'),true)
+    && $rpc($access)['tools']===$catalogue, 'Retiring the last pair keeps the exact tool catalogue visible');
+$afterAccess = $features();
+$f->check($afterAccess['agents']['status']==='unavailable' && $afterAccess['agents']['reason']==='permission_required'
+    && $afterAccess['wake']['status']==='partial' && $afterAccess['inbox']===$beforeAccess['inbox'],
+    'Revocation updates feature summaries independently of the catalogue');
+$streams = array_column($features('wake')['wake']['access'],null,'name');
+$f->check($streams['personal']['allowed'] && !$streams['peer']['allowed']
+    && $streams['peer']['reason']==='permission_required' && $streams['peer']['owner']==='owner'
+    && $streams['peer']['remedy']!=='', 'Only the withdrawn stream reports a missing permission');
+$denial = $rpc($access,Operation::PeerSend,$write('ended.peer',['dialogue_id'=>$peerThread,'text'=>'After']));
+$refusal = json_decode($denial['content'][0]['text'],true,flags:JSON_THROW_ON_ERROR)['error'];
+$f->check($denial['isError'] && !isset($denial['structuredContent']) && $refusal['code']==='forbidden'
+    && !$refusal['retryable'] && $refusal['reason']===$afterAccess['agents']['reason'],
+    'The cached peer tool refuses a write with the reason announced by the live index');
 $f->check($tool($access,Operation::Inbox,['scope'=>'all'])['items']!==[], 'Personal inbox remains available');
 $call(Operation::Send,$send($subject->source,'Withdraw before next tick'),202);
 $credentials = new Delegations($store);

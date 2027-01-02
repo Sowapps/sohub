@@ -16,8 +16,8 @@ For remote MCP, call `sohub_1_features_list_v1` with `{}` or
 `{"feature":"agents"}`. The [transport](../../../src/Http/Mcp/Transport.php)
 lists the same compatible tools and schemas across changes to permissions
 on the same connection. Presence in the list does not confer any grant.
-A known operation refused by the registry returns a tool error. A selector
-outside the interface remains unknown. See the [tunnel journey](../../../tests/assistant-journey.py)
+A known operation refused by the registry returns a tool error. An operation known to SoHub but unavailable on this interface returns
+`unsupported`. An unrecognized selector returns `unknown`. See the [tunnel journey](../../../tests/assistant-journey.py)
 and [withdrawal](../../../tests/access/assistant-withdrawal.php).
 
 For refusals, keep the original error code, HTTP status and retry flag.

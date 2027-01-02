@@ -209,6 +209,16 @@ Use `sohub_1_features_list_v1` for current permissions. With personal-only
 access both peer tools remain visible and calls must fail. A listed event
 stream still requires permission at subscription and delivery.
 
+After the last authorized dialogue ends, read the index again on the same
+connection. The personal inbox stays usable. If personal wake is still
+authorized, the wake summary is partial. Request `{"feature":"wake"}`
+to distinguish the two streams. A missing service configuration calls
+for an administrator, while a missing permission concerns the owner.
+Do not retry a refused send or refresh the catalogue to obtain a right.
+[The withdrawal scenario](../tests/access/assistant-withdrawal.php)
+compares both catalogues and the actual refusal. An available stream
+does not establish an active subscription or identify a particular Dot.
+
 ### Wake settings
 
 [Wake policy](../src/Infrastructure/assistant-wake.json) sets the subscription
