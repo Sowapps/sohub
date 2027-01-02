@@ -8,6 +8,12 @@ binding after its delivery deadline. Access stays with the current author on
 the same contact. [Protocol checks](../../../tests/access/operations.php) cover
 an expired report, a five-message history and a different session.
 
+On a delivered mobile request, a reply-only session can explicitly
+[take on short work](../../protocol/operations.md#starting-work). Each report
+keeps the input ID and title. The [group](../../../web/lots.js) keeps the
+first loaded position while updates change its state. Reading alone, a
+second acceptance and a late update after closure cannot start another row.
+
 [Current scope](README.md) · [Outstanding differences](../target/interactions.md)
 
 ## Requests and reports

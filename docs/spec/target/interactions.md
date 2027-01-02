@@ -21,8 +21,8 @@ obsolete or replayed decisions and text fallback when file retrieval is unavaila
 Verify the measured report format and retrieval of adopted plan and night guides
 on an upgraded agent. Check an existing legacy plan separately.
 
-The operator clarified during execution that each short operation outside a plan
-also needs one durable progress record, updated in place through its final state.
+Verify a [short operation](../../design/lots-r14.html#short) on an upgraded
+phone after a restart. Its first report keeps its place through closure.
 Require an explicit update from every agent, keep its identifier across restarts
 and remind the author of an overdue update. Verify concurrent lots independently.
 Animate only running work. A completed lot turns green while its siblings continue.

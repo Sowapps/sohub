@@ -11,6 +11,7 @@ final class WorkProgress
     private const array UUID = ['type'=>'string','format'=>'uuid'];
     private const array LINE = ['type'=>'string','minLength'=>1,'maxLength'=>120];
     private const array FIELDS = [
+        'short'=>['enum'=>['start','update']],
         'title'=>self::LINE, 'label'=>self::LINE,
         'percent'=>['type'=>'integer','minimum'=>0,'maximum'=>100],
         'lot'=>[
@@ -55,6 +56,8 @@ final class WorkProgress
     public static function check(stdClass $input): void
     {
         $report = $input->content->operation;
+        if (isset($report->short) && (!isset($input->in_reply_to,$report->title) || isset($report->lot)
+            || ($report->short==='start' && $report->state!=='running'))) throw Fault::invalid();
         if (array_diff(array_keys((array)$input->content), ['type','version','text','operation'])
             || (!isset($input->in_reply_to) && (!isset($report->title)
                 || !in_array($report->state,['running','waiting'],true)))) {

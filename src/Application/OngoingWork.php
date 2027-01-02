@@ -52,6 +52,7 @@ final readonly class OngoingWork
             throw Fault::hidden();
         }
         if ($this->closed()) throw new Fault('operation_closed',409,'The operation has ended.');
+        if (isset($this->report['short']) !== (($report->short ?? null)==='update')) throw Fault::invalid();
         if (isset($report->title) && $this->title !== $report->title) throw Fault::invalid();
         LotProgress::check($report,$this->lots,$this->planLots);
     }

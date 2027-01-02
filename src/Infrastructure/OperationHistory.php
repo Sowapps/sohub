@@ -55,26 +55,28 @@ final readonly class OperationHistory
                     AND NOT EXISTS (SELECT FROM unavailable_session WHERE contact_id=p.id)
                     AND NOT EXISTS (SELECT FROM person_access WHERE actor_id=p.actor_id AND NOT usable)
             ), opening AS (
-                SELECT e.*, plan.id AS plan_id, plan.content #>> '{form,0,plan,title}' AS plan_title,
+                SELECT e.*, CASE WHEN e.report->>'short' IN ('start','update') THEN e.in_reply_to ELSE e.id END AS anchor,
+                    plan.id AS plan_id, plan.content #>> '{form,0,plan,title}' AS plan_title,
                     plan.content #> '{form,0,plan,lots}' AS plan_lots
                 FROM events e LEFT JOIN message plan ON e.report IS NULL AND plan.id=e.in_reply_to
                     AND plan.source_id=e.target_id AND plan.target_id=e.source_id
                     AND plan.channel='session' AND plan.content #> '{form,0,plan}' IS NOT NULL
                     AND plan.content #>> '{form,0,plan,preview}' IS NULL
                 WHERE plan.id IS NOT NULL OR (e.in_reply_to IS NULL AND e.report IS NOT NULL)
+                    OR e.report->>'short' IN ('start','update')
                 ORDER BY e.created_at DESC, e.id DESC LIMIT 1
             )
-            SELECT o.id, o.delivery, o.plan_id, o.plan_lots, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
+            SELECT o.anchor AS id, o.delivery, o.plan_id, o.plan_lots, o.expired, coalesce(o.plan_title,o.report->>'title') AS title,
                 CASE WHEN o.plan_id IS NULL THEN o.source_id ELSE o.target_id END AS author,
                 (SELECT coalesce(jsonb_agg((r.report->'lot') || jsonb_build_object(
                     'report_id',r.id,'reported_at',r.report->>'reported_at') ORDER BY r.created_at,r.id),'[]')
                  FROM events r WHERE (r.in_reply_to=o.id OR r.id=o.id)
                     AND r.report #> '{lot,position}' IS NOT NULL
                     AND (r.source_id=:source OR :writing::boolean)) AS lots,
-                coalesce((SELECT r.report FROM events r WHERE r.in_reply_to=o.id AND r.report IS NOT NULL
+                coalesce((SELECT r.report FROM events r WHERE r.in_reply_to=o.anchor AND r.report IS NOT NULL
                     ORDER BY r.created_at DESC, r.id DESC LIMIT 1), o.report) AS report
             -- A failed opening must not bring an earlier approval back into view.
-            FROM opening o WHERE o.delivery IN ('recorded','transmitted','received','read')
+            FROM opening o WHERE o.delivery IN ('recorded','transmitted','received','read') OR o.report->>'short' IN ('start','update')
             SQL,['context'=>$caller->id,'org'=>$caller->organization,'source'=>$caller->source,
                 'peer'=>$peer,'writing'=>$writing ? 'true' : 'false'])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;

@@ -152,7 +152,17 @@ final readonly class DirectMessages implements Mailbox
                 throw Fault::denied();
             }
             $work = (new OperationHistory($this->db))->forWrite($caller,$target);
-            if ($report && $parent) {
+            if (($report->short ?? null)==='start') {
+                if (!$session || !$parent || $own || !in_array($parent['channel'],['web','phone'],true)
+                    || isset($parent['body']->answers) || isset($parent['body']->operation)
+                    || $parent['observed_as']!==null) throw Fault::hidden();
+                $work?->checkOpening();
+                // The locked input may only be taken on once, even after another operation.
+                if ($this->db->run("SELECT 1 FROM message WHERE in_reply_to=? AND source_id=?
+                    AND content #>> '{operation,short}'='start'",[$parent['id'],$caller->source])->fetchColumn()) {
+                    throw new Fault('operation_closed',409,'This input was already taken on.');
+                }
+            } elseif ($report && $parent) {
                 if (!$work) throw Fault::hidden();
                 $work->checkReport($caller->source,$session,$parent['id'],$report);
             } else {

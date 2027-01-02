@@ -308,4 +308,11 @@ On an authorized [CLI route](#session-tools), `python3 -IB scripts/dev/agent.py 
 
 Include `percent` for measured progress across the whole operation. Here one of four equal lots is complete. A lot's position alone gives no percentage. Omit the field when the total cannot be measured. Omitting `label` or `percent` clears that value. Send actions, attachments and forms separately. Close the entire operation once with `completed`, `failed` or `cancelled` after confirming the outcome. A stop request alone cannot establish cancellation. Avoid repeating a report in chat or in the automatic terminal reply.
 
-Only a session authorized to initiate can open independent work. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.
+For [short work on a mobile request](protocol/operations.md#starting-work), use
+`sohub_post` once with `operation.short` set to `start`, a fixed title and
+state `running` at actual acceptance. Keep the outer mobile ID in `reply`
+and use `short` set to `update` with that title through closure. On resumption
+read `sohub_tasks` with `work=true` alone on the same live binding. A read
+grants no reply or execution rights.
+
+Only a session authorized to initiate can open independent work without an input. On a paired terminal, omit `reply` for that opening, include a fixed `title` in `operation` and keep the returned message UUID as `reply` for every subsequent report. Each update uses its own request UUID and the usual five-minute deadline. An uncertain retry keeps the original request, deadline and content.

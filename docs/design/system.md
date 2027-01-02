@@ -10,6 +10,8 @@ with a specific action. Keep withdrawal available during a service outage.
 
 - [Progress rows](lots-r13.html) pair the lot position with its name,
   the last observed state and total progress.
+- [Short work](lots-r14.html#short) reuses the same row with the title
+  in place of lot number and name. Omit an unknown percentage.
 - [Agent rows](session-context.html) align with filter edges. Distinguish
   context used from quota remaining in text.
 - [Agent permissions](assistant-peers.md) separate each relationship

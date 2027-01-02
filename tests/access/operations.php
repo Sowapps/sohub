@@ -52,7 +52,26 @@ use Sowapps\SoHub\Protocol\Operation;
     }
 
     $request = $call(Operation::Send,$to+['content'=>$text('Prepare the plan')],202);
+    $short = fn ($state,$mode='update')=>$progress($state,['title'=>'Quick check','short'=>$mode]);
+    $quick = $short('running','start');
+    $parent = $request['id'];
+    $f->check($reply($quick,'premature',$parent)['isError'],'No commitment on an undelivered input');
     $simulate($request,$instance,$key);
+    $f->check($current()===null && $reply($short('completed'),'unstarted',$parent)['isError'],
+        'Receipt is not a commitment or a completion');
+    $taken = $reply($quick,'taken',$parent);
+    $f->check(!$taken['isError'] && $reply($quick,'taken',$parent)===$taken
+        && $reply($quick,'duplicate',$parent)['isError'],'One short opening even on retry');
+    $f->check($recover($agent['credential'])['work']['id']===$parent,'Recover the stable input before delivery');
+    $accept();
+    $f->check($current()==['id'=>$parent]+$quick['operation'],'Short work is visible after delivery');
+    $f->check($reply($progress('completed'),'unmarked',$parent)['isError']
+        && !$reply($short('waiting'),'pause',$parent)['isError'],'Only a short update advances the operation');
+    $accept();
+    $f->check($current()['state']==='waiting' && !$reply($short('completed'),'settled',$parent)['isError'],
+        'Resume by the same input after a wait');
+    $accept();
+    $f->check($current()===null && $reply($quick,'reopen',$parent)['isError'],'The input stays closed');
     $card = $text('Proposal')+['form'=>$decision($planOf('WORK',1)),'parts'=>['interaction'],'caption'=>true];
     $plan = $reply($card,'proposal',$request['id'])['structuredContent']['result'];
     $accept();
@@ -76,6 +95,7 @@ use Sowapps\SoHub\Protocol\Operation;
     $call(Operation::Send,['in_reply_to'=>$id,'content'=>$running],404);
     $f->sql("UPDATE message SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",[$id]);
     $f->check($current()===null,'An old approval without progress disappears');
+    $f->check($reply($quick,'disguised',$id)['isError'],'A structured decision cannot become a short task');
     $empty = ['actions'=>[],'items'=>[],'work'=>null];
     $f->check($recover($agent['credential'])===$empty,'An approval is not a commitment');
     $f->check($tool($agent['credential'],Operation::Tasks,['work'=>true,'guides'=>true])['isError'],

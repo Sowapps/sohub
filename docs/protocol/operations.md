@@ -47,6 +47,19 @@ Use ordinary `messages.send.v1` messages. Every report has readable text for cli
 
 ## Starting work
 
+For short work on an ordinary delivered mobile input, the session explicitly
+accepts it with `short: "start"`, `state: "running"` and a fixed title in
+`content.operation`. Use the input ID as `in_reply_to` on this and every
+subsequent report. Repeat the title and use `short: "update"` through final
+closure. Do not send a lot. This works on a reply-only session. A second
+start, an update without a start and an attempt on a decision are refused.
+An exact retry returns the prior receipt. Receiving, reading or quoting the
+input cannot start work. The [single entry](../design/lots-r14.html#short)
+keeps the first report position and the latest delivered state. When only
+an update fits in the initial window, show the group before intervening
+messages until the reader loads its exact opening.
+The individual reports remain available in details.
+
 For a plan, send the [structured GO answer](forms.md). Its message ID identifies the work. The approving device sees `approved` immediately. A text message saying GO has no effect on the summary. Only the original session can report on the approved plan, after receiving the answer. A reply-only session can do this without initiating a conversation.
 
 For independent work, a device or a session with permission to initiate sends a message with a target, a title and an initial state of `running` or `waiting`. Its message ID identifies the work. Only the original sender can update it.

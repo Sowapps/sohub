@@ -385,13 +385,26 @@ class Channel:
                 return result(json.dumps(record, ensure_ascii=False))
             except Exception:
                 return result('Original message unavailable.', True)
+        # A fresh process has no seen set. Limit recovery to an update on
+        # the exact outstanding commitment. Exchange still checks its durable
+        # handoff receipt and the server serializes against concurrent closure.
+        continuing = False
+        if (kind=='reply' and args.get('operation',{}).get('short')=='update'
+                and self.seen.get(args['reply'])!='mobile' and not self.stop.is_set()
+                and (not self.challenge or self.ready.is_set())):
+            try:
+                work = json.loads(self.link.publish('tasks',{'work':True}))['work']
+                continuing = (work and work.get('short') in ('start','update') and work['id']==args['reply']
+                              and work['title']==args['operation']['title'])
+            except Exception:
+                return result('Short operation unavailable.',True)
         with self.lock:
             files, photos = self.recovered.get(args['reply'], ((), ()))
             document = self.documents.get(args['reply'], {}).get(args.get('file_id'))
             historical = ((kind == 'form-file' and (args['file_id'] in files
                            or (document is not None and args['reply'] in self.recovered)))
                           or (kind == 'photo' and args['image_id'] in photos))
-            if self.stop.is_set() or (not historical and self.seen.get(args['reply']) != 'mobile'):
+            if self.stop.is_set() or (not historical and not continuing and self.seen.get(args['reply']) != 'mobile'):
                 return result('Expected a mobile message received on this live channel.', True)
             if kind == 'form-file':
                 # Only a verified task receipt can select the separate task-file path.
