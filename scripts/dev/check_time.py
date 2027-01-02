@@ -133,6 +133,8 @@ def ledger(directory, record):
     path = directory/(record['plan']+'.clock.json')
     with path.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if (directory/(record['plan']+'.superseded.json')).exists():
+            raise ValueError('Previous delivery superseded, recheck active scope')
         identity = [record['baseline'], record['review']['started']]
         state = (json.loads(path.read_bytes()) if path.exists() else
                  dict(scope=identity, development=0, spent=0, running={}, runs=[]))

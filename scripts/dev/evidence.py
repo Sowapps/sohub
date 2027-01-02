@@ -183,6 +183,8 @@ def baseline(directory, record):
         require(isinstance(group, dict) and group and not seen.intersection(group))
         require(all(text(key) and text(description) for key, description in group.items()))
         seen.update(group)
+    if 'resumption' in data:
+        require('dependencies' in data and len(lots) >= 3)
     if 'minimum' in data:
         minimum_window(data, record)
     if 'dependencies' in data:
@@ -297,6 +299,12 @@ def assess(directory, record, revision, phase, now=None, quiet=False, candidate=
                 opened[i] = at
             else:
                 require(i in opened and set(lots[i]) <= latest.keys())
+                # Preserve legacy journals. A resumed delivery stays writable
+                # until every delivery criterion has evidence for this revision.
+                if 'resumption' in data and i == scheduler.delivery:
+                    for item in lots[i]:
+                        require(latest[item]['status'] == 'passed')
+                        check_proof(directory, latest[item], revision)
                 ended[i] = at
                 actual[i] = actual.get(i,0) + at - opened[i]
             continue

@@ -44,3 +44,24 @@ The operator then required the [conversation microphone](../design/micro-r14.htm
 in free text fields. Capture reports input and state. Only the enclosing form
 decides submission. Immediate sending during capture belongs solely to chat.
 This replaces the initial separate control and its inset stop button.
+
+## Delivery recovery
+
+The operator approved a continuation of this delivery with a minimum working
+window. Finish the current regular lot at the cutoff. The following delivery
+and opening are mandatory. Deferred investigations never waive checks.
+
+- Continue the reviewed candidate with its earlier receipts and cumulative effort.
+- Reserve each mandatory check against remaining effort and actual host pressure.
+- Isolate browser resources and remove only the assets created by each run.
+- Exercise delayed inbox recovery without duplicate delivery.
+- Keep the shared microphone independent of form validation and message sending.
+- Verify account, agent dialogue, launch and concurrent progress on the integrated views.
+- Check stable feature discovery and explain revoked access separately from compatibility.
+- Verify renewal, delayed messages and linked replies without changing real grants.
+- Check relay interruption and resource cleanup under concurrent host activity.
+- Publish only after all required checks, then verify the development host and its tunnel.
+- Analyze remaining evidence, focus, reading and dictation after delivery.
+
+The lead chose a separate linked execution for the existing approval history.
+See [resumption](../governance/changes.md#2-january-2027--keep-a-blocked-delivery-open).

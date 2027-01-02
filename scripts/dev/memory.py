@@ -140,7 +140,7 @@ def previous_intake(root, directory):
     found = False
     for path in sorted(directory.glob('*.decisions.jsonl')):
         plan = path.name.removesuffix('.decisions.jsonl')
-        states = [p for p in ('suspended','closed')
+        states = [p for p in ('suspended','closed','superseded')
                   if (directory/f'{plan}.{p}.json').exists()]
         if not states:
             print('UNRESOLVED journal', plan)

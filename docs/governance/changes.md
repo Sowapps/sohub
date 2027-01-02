@@ -1,6 +1,16 @@
 <!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
 # How our working practices change
 
+## 2 January 2027 · Keep a blocked delivery open
+
+A legacy supervisor could complete a failed delivery and start the opening.
+The operator approved [resumption](../../scripts/dev/README.md#continuing-a-blocked-delivery)
+with the existing candidate and cumulative cost. The lead retained historical
+journals and added a linked revision for a fresh decision on the same plan.
+On that revision, delivery must have current passing evidence before its
+finish can be recorded. Check refusal, recovery and replay with the
+[delivery cases](../../tests/evidence.py) in the supervisor integration group.
+
 ## 1 January 2027 · Focus session checks
 
 For the approved session integration the lead added four

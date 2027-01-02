@@ -154,6 +154,28 @@ After the operator approves a named plan, write a private mode-0600 `local/super
 
 After acceptance set `verified` to the full tested HEAD. In supervised checkouts the pre-push hook checks `publish` and the outgoing commit, requires the separate `tag` scope for new tags (each named with its full commit in the `tags` object of the approved record, already on remote main, never moved or deleted), and the Forge controller checks `deploy` for service changes. Configure `core.hooksPath` as `scripts/dev/hooks`. Preserve the directory and archive the active file privately on suspension or closure. Ordinary contributor checkouts have no supervisor directory.
 
+### Continuing a blocked delivery
+
+While delivery is open, correct and reassess the failed result under the
+same authority. Keep its failure in the journal. If a legacy journal has
+already advanced past a blocked delivery, preserve the original active
+record. A later mobile GO for a revised scope can explicitly resume the same
+candidate. Check both decisions in the conversation first.
+
+Use a distinct private execution name formed from the card key, `-V` and the
+new version. Prepare its pending record and frozen scope as for an opening.
+Include the dependency list, the original one-page mobile decision and
+proposal in `approval_receipt` and the [resumption fields](resumption.py).
+Bind the old execution name, baseline digest, full candidate commit and
+digests of its event and clock files. Stop any running checks first.
+From the holder's primary checkout run
+`python3 -IB scripts/dev/supervisor.py resume EXECUTION CLEAN_CHECKOUT`.
+Verify the active execution and carried accounting before copying the record
+to each participating clone. Keep the superseded record and old receipts.
+After interruption check the active name first. If still old, retry the same
+pending record only after reconciling any conflicting file. If new, resume
+the journal directly. Never reissue a decision. See [cases](../../tests/evidence.py).
+
 ### Acceptance ledger
 
 For an editing plan prepare a private mode-0600 `PLAN.scope.json` beside the pending record. Include the approved `card`, `source`, `go` and `criteria`, one nonempty object mapping distinct requirement keys to descriptions per lot in order. Include [dependencies](../../docs/governance/continuation.md) for all new plans with three or more lots. Set the pending record's `baseline` to the SHA-256 digest of the scope file. Keep the primary directory authoritative in isolated clones. A digest detects divergence and cannot establish approval.

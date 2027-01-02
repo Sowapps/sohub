@@ -19,12 +19,15 @@ def main(args):
             print('Holder:', policy['holder'](directory), '| Binding configured. Liveness and phone access checked separately.')
         case ['open', plan]:
             policy['activate'](directory, plan)
+        case ['resume', plan, checkout]:
+            service = runpy.run_path(str(Path(__file__).with_name('resumption.py')))
+            service['resume'](policy, directory, plan, Path(checkout))
         case ['snapshot', plan]:
             policy['snapshot'](directory, plan)
         case ['transfer', old, new, plan]:
             policy['transfer'](directory, old, new, plan)
         case _:
-            raise SystemExit('Expected status, open PLAN, snapshot PLAN or transfer FROM TO PLAN.')
+            raise SystemExit('Expected status, open PLAN, resume PLAN CHECKOUT, snapshot PLAN or transfer FROM TO PLAN.')
 
 
 if __name__ == '__main__':

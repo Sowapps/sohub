@@ -237,6 +237,8 @@ def settle_card(intent):
 def activate(directory, plan):
     with locked(directory):
         available(directory, plan)
+        if os.path.lexists(directory/(plan+'.superseded.json')):
+            raise ValueError('This delivery already continued under a later approval')
         source = directory/(plan+'.pending.json')
         record = json.loads(private(source))
         caller(directory,record['holder'])
@@ -245,6 +247,8 @@ def activate(directory, plan):
             raise ValueError('Unverified plan')
         if 'edit' in record['scope']:
             data = runpy.run_path(str(ROOT/'scripts/dev/evidence.py'))['baseline'](directory, record)
+            if 'resumption' in data:
+                raise ValueError('Resume against the original active record')
             runpy.run_path(str(ROOT/'scripts/dev/continuation.py'))['validate_new_scope'](data)
         intent = card_intent(record)
         if intent:

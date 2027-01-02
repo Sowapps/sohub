@@ -79,6 +79,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'REVIEW OTHER timing' in archive_report()
     guide.write_text(item['anchor'])
     assert 'OTHER closed 1 decisions 0 references' in archive_report()
+    resumed = root/'OTHER.superseded.json'
+    resumed.hardlink_to(other)
+    assert 'UNRESOLVED archive OTHER' in archive_report()
+    other.unlink()
+    assert 'OTHER superseded 1 decisions 0 references' in archive_report()
     guide.write_text(next_item['anchor'])
     assert not (root/'active.json').exists()
     log = memory['journal'](root,rec)

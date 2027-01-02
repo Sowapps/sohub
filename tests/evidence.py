@@ -131,6 +131,16 @@ with tempfile.TemporaryDirectory() as work:
     delivery = batch(3,62,70)
     opening = batch(4,71,79)
     waived = dict(status='waive-opening',at=71,source='operator reply id')
+    # A resumed delivery cannot pass control to opening on a refusal.
+    record['baseline'] = save('Timed.scope.json', dict(scope, dependencies=[], resumption={}))
+    refused = one + delivery[:1] + [dict(blocked, at=64, id='release')]
+    test(refused, phase='work')
+    test(refused + delivery[2:], phase='work', denied=True)
+    test(refused + opening, phase='work', denied=True)
+    test(refused + [dict(delivery[1], revision='b'*40)] + delivery[2:], phase='work', denied=True)
+    test(refused + delivery[1:] + opening)
+    record['baseline'] = save('Timed.scope.json', scope)
+
     # The next lot cannot slip in at the threshold, even across a restart.
     assert 'active 1' in test(one[:1],now=72,phase='work')
     assert 'next 3' in test(one,now=61,phase='work')
@@ -212,6 +222,42 @@ with tempfile.TemporaryDirectory() as work:
     test(completed,phase='deploy',denied=True)
     test(regular+ship+delivery[2:]+opening+[dict(one[1],at=80)],denied=True)
 print('Untimed delivery requires every regular lot and preserves the final opening review.')
+
+# A second decision carries cost and scope, never an old grant or a green receipt.
+from uuid import uuid4
+
+resume = runpy.run_path(str(Path(gate['__file__']).with_name('resumption.py')))
+contact = str(uuid4())
+def approved(version):
+    source, answer = str(uuid4()), str(uuid4())
+    card = dict(key='Sample', version=version)
+    go = dict(id=answer, in_reply_to=source, answers=[dict(id='decision', values=['GO'])])
+    return dict(card=card, source=source, go=answer, criteria=[dict(ship='delivery'), {}],
+                approval_receipt=dict(card=dict(plan=card, contact=contact),
+                                      receipt='Accepted by SoHub: '+source,
+                                      go=dict(id=answer, messages=[go], pages=1)))
+
+prior, fresh = approved(1), approved(2)
+old = dict(plan='Sample', scope=['edit'], approval='GO', holder='codex', version='r1',
+           baseline='old', base=head, review=dict(started=1))
+new = dict(old, plan='Sample-V2', baseline='new', evidence=fresh['go'], review=dict(started=5))
+clock = dict(scope=['old', 1], running={}, development=2, spent=1, runs=[dict(result='interrupted')])
+failure = [dict(id='ship', status='blocked', at=4)]
+carried = resume['amendment'](prior, fresh, old, new, failure, clock)
+assert carried == dict(clock, scope=['new', 5]) and clock['scope'] == ['old', 1]
+for decision, record, history, budget in (
+        (prior, new, failure, clock),
+        (fresh, dict(new, scope=['edit', 'deploy']), failure, clock),
+        (fresh, dict(new, holder='other'), failure, clock),
+        (fresh, new, failure + [dict(id='ship', status='passed', at=4)], clock),
+        (fresh, new, failure, dict(clock, running={'active': 1})),
+        (dict(fresh, source=str(uuid4())), new, failure, clock)):
+    try:
+        resume['amendment'](prior, decision, old, record, history, budget)
+        raise AssertionError('Invalid resumption')
+    except ValueError:
+        pass
+print('Delivery continuation preserves charged work, rejects replay and refuses broader rights.')
 
 # The receipt can name a prior success only while its exact log remains current
 # in both checkouts. An ordinary later success cannot silently replace it.
