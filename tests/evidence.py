@@ -249,12 +249,21 @@ for decision, record, history, budget in (
         (prior, new, failure, clock),
         (fresh, dict(new, scope=['edit', 'deploy']), failure, clock),
         (fresh, dict(new, holder='other'), failure, clock),
+        (fresh, dict(new, tags={'test': head}), failure, clock),
         (fresh, new, failure + [dict(id='ship', status='passed', at=4)], clock),
         (fresh, new, failure, dict(clock, running={'active': 1})),
         (dict(fresh, source=str(uuid4())), new, failure, clock)):
     try:
         resume['amendment'](prior, decision, old, record, history, budget)
         raise AssertionError('Invalid resumption')
+    except ValueError:
+        pass
+tagged = dict(old, scope=['edit', 'tag'], tags={'test': head})
+for replacement in ({'test': 'b'*40}, {'other': head}):
+    try:
+        resume['amendment'](prior, fresh, tagged, dict(new, scope=tagged['scope'], tags=replacement),
+                            failure, clock)
+        raise AssertionError('Changed tag authority')
     except ValueError:
         pass
 print('Delivery continuation preserves charged work, rejects replay and refuses broader rights.')

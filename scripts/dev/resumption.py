@@ -37,6 +37,9 @@ def amendment(previous, current, old, new, events, clock):
             and new['plan'] != old['plan'] and new['approval'] == old['approval'] == 'GO'
             and new['evidence'] == current['go'] and 'edit' in new['scope']
             and set(new['scope']) <= set(old['scope'])
+            and isinstance(new.get('tags', {}), dict)
+            and all(name in old.get('tags', {}) and old['tags'][name] == commit
+                    for name, commit in new.get('tags', {}).items())
             and all(new[k] == old[k] for k in ('base', 'holder', 'version'))
             and events[-1]['at'] <= new['review']['started'] <= time.time())
     contact, source, answer = decision(previous)
