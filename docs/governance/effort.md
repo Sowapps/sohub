@@ -48,7 +48,8 @@ The following scope preserves the existing acceptance and review requirements.
 ### Attribution
 
 Use `python3 -IB scripts/dev/effort.py --lots` with the usual interval options.
-A Codex response belongs to its recorded completion time. Time outside lots
+A Codex response belongs to its recorded completion time. For a Claude
+transcript, count the last streamed record of each response in the window. Time outside lots
 and overlapping lots stay separate. A reused child is identified by its
 parent and actual in-window counters, without assigning pre-plan responses.
 A new spawn without counters is a gap. Claude aggregate jobs have no
@@ -66,3 +67,22 @@ It does not prove a grant, replace the operator's messages or restore a session.
 Check any alarm separately. Start a reviewer with the authorized outcome,
 constraints, exact diff references and evidence, without passing the chat.
 The client controls retained conversation history and compaction.
+
+### Comparing first reviews
+
+Run `python3 -IB scripts/dev/review_cost.py PAIR SCOPE LOT` in the checkout
+containing both commits. Keep the two first reviews blind and independent.
+Use the same requirements and complete diff. Verify coverage and substantive
+evidence for each principle. Only reduce surrounding context. Keep targeted
+follow-ups separate, widening coverage for any new behavior.
+
+The private JSON pair has full `base` and `head` commits, a `defects` array
+of distinct confirmed IDs and two samples, `baseline` and `candidate`.
+Each has the original branch `report` including a findings array, measured
+`cost` (calls, fresh, cached, output), `gaps` and one adjudicated entry in
+`decisions` per finding in order. Use the confirmed ID, `false_positive` or
+`observation`. Keep reasons privately. Split compound findings before scoring.
+Record escaped defects against the original revision as they surface and
+recompute both samples. Misses refer only to this reference set. The holder
+checks counter provenance and coverage. Comparison never accepts a branch.
+See [cases](../../tests/test_review_cost.py).

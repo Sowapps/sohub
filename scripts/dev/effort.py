@@ -176,7 +176,7 @@ def codex_tree(folder, thread, start, end, issues, timeline=None):
     return reports, observed
 
 
-def claude(path, session, start, end, issues):
+def claude(path, session, start, end, issues, timeline=None):
     # Streaming assistant blocks can repeat the same model response.
     rows = {}
     for stamp, row in events(path, (b'"usage"',), issues):
@@ -194,7 +194,10 @@ def claude(path, session, start, end, issues):
         except (ValueError, TypeError, AttributeError, KeyError):
             if start <= stamp <= end:
                 issues.add('missing Claude counter')
-    report = total(value for stamp, value in rows.values() if stamp >= start)
+    selected = [(stamp,value) for stamp,value in rows.values() if stamp >= start]
+    if timeline is not None:
+        timeline.extend(selected)
+    report = total(value for stamp,value in selected)
     if not report['calls']:
         issues.add('no Claude responses')
     return report
@@ -241,7 +244,17 @@ def allocate(directory, plan, timeline, totals, issues):
     if not boundaries:
         issues.add('missing lot boundaries')
     active = set()
-    pending = iter(sorted(boundaries, key=lambda row: row[0]))
+    # A truncated journal cannot establish which lot owned a response.
+    previous = {}
+    last = 0
+    for at,status,lot in boundaries:
+        expected = {'finish': 'start', 'reopen':'finish'}.get(status)
+        if not last <= at < float('inf') or previous.get(lot) != expected:
+            issues.add('inconsistent lot boundaries')
+            return {'unallocated': totals}
+        previous[lot] = 'finish' if status == 'finish' else 'start'
+        last = at
+    pending = iter(boundaries)
     edge = next(pending, None)
     for stamp, value in sorted(timeline):
         while edge and edge[0] <= stamp:
@@ -277,10 +290,10 @@ def collect(root, record, start, end, *, home=None, lots=False):
     elif client == 'claude':
         thread = identity(private(supervisor / 'claude-thread').read_text().strip())
         path, = (home / '.claude/projects').glob('*/' + thread + '.jsonl')
-        reports = [claude(path, thread, start, end, issues)]
+        reports = [claude(path, thread, start, end, issues, timeline)]
         for sub in sorted((path.with_suffix('') / 'subagents').glob('agent-*.jsonl')):
             if sub.stat().st_mtime >= start:
-                counts = claude(sub, thread, start, end, issues)
+                counts = claude(sub, thread, start, end, issues, timeline)
                 if counts['calls']:
                     reports.append(counts)
     else:

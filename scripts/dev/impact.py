@@ -82,7 +82,7 @@ ALLOWED = {
     'assistant-consent': r'(?:src/Http/AccountSite|web/account|docs/design/assistant-(?:consent|wake|identity)|tests/account/(?:assistant-refresh|consent))\.php|web/locales/(?:en|fr)\.json|web/account\.css|docs/design/(?:assistant-content\.html|sohub\.png)',
     'assistant-callback': r'(?:src/(?:Infrastructure|Application)/[A-Za-z]+|scripts/worker)\.php|src/Infrastructure/assistant-wake\.json|docker/compose\.forge\.yaml',
     'assistant-transport': r'scripts/dev/assistant(?:_tunnel)?\.py|scripts/dev/assistant_(?:guide|service)\.(?:py|service)|tests/assistant-(?:tunnel|service|guide)\.py|scripts/dev/assistant-service\.json|docs/design/assistant-link\.html',
-    'supervision': r'(?:scripts/dev|tests)/(?:adp|supervisor|resumption|fixtures|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|effort|diagnostic|budget|watch|review|work|test_(?:diagnostic|effort|assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh|tests/browser-health\.cjs',
+    'supervision': r'(?:scripts/dev|tests)/(?:adp|supervisor|resumption|fixtures|memory|assignments|authority|continuation|evidence|matrix|impact|check_time|effort|diagnostic|review_cost|branch-review|budget|watch|review|work|test_(?:review_cost|diagnostic|effort|assignments|budget|work|watch|impact|incident))\.py|scripts/dev/checks\.sh|tests/browser-health\.cjs',
     'draft': r'tests/terminal\.py',
     'release-version': r'src/Http/Web\.php|scripts/remote/(?:\.claude-plugin/plugin\.json|claude-channel\.py)',
 }

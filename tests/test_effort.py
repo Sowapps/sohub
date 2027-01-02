@@ -162,6 +162,15 @@ class Accounting(unittest.TestCase):
                                 for n in (1,8)))
         self.assertEqual(self.report()['total'],dict(calls=1,fresh=8,cached=23,input=31,output=8,total=39))
 
+        log = self.scope/'M.events.jsonl'
+        log.write_text(json.dumps(dict(status='start',lot=1,at=start)))
+        def observed():
+            return tool['collect'](self.root,self.meta,start,start+20,home=self.root,lots=True)
+        self.assertEqual(observed()['lots']['1']['output'],8)
+        log.write_text(json.dumps(dict(status='finish',lot=1,at=start)))
+        self.assertIn('inconsistent lot boundaries',observed()['gaps'])
+        self.assertEqual(observed()['lots']['unallocated']['output'],8)
+
     def test_helper(self):
         self.append(self.reply)
         path = self.root/'local/assignments/reader/status.json'

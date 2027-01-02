@@ -34,16 +34,22 @@ def check_principles(assessments):
             raise ValueError(f'Missing assessment for {name}')
 
 
-def compare(report, base, head, paths, criteria):
+def coverage(report, base, head, paths, criteria):
     if (not isinstance(report, dict) or report.get('base') != base or report.get('head') != head
-            or report.get('verdict') != 'ACCEPT'):
-        raise ValueError('Missing acceptance or stale revision')
+            or report.get('verdict') not in ('ACCEPT','REVISE')):
+        raise ValueError('Missing verdict or stale revision')
     for section, expected in [('files', paths), ('criteria', criteria)]:
         actual = report.get(section)
         if (not expected or not isinstance(actual, dict) or set(actual) != set(expected)
                 or not all(isinstance(value, str) and value.strip() for value in actual.values())):
             raise ValueError('Check coverage of ' + section)
     check_principles(report.get('principles'))
+
+
+def compare(report, base, head, paths, criteria):
+    coverage(report, base, head, paths, criteria)
+    if report['verdict'] != 'ACCEPT':
+        raise ValueError('Missing acceptance')
 
 
 def main():
