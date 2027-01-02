@@ -2,6 +2,16 @@
 
 [Current scope](README.md) · [Outstanding differences](../target/access.md)
 
+## Feature discovery
+
+Authenticated GET `/api/v1/features.list.v1` returns the [feature index](../../../src/Application/FeatureIndex.php)
+under `result`, with version and items. Each feature has a stable name, status
+(available, partial, unavailable) and a short reason when limited. Request
+`?feature=messages` for named access checks. The index describes operations on
+this interface only. Resource visibility, local controls and event delivery
+need separate evidence. [Coverage](../../../tests/features.php) checks every
+operation, a partial grant and refusal to query another actor.
+
 ## Identity and consent
 
 The account owner may [label a shared connection](../../assistant-identity.md)

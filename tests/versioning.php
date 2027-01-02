@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Sowapps\SoHub\Protocol\Operation;
 use Sowapps\SoHub\Protocol\Contract;
 
+require __DIR__.'/features.php';
+
 $paths = [];
 $names = [];
 foreach (Operation::cases() as $op) {

@@ -6,7 +6,7 @@ namespace Sowapps\SoHub\Http;
 
 use Sowapps\SoHub\Application\CaptureRequests;
 use Sowapps\SoHub\Application\{CancelRequests, DraftRequests};
-use Sowapps\SoHub\Application\Registry;
+use Sowapps\SoHub\Application\{FeatureIndex, OperationSurface, Registry};
 use Sowapps\SoHub\Protocol\Fault;
 use Sowapps\SoHub\Protocol\Json;
 use Sowapps\SoHub\Protocol\Operation;
@@ -42,9 +42,17 @@ final readonly class Api
                 }
                 $path = str_starts_with($path, '/app/v1/') ? '/api'.substr($path, 4) : '';
             }
+            $web = $this->audience === 'web';
+            if ($path === '/api/v1/features.list.v1') {
+                if ($request->getRealMethod() !== 'GET') throw new Fault('invalid_input', 405, 'Method not allowed.');
+                if (RequestBody::read($request) !== '') throw Fault::invalid();
+                $input = $this->query($request->server->get('QUERY_STRING', ''));
+                $surface = array_filter(Operation::cases(), static fn ($op) => OperationSurface::http($op, $web));
+                $index = new FeatureIndex($this->registry->view($context), $surface);
+                return new JsonResponse(['result'=>$index->read($input)], 200, $headers);
+            }
             $op = $this->route($path);
-            if (($op->sessionOnly() && (!$op->action() || $this->audience !== 'api'))
-                || ($op->hostOnly() && $this->audience !== 'api') || ($op->humanOnly() && $this->audience !== 'web')) {
+            if (!OperationSurface::http($op, $web)) {
                 throw Fault::hidden();
             }
             if ($request->getRealMethod() !== ($op->writes() ? 'POST' : 'GET')) {
