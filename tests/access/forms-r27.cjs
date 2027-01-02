@@ -139,7 +139,12 @@ async function dictateNotes(page, field) {
 async function checkForm(page, direct) {
     const card=page.locator('.questionCard');
     const shots=process.env.SOHUB_TEST_SHOTS;
-    const shot=name=>shots ? card.screenshot({path:path.join(shots,'forms-'+name+'.png')}) : null;
+    // Rendering a full card can span several viewports. It is not a tap.
+    const {captureMs} = require('./browser-policy.json');
+    const shot=name=>shots ? card.screenshot({
+        path:path.join(shots,'forms-'+(direct?'standalone':'signed-in')+'-'+name+'.png'),
+        animations:'disabled', timeout:captureMs
+    }) : null;
     const field=(id, part='input')=>card.locator('[data-field='+id+'] '+part);
     const next=card.locator('.formNext'), send=card.locator('.questionSend');
     await card.waitFor();

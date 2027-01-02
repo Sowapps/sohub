@@ -100,9 +100,11 @@ module.exports = async function steady(context, base) {
         page.once('framenavigated',() => { check = 204; });
         // Observe the actual return of the conversation below. Unrelated assets
         // are not evidence that the new sign-in restored message access.
-        const reload = page.waitForNavigation({waitUntil:'commit'});
-        await page.evaluate(() => accessEnded(JSON.parse(document.body.dataset.copy),'former'));
-        await reload;
+        const {navigationMs} = require('./browser-policy.json');
+        await Promise.all([
+            page.waitForNavigation({waitUntil:'commit',timeout:navigationMs}),
+            page.evaluate(() => accessEnded(JSON.parse(document.body.dataset.copy),'former'))
+        ]);
         await arrived.waitFor();
         assert.deepEqual(receipts,[[delivery,1]]);
         assert.equal(await arrived.count(),1);

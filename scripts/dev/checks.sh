@@ -128,10 +128,17 @@ case "$action" in
     codex|claude) python3 -IB scripts/dev/renewal.py "$action"; exit ;;
 esac
 work=$(mktemp -d /tmp/sohub-check-XXXXXXXX)
+database=()
 case "$action" in
     feature-api|work-client|spoken-input|account-page|archive*|outage|permission|terminal|restore|console|message-receipts|message-phone|foxie-api|terminal-draft|session-ports|session-mcp|session-api|session-phone)
         if [[ -n ${SOHUB_ARCHIVE_POOL:-} ]]; then
-            python3 -IB scripts/dev/fixtures.py "$revision" "$work/source"
+            # Only groups using a new local cluster receive a copy of the
+            # never-started template. Restore drills still initialise their own.
+            case "$action" in
+                feature-api|work-client|spoken-input|account-page|message-receipts|message-phone|foxie-api|session-api|session-phone)
+                    database=("$work/pgdata") ;;
+            esac
+            python3 -IB scripts/dev/fixtures.py "$revision" "$work/source" "${database[@]}"
             cd "$work/source"
         else
             mkdir "$work/source"
@@ -203,7 +210,9 @@ esac
 export PGHOST="$work"
 cluster="$work/pgdata"
 # Disposable local data only. Never change durability on an existing cluster.
-initdb --no-sync -D "$cluster" --auth-local=trust --auth-host=reject --locale=C.UTF-8 >/dev/null
+if (( ${#database[@]} == 0 )); then
+    python3 -IB "$project/scripts/dev/fixtures.py" --database "$cluster"
+fi
 pg_ctl -D "$cluster" -o "-c listen_addresses='' -k $work -c jit=off -c shared_buffers=16MB" -l "$work/pgsql.log" -w start
 createdb sohub_test
 export SOHUB_TEST_DSN="pgsql:host=$work;dbname=sohub_test"

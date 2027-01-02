@@ -138,7 +138,14 @@ module.exports=async function ongoingTest(context,base) {
         await page.evaluate(()=>syncHistory(false,true));
         assert.equal(await status.innerText(),t.workBlocked+' · Refroidissement');
         assert.equal(await status.getAttribute('title'),'Appareil · '+t.workBlocked+' · Refroidissement');
-        assert((await status.boundingBox()).height <= 48);
+        const box = await status.boundingBox();
+        assert(box.height >= 44 && box.height <= 48, 'Blocked status height: '+box.height);
+        assert(box.x >= 0 && box.x+box.width <= size.width);
+        assert(await status.locator('span').evaluate(node =>
+            node.scrollHeight<=node.clientHeight && node.scrollWidth<=node.clientWidth));
+        if (process.env.SOHUB_TEST_SHOTS) {
+            await page.screenshot({path:process.env.SOHUB_TEST_SHOTS+'/current-blocker.png'});
+        }
         await page.locator('#attach').tap();
         await ask.waitFor();
         const done=update('Finished','completed');

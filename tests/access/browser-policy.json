@@ -1,4 +1,5 @@
 {
     "serverStartMs": 10000,
+    "captureMs": 20000,
     "navigationMs": 30000
 }

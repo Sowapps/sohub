@@ -288,6 +288,12 @@ receipt. Repeat only the original proof. Refresh progress independently and
 reject a reminder tied to a superseded report. These checks cover protocol
 recovery. They cannot establish that an external assistant rendered the message.
 
+For a resumed delivery, the [fixture owner](fixtures.py) initializes a local
+database template in the private source pool once. Only matching source
+copies can use it. Each test group starts its own copy on a distinct Unix
+socket. Migrations, seed data and connection state never return to the
+template. Restore exercises and single-group runs stay independent.
+
 Under pressure, inspect the current run's phase, receipt and scratch directory.
 [Runner checks](../../tests/test_budget.py) distinguish an interrupted process
 group from a late browser profile write. The owner stops its group before
@@ -350,7 +356,7 @@ Composer can update package access times even in offline read-only mode. This ch
 
 The [work receipt](work.py) reports actual attempts, including failed attempts. `suite_seconds` sums those attempts. `retained_seconds` sums the recorded durations of reused checks. Neither is wall time. Compare elapsed `seconds` separately. The [offline exercise](../../tests/matrix.py) selects 13 suites at seven seconds each. One failure and its retry cost 98 suite-seconds. After correction a full repeat would cost 91. Rechecking twelve valid proofs leaves seven suite-seconds of new execution. This example excludes inventory and scheduling time.
 
-The disposable HTTP server has a separate startup deadline. Its loopback check stops when the process exits, backs off between attempts and records setup time. The [browser entry helper](../../tests/access/browser-open.cjs) gives a cold document and its first visible control one [shared deadline](../../tests/access/browser-policy.json). The account, launches, peer dialogues and progress cases log the time to DOM readiness separately from the time to that control. A refused navigation fails immediately. Keep per-action and API timeouts separate. Check the helper with `node tests/browser-health.cjs` through the project runner. A successful timing sample cannot replace the assertions on the real screen.
+The disposable HTTP server has a separate startup deadline. Its loopback check stops when the process exits, backs off between attempts and records setup time. The [browser entry helper](../../tests/access/browser-open.cjs) gives a cold document and its first visible control one [shared deadline](../../tests/access/browser-policy.json). The account, launches, peer dialogues and progress cases log the time to DOM readiness separately from the time to that control. A refused navigation fails immediately. Apply the document deadline to the sign-in reload. Capture standalone and signed-in cards separately with their own rendering limit. Keep per-action and API timeouts separate. Check the helper with `node tests/browser-health.cjs` through the project runner. A successful timing sample cannot replace the assertions on the real screen.
 
 Between application starts the scheduler reads Linux pressure averages over ten seconds when available. It allows one application suite if CPU contention reaches 50%, full memory stalls reach 5% or full I/O stalls reach 20%. These scheduling thresholds are heuristics. Existing work can finish. Missing signals impose no extra wait and the default remains at most two application suites. Use `python3 -IB tests/matrix.py`, `python3 -IB tests/test_work.py` and `python3 -IB tests/evidence.py` for offline regression checks.
 

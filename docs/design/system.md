@@ -12,6 +12,11 @@ with a specific action. Keep withdrawal available during a service outage.
 
 ## Session controls
 
+- [Current blocker](lots-r14.html#hold) keeps its state and reason together.
+  A two-line label uses the existing touch target with compact vertical padding.
+  At normal size keep the example between 44 and 48 px. Let long reasons and
+  larger type expand instead of hiding the explanation or the action.
+
 - [Progress rows](lots-r13.html) pair the lot position with its name,
   the last observed state and total progress.
 - [Short work](lots-r14.html#short) reuses the same row with the title

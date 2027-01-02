@@ -430,7 +430,8 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
 [data-work-state=completed] .reportStage { color:var(--success) }
 #operationStatus:not([hidden]) ~ .reportStage { display:none }
 :is(#conversation,#sessionDetails) #operationStatus {
-    display:flex; align-items:center; gap:8px; padding:9px 14px; flex:none;
+    display:flex; align-items:center; gap:6px; padding:4px 8px; flex:none;
+    box-sizing:border-box; line-height:1.25;
     text-align:start; color:var(--success); background:var(--quiet); margin:6px 0; border:1px solid var(--line);
     border-radius:18px 18px 18px 5px; font-size:.875rem; min-height:44px; width:fit-content; max-width:96%
 }
@@ -439,7 +440,6 @@ article.local button { min-height: 44px; margin-top: 6px; max-width: 100%; white
     border-inline-end-color:transparent; border-radius:50%; flex:none
 }
 #operationStatus span { white-space:normal; overflow-wrap:anywhere; min-width:0 }
-#operationStatus.overdue span { white-space:normal; overflow-wrap:anywhere }
 :is(#conversation,#sessionDetails) #operationStatus[data-state=stale] { color:var(--muted) }
 #operationStatus[data-state=stale]::before { content:none }
 #operationStatus svg { flex:none }

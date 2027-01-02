@@ -13,6 +13,11 @@
 no automatic focus on conversation entry. Verify a cold open, notification,
 return and switch without the keyboard. An explicit Reply still targets the editor.
 
+At narrow phone widths, verify the [compact blocker](../../design/lots-r14.html#hold)
+on an untagged report. Keep the reason, the state icon and the action visible
+when the label wraps. Allow enlarged text to grow without clipping. This is a
+candidate correction following the blocked-status size check.
+
 Compare the installed app, PWA and browser on the operator's handset and a recent second device. Measure cold launch, browser handoff, first paint and usable conversation separately. Reproduce the dark gap or repeated mark. Verify the installed version, offline or evicted state, update during an edit, zoom (start an enlarged terminal capture at the bottom left), heading, touch navigation, Back, Close, scroll and intentional reply position. Include genuine keyboard image input on both devices, sharing and external browser preferences.
 
 ## MB-002 Background delivery and visible alerts

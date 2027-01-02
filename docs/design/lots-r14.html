@@ -26,6 +26,13 @@ time{display:block;color:#4d6370;font-weight:400}
 .wait{color:#934800}.wait:before{content:'Ⅱ'}
 .failed{color:#9e2f30}.failed:before,.cancelled:before{content:'×'}
 .cancelled{color:#4d6370}
+.hold{display:flex;align-items:center;gap:6px;max-width:96%;min-height:44px;
+padding:4px 8px;text-align:start;border:1px solid currentColor;border-radius:18px 18px 18px 5px;
+color:#934800;background:white;font:600 .875rem/1.25 system-ui}
+.hold svg{width:16px}
+.hold span{min-width:0;overflow-wrap:anywhere}
+.report{max-width:244px;background:white;padding:10px;border-radius:14px}
+.report p{margin:8px 0 0;font-size:.875rem}
 </style>
 <header><h1>ADP SoHub Codex</h1>Plan · Reprise des conversations</header>
 <main id="lots">
@@ -43,4 +50,13 @@ time{display:block;color:#4d6370;font-weight:400}
 <article class="wait"><span><strong>Contrôle du document</strong>Bloqué · Accès manquant</span><small><time>14:35</time></small></article>
 <article class="failed"><span><strong>Contrôle du document</strong>Échec · Document illisible</span><small><time>14:35</time></small></article>
 <article class="cancelled"><span><strong>Contrôle du document</strong>Annulé · Arrêt confirmé</span><small><time>14:35</time></small></article>
+<h2 id="hold">Demande en attente dans un message</h2>
+<div class="report">
+<button class="hold" type="button" aria-expanded="false" onclick="reason.hidden=!reason.hidden;this.setAttribute('aria-expanded',!reason.hidden)">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>
+<span>Bloqué · Refroidissement</span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+</button>
+<p id="reason" hidden>Le matériel doit refroidir avant de reprendre.</p>
+</div>
 </main></html>

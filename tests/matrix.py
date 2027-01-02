@@ -163,6 +163,27 @@ with tempfile.TemporaryDirectory(prefix='sohub-archive-', dir='/tmp') as tmp:
         copy(pool, 'a'*40, pool/'two')
         assert (pool/'two/probe').read_text() == 'a'*40
         assert tools['build'].call_count == 1
+
+        def initialize(destination):
+            (destination/'PG_VERSION').write_text('test')
+
+        with patch.dict(copy.__globals__, init_database=Mock(side_effect=initialize)) as inputs:
+            for n in ('alpha', 'beta'):
+                pg = pool/n
+                copy(pool, 'a'*40, pg, database=True)
+                assert (pg/'PG_VERSION').read_text() == 'test'
+                assert not (pg/'postmaster.pid').exists()
+                (pg/'PG_VERSION').write_text(n)
+                (pg/'postmaster.pid').touch()
+            assert inputs['init_database'].call_count == 1
+            (pool/('database-'+'a'*40)/'postmaster.pid').touch()
+            for revision in ('a'*40, 'b'*40):
+                try:
+                    copy(pool, revision, pool/'untrusted', database=True)
+                    raise AssertionError('Accepted active or unrelated database')
+                except ValueError:
+                    assert not (pool/'untrusted').exists()
+
         for revision in ('b'*40, '../other'):
             try:
                 copy(pool, revision, pool/'three')
