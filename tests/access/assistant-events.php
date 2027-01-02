@@ -88,13 +88,14 @@ $eventRpc = static function ($access,$method,$params=[],?string $name=null) use 
     ],content:json_encode(['jsonrpc'=>'2.0','id'=>12,'method'=>$method,'params'=>$params],JSON_THROW_ON_ERROR)));
     return json_decode($response->getContent() ?: '{}',true,flags:JSON_THROW_ON_ERROR);
 };
-$f->check(!isset($eventRpc($token,'server/discover')['result']['capabilities']['events']), 'No event authority by default');
+$f->check(isset($eventRpc($token,'server/discover')['result']['capabilities']['events']), 'Event compatibility is visible without authority');
 $monitor = $redeem(['chat','events','peer']);
 $access = $monitor['access_token'];
 $subject = $f->registry->view($identify($access));
 $f->check(isset($eventRpc($access,'server/discover')['result']['capabilities']['events']), 'Optional discovery');
 $definition = $eventRpc($access,'events/list')['result']['events'][0];
-$f->check($definition['inputSchema']['properties']['stream']['enum']===['personal','peer'],'Exactly the authorized streams');
+$f->check($definition['inputSchema']['properties']['stream']['enum']===['personal','peer'],'Supported streams');
+$f->check($eventRpc($token,'events/list')['result']['events'][0] === $definition, 'Event discovery ignores rights');
 $signing = random_bytes(32);
 $subscription = ['name'=>'message.created','arguments'=>['stream'=>'personal'],'delivery'=>[
     'mode'=>'webhook','url'=>'https://events.example.org/fixture','secret'=>'whsec_'.base64_encode($signing)]];

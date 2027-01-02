@@ -2,7 +2,7 @@
 # Reading a personal attachment
 
 Under authorized assistants on the account page, enable documents only for
-the intended connection. Refresh the tool list after a change. The independent
+the intended connection. Check the documents feature after a change. The independent
 interaction switch enables questions and plans with the existing send tool and
 closure with the resolve tool. For a linked form include the parent message ID,
 `parts: ["interaction"]` and the boolean caption flag. File inputs and named

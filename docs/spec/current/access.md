@@ -77,7 +77,7 @@ session permissions and requires separate confirmation for installation and
 restoration. [Disposable profile checks](../../../tests/mcp-install.py)
 cover both clients. File verification cannot establish live access.
 
-Web, JSON API and MCP share [registered operations](../../../src/Application/Registry.php). [Tool discovery](../../../src/Http/Mcp/Tools.php) filters access. The caller and represented person remain distinct. OAuth delegation belongs to the selected organization. Personal token scope cannot grow after issue. A direct service acts as itself. The [identity provider](../../../src/Http/IdentityProvider.php) also supports connected sign-in. Calls remain subject to current grants, rate limits, expiry and withdrawal, even for an open connection.
+Web, JSON API and MCP share [registered operations](../../../src/Application/Registry.php). [Tool discovery](../../../src/Http/Mcp/Tools.php) describes compatibility. The caller and represented person remain distinct. OAuth delegation belongs to the selected organization. Personal token scope cannot grow after issue. A direct service acts as itself. The [identity provider](../../../src/Http/IdentityProvider.php) also supports connected sign-in. Calls remain subject to current grants, rate limits, expiry and withdrawal, even for an open connection.
 
 Check [MCP](../../../tests/mcp.php), [token restrictions](../../../tests/access/tokens.php) and [revocation](../../../tests/revocation.php) against the [identity contract](../../protocol/identity.md).
 

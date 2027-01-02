@@ -31,7 +31,7 @@ seconds and a trailing Z. Keep the returned identifiers private.
 | `withdraw-trial CLIENT PHONE CONSENT CONTACT TRIAL` | Removes the action. |
 | `withdraw CLIENT PHONE CONSENT CONTACT PROJECT` | Removes the whole offer. |
 
-Confirm each change by rediscovering tools and listing the visible projects.
+Confirm each change by checking the projects feature and listing the visible projects.
 If a publication receipt is lost, check the existing inventory before
 publishing again. A new publication creates a separate offer.
 

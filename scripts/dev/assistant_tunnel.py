@@ -34,6 +34,8 @@ MAX_OAUTH = 8192
 PERSONAL = frozenset(f'sohub_1_messages_{operation}_v1'
                      for operation in ('send', 'list', 'get', 'inbox', 'receive'))
 WITH_PEERS = PERSONAL | {'sohub_1_agents_list_v1','sohub_1_agents_send_v1'}
+STABLE = WITH_PEERS | {'sohub_1_features_list_v1', 'sohub_1_projects_list_v1', 'sohub_1_projects_trial_v1',
+                       'sohub_1_documents_get_v1', 'sohub_1_agents_resolve_v1'}
 
 # Harpoon discovers the local machine routes through the first authorization
 # server. Browser authorization and the returned "iss" remain on the account.
@@ -243,7 +245,7 @@ def outcome(path, status, stage, body, method=None, grant=None):
             complete = len(tools)==len(names) and 'nextCursor' not in result
             event.update(method='tools/list', tools=len(tools), personal=complete and names==PERSONAL,
                          with_peers=complete and names==WITH_PEERS,
-                         stable=complete and WITH_PEERS | {'sohub_1_features_list_v1'} <= names)
+                         stable=complete and STABLE <= names)
         if isinstance(error, dict) and type(error.get('code')) is int:
             event['error'] = error['code']
     return event

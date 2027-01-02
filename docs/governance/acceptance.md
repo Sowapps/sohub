@@ -426,7 +426,7 @@ The extra android, relay and provider labels require separate evidence on the ac
 | pair.review | Submit the new phone for review on a signed-in computer | The owner sees the pending device and can refuse a different candidate | access/mobile.cjs | archive |
 | pair.activate | Activate one approved device twice | Exactly one device and authorized access survive the second attempt | access/mobile.php | archive |
 | mcp.transport | Initialize each supported MCP version and request tools | Each negotiated version returns a valid session and rejects unsupported versions | http/client.ts | archive |
-| mcp.discovery | List tools with a restricted grant | The list omits unavailable operations and unauthorized calls fail | mcp.php | archive |
+| mcp.discovery | List tools with a restricted grant | Compatible tools remain discoverable and unauthorized calls fail | mcp.php | archive |
 | mcp.consent | Authorize an assistant for one organization then request another | The first grant cannot access the second organization without separate approval | account/consent.php | archive provider |
 | mcp.revoke | Revoke a live delegation before another call | The existing MCP session cannot use the withdrawn rights | account/consent.php | archive |
 | api.json | Submit a valid operation and a malformed envelope | JSON results keep the correct request reference and invalid input fails | http/client.ts | archive |

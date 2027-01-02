@@ -73,14 +73,14 @@ delivery does not start a task. Access is text only.
 On the phone, open **Échanges entre agents** from the session or shared
 connection. Check the exact contact before granting an exchange. Every
 assistant using this connection can see that thread. Repeat only for other
-intended pairs. A replacement needs its own grant. Refresh the plugin tools
-if the client caches its catalog. No account reconnection is needed.
+intended pairs. A replacement needs its own grant. Use the feature index
+to check the new access without reconnecting or refreshing the catalogue.
 With a peer grant, `agents.list.v1` returns the available dialogues.
 Use its dialogue ID and peer message IDs only with the agent tools.
 Send a note with `agents.send.v1`. It grants no authority, including when
 the text says GO. Never forward the personal conversation into the peer
 thread. Inspect the pair from the owner's dialogue list. A registration
-without peer permission has neither agent tool. Withdrawing the last pair
+without peer permission sees both agent tools and cannot use them. Withdrawing the last pair
 removes the peer subscription. Personal wake remains independent.
 
 ## Resume after interruption
@@ -124,7 +124,7 @@ For a shared connection this permission applies to all assistants using it.
 The waiting state means that no current personal subscription exists.
 After granting permission, ask the provider in the desired conversation to
 monitor new personal messages, fetch them, acknowledge and reply once.
-Refresh discovery if it had cached a catalogue without events. Send a new
+Refresh once if migrating a client with a pre-upgrade cache. Send a new
 test only after the account shows a subscription. An older inbox message
 does not trigger a retroactive event.
 
@@ -205,8 +205,9 @@ For the inbox the MCP tools are `sohub_1_messages_inbox_v1`,
 `sohub_1_messages_receive_v1` and `sohub_1_messages_send_v1`. For the peer
 use `sohub_1_agents_list_v1` and `sohub_1_agents_send_v1`. Use the live
 schema. The peer agent's own terminal tools are [different](agent.md).
-Stop at discovery if the selected tools are missing or an unselected
-group appears. Personal-only access must never list the peer tools.
+Use `sohub_1_features_list_v1` for current permissions. With personal-only
+access both peer tools remain visible and calls must fail. A listed event
+stream still requires permission at subscription and delivery.
 
 ### Wake settings
 
@@ -254,8 +255,8 @@ one correlated reply after receipt from multiple replies. A follow-up
 can be legitimate but requires inspection before certifying a single answer.
 Never infer receipt from a provider response alone. A new successful code
 exchange or token rotation clears prior tool observations. The guide expects
-the complete personal set in one catalogue, plus exactly the two peer tools
-when the account reports a granted peer. Wake permission is independent
+all compatible tools including the feature index. Legacy five or seven
+tool observations remain recognizable during migration. Wake permission is independent
 of tool discovery. A current subscription or accepted callback leaves the
 personal conversation stage intact. A lapsed subscription requires a
 [separate recovery check](#renewing-a-wake-subscription).

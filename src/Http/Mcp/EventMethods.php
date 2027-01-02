@@ -13,8 +13,7 @@ final readonly class EventMethods
 
     public function handle(Context $caller, string $method, #[\SensitiveParameter] stdClass $params): array|stdClass
     {
-        $streams = $this->events->streams($caller);
-        if (!$streams) throw new RpcError(-32601, 'Method not found', 200);
+        $streams = ['personal', 'peer'];
         if ($method === 'events/list') {
             if (isset($params->cursor)) throw RpcError::params();
             return ['events'=>[[
@@ -33,6 +32,10 @@ final readonly class EventMethods
             || !$delivery instanceof stdClass || ($delivery->mode ?? null) !== 'webhook'
             || !is_string($delivery->url ?? null) || strlen($delivery->url)>2048 || isset($params->cursor)) {
             throw RpcError::params();
+        }
+        if (!in_array($args->stream, $this->events->streams($caller), true)) {
+            throw new RpcError(-32003, 'Permission required for this stream', 200,
+                ['reason'=>'permission_required','feature'=>'wake']);
         }
         if ($method === 'events/unsubscribe') {
             $this->events->unsubscribe($caller, $args->stream, $delivery->url);

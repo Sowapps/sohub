@@ -142,6 +142,7 @@ class AssistantJourney(unittest.TestCase):
     def catalogue(self, tokens, peer_access):
         tools = self.rpc(tokens, 'tools/list')['tools']
         self.assertCountEqual([tool['name'] for tool in tools], self.names.values())
+        self.assertCountEqual(self.names.values(), bridge.STABLE)
         items = self.call(tokens, 'Features', {'feature': 'agents'})['items']
         self.assertEqual(items[0]['status'], 'available' if peer_access else 'unavailable')
         self.assertTrue(all(right['allowed'] == peer_access for right in items[0]['access']))

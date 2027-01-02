@@ -101,7 +101,7 @@ final readonly class Transport
         $modern = Metadata::modern($headers, $method, $params);
         $responseHeaders = [];
         $capabilities = ['tools'=>new stdClass()];
-        if ($chat && in_array($method,['initialize','server/discover'],true) && $this->events?->streams($caller)) {
+        if ($chat && in_array($method,['initialize','server/discover'],true) && $this->events) {
             $capabilities['events'] = new stdClass();
         }
         if (!$modern && $method === 'initialize') {
