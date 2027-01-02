@@ -33,6 +33,45 @@ def crossed(counts, budget):
     return [k for k in LABELS if k in budget and counts[k]*100 >= budget[k]*budget['percent']]
 
 
+def lot_forecast(report, budget, lots):
+    """Split once using the approved durations. Never silently allocate shared work."""
+    weights = []
+    for lot in lots:
+        match = re.fullmatch(r'(?:(\d+)\s*h\s*)?(?:(\d+)\s*(?:min)?)?',lot['duration'].strip())
+        if not match:
+            return dict(gaps=['unsupported lot duration'])
+        weight = 60*int(match[1] or 0)+int(match[2] or 0)
+        if not weight:
+            return dict(gaps=['missing lot duration'])
+        weights.append(weight)
+    values = report['lots']
+    gaps = list(report['gaps'])
+    rows = {}
+    total = sum(weights)
+    before = 0
+    for i,weight in enumerate(weights,1):
+        # Cumulative rounding preserves the plan total for small budgets.
+        targets = {k: (before+weight)*budget[k]//total-before*budget[k]//total
+                   for k in LABELS if k in budget}
+        before += weight
+        counts = values.get(str(i))
+        warnings = [] if counts is None else [
+            k for k in targets if counts[k] and counts[k]*100 >= budget['percent']*targets[k]]
+        rows[str(i)] = dict(target=targets, observed=counts, warnings=warnings)
+    shared = {k:v for k,v in values.items() if k not in rows}
+    if set(shared)-{'outside','parallel'}:
+        gaps.append('unattributed responses')
+    return dict(gaps=gaps, lots=rows, separate=shared, plan_warnings=crossed(report['total'],budget))
+
+
+def forecast(root, record, report):
+    if not record.get('baseline'):
+        return dict(gaps=['missing scope'])
+    evidence = runpy.run_path(str(DEV/'evidence.py'))
+    scope = evidence['baseline'](root/'local/supervisor',record)
+    return lot_forecast(report,settings(record),scope['card']['lots'])
+
+
 def number(value):
     return f'{value:,}'.replace(',', ' ')
 
@@ -127,14 +166,25 @@ def publish(root, record, text, kind, call, gate=authorize):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['preview','alert','report'],nargs='?',default='preview')
+    parser.add_argument('action',choices=['preview','alert','report','lots'],nargs='?',default='preview')
     parser.add_argument('--eta',help='Estimated end, HH:MM or HH:MM–HH:MM')
     parser.add_argument('--active',type=int,help=argparse.SUPPRESS)
     args = parser.parse_args()
     os.umask(0o077)
     record = EFFORT['record_for'](ROOT)
     budget = settings(record)
-    report = EFFORT['collect'](ROOT,record,record['review']['started'],datetime.now().timestamp())
+    report = EFFORT['collect'](ROOT,record,record['review']['started'],datetime.now().timestamp(),
+                               lots=args.action in ('lots','preview'))
+    if args.action in ('lots','preview'):
+        result = forecast(ROOT,record,report)
+        if args.action == 'lots':
+            print(json.dumps(result,sort_keys=True))
+            return
+        for key,row in result.get('lots',{}).items():
+            if row['warnings']:
+                print('Lot',key,'—',', '.join(row['warnings']),'— réduire les lectures répétées.')
+        for gap in result['gaps']:
+            print('Lot forecast incomplete:',gap)
     if report['gaps']:
         print('Partial counters:', ', '.join(report['gaps']))
     text = message(report,budget,args.action,args.eta,args.active)

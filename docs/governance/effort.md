@@ -86,3 +86,20 @@ Record escaped defects against the original revision as they surface and
 recompute both samples. Misses refer only to this reference set. The holder
 checks counter provenance and coverage. Comparison never accepts a branch.
 See [cases](../../tests/test_review_cost.py).
+
+### Lot alerts and comparison
+
+Use `python3 -IB scripts/dev/budget.py preview` during a lot, before a costly
+operation and at boundaries. The local preview includes warnings at the
+configured fraction of each lot's share. `budget.py lots` prints the full
+comparison. Both read one snapshot and send nothing. They cannot warn
+between observations. Plan alert and report remain explicit actions.
+
+The frozen durations in hours and minutes weight the original budget.
+Cumulative rounding retains each plan total. These shares are estimates.
+A missing row has no observation. Gaps, parallel responses and responses
+outside lots stay visible. A threshold calls for smaller excerpts, grouping
+or waiting once. Preserve acceptance, review and delivery. Keep output bytes
+separate from generated tokens. Compare identical work and disclose missed
+targets, different conditions and shared quota movements independently.
+See [budget cases](../../tests/test_budget.py).

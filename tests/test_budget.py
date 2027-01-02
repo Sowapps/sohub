@@ -15,6 +15,20 @@ api = runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/dev/budget
 
 
 class Budget(unittest.TestCase):
+    def test_lot_warning_does_not_change_plan_limits(self):
+        lots = [dict(duration='1 h 00'),dict(duration='30 min'),dict(duration='0 h 30 min')]
+        observed = dict(calls=4, fresh=410, output=0, cached=0)
+        report = dict(gaps=[],total=observed,lots={'1':observed,'parallel':observed})
+        result = api['lot_forecast'](report,self.budget,lots)
+        self.assertEqual(result['lots']['1']['warnings'],['calls','fresh'])
+        self.assertEqual(result['plan_warnings'],[])
+        self.assertIsNone(result['lots']['2']['observed'])
+        self.assertEqual(result['separate'],{'parallel':observed})
+        self.assertEqual(sum(r['target']['calls'] for r in result['lots'].values()),10)
+        report['lots']['unallocated'] = observed
+        self.assertTrue(api['lot_forecast'](report,self.budget,lots)['gaps'])
+        self.assertTrue(api['lot_forecast'](report,self.budget,[dict(duration='later')])['gaps'])
+
     def setUp(self):
         tree = tempfile.TemporaryDirectory()
         self.addCleanup(tree.cleanup)
