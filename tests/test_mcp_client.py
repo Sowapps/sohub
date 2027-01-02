@@ -44,6 +44,14 @@ def route(**extra):
 
 
 class Protocol(unittest.TestCase):
+    def test_short_operation(self):
+        body = dict(state='running',title='Short check',short='start')
+        post = route(message='Taking it on',reply=str(uuid.uuid4()),operation=body)
+        self.assertEqual(json.loads(BRIDGE['post'](post)[1])['operation'],body)
+        for invalid in [dict(body,state='completed'),dict(short='start',state='running'),dict(body,short='retry')]:
+            with self.assertRaises(ValueError):
+                BRIDGE['post'](dict(post,operation=invalid))
+
     def test_authored_work(self):
         exchange = BRIDGE['EXCHANGE']
         query = exchange['task_request']('tasks',dict(work=True))
@@ -134,7 +142,7 @@ class Protocol(unittest.TestCase):
         self.assertIn('every 20 minutes including waits', post['description'])
         operation = schemas['sohub_post']['operation']
         self.assertEqual(['state'], operation['required'])
-        self.assertEqual({'state', 'title', 'label', 'percent', 'lot'}, set(operation['properties']))
+        self.assertEqual({'state', 'title', 'label', 'percent', 'lot', 'short'}, set(operation['properties']))
         progress_lot = operation['properties']['lot']
         self.assertEqual({'id', 'name'}, set(progress_lot['required']))
         self.assertEqual('uuid', progress_lot['properties']['id']['format'])

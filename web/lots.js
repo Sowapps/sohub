@@ -37,7 +37,7 @@ const workLots = (() => {
             if (row.lotGroup?.chat===chat) previous.set(row.lotGroup.key,row);
         }
         for (const item of chat.history) {
-            const lot = item.operation?.lot;
+            const lot = subject(item);
             if (item.observed || !item.id || typeof item.text!=='string' || typeof lot?.name!=='string' || !stage(item).state
                 || !lot.name.trim() || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lot.id)) continue;
             const opening = item.replyTo || item.id;
@@ -63,11 +63,18 @@ const workLots = (() => {
         const {chat,opening,latest} = group;
         return chat===active && !blocked && !latest.earlier && !chat.point.archived_at
             && job?.id===opening && job.report_id===latest.id
-            && (!job.lot || job.lot.id===latest.operation.lot.id);
+            && (!job.lot || job.lot.id===subject(latest).id);
+    }
+
+    // Keep source messages immutable for detail, quoting and receipt controls.
+    function subject(item) {
+        if (item.operation?.short && item.replyTo) return {id:item.replyTo,name:item.operation.title};
+        return item.operation?.lot;
     }
 
     function title(group, item) {
-        const lot = item.operation.lot;
+        const lot = subject(item);
+        if (item.operation.short) return lot.name;
         if (!group.byPlan) return lot.position ? lot.position+'/'+lot.total+' · '+lot.name : lot.name;
         const {chat,opening} = group;
         if (!item.earlier && chat.ongoing?.id===opening) return chat.ongoing.title;
@@ -102,7 +109,7 @@ const workLots = (() => {
     function paint(group, activity) {
         const {row,latest} = group;
         const summary = current(group,activity?.job) ? activity : null;
-        const lot = latest.operation.lot;
+        const lot = subject(latest);
         const detailed = !group.byPlan && !!lot.state;
         const open = !latest.earlier && group.chat.ongoing?.id===group.opening;
         const explicit = group.closure ? 'completed' : lot.state;
@@ -174,8 +181,8 @@ const workLots = (() => {
 
     function details(dialog,bubble,item,chat,body) {
         const group = bubble.lotGroup;
-        dialog.append(element('strong',item.operation.lot.name,'lotHeading'),element('p',stage(item).label));
-        if (item.operation.lot.state) dialog.append(element('p',stateLabel(item.operation.lot.state)));
+        dialog.append(element('strong',subject(item).name,'lotHeading'),element('p',stage(item).label));
+        if (item.operation.lot?.state) dialog.append(element('p',stateLabel(item.operation.lot.state)));
         if (group.closure && item.id===group.latest.id) {
             dialog.append(element('p',t.workCompleted+' · '+group.closure.text));
         }

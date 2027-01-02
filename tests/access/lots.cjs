@@ -249,6 +249,33 @@ module.exports = async function lots(context,base) {
         items.unshift(report(undefined,'Arrêt','cancelled'));
         await sync();
         assert.match(await steps.last().innerText(),/Fin du lot non signalée/);
+        const quick = (short,state)=>{
+            const item = report(undefined,'Contrôle',state);
+            item.content.operation = {short,state,title:'Contrôle'};
+            return item;
+        };
+        const taken=quick('start','running'), pause=quick('update','waiting'), done=quick('update','completed');
+        items.splice(0,items.length,aside,taken);
+        ongoing=snapshot(taken);
+        await sync();
+        const position=()=>steps.evaluate(button=>Array.from(button.closest('#history').children).indexOf(button.closest('article')));
+        const initial=await position();
+        assert.equal(await steps.count(),1);
+        items.unshift(pause);
+        ongoing=snapshot(pause);
+        await sync();
+        assert.equal(await position(),initial);
+        assert.equal(await spinning.count(),0);
+        items.unshift(done);
+        ongoing=null;
+        await page.goto('about:blank');
+        await enter();
+        assert.equal(await steps.count(),1);
+        assert.equal(await position(),initial);
+        assert.match(await steps.innerText(),/Terminé/);
+        await steps.click();
+        assert.equal(await dialog.locator('.lotReports option').count(),3);
+        await close(dialog);
         assert.equal(writes.length,1);
         assert.deepEqual(errors,[]);
     } finally { await page.close(); }

@@ -654,6 +654,9 @@ OPERATION = {
                                      'description':'Optional simultaneous completion of one other open lot.'},
             },
         },
+        'short': {'enum':['start','update'], 'description':'For short work on a received mobile message, '
+                  'reply to its ID with short=start when taking it on. Repeat that parent and title with '
+                  'short=update through closure. Receipt alone never starts work.'},
     },
 }
 OPERATION_GUIDE = (
@@ -701,6 +704,9 @@ def operation_report(value, opening=False):
     check(isinstance(value, dict) and set(value) <= fields.keys() and value.get('state') in fields['state']['enum'])
     if opening:
         check('title' in value and value['state'] in ('running', 'waiting'))
+    if 'short' in value:
+        check(not opening and 'title' in value and 'lot' not in value and value['short'] in ('start','update')
+              and (value['short']=='update' or value['state']=='running'))
     for key in ('title', 'label'):
         if key in value:
             line(value[key], fields[key]['maxLength'])

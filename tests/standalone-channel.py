@@ -128,7 +128,7 @@ def exercise(child, directory):
     post = tools['sohub_post']['inputSchema']
     assert set(post['required']) == {'reply', 'message'}
     fields = post['properties']['operation']['properties']
-    assert set(fields) == {'state', 'title', 'label', 'percent', 'lot'}
+    assert set(fields) == {'state', 'title', 'label', 'percent', 'lot', 'short'}
     assert set(fields['lot']['required']) == {'id', 'name'}
     lot = tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['lots']['items']
     assert tools['sohub_plan']['inputSchema']['properties']['plan']['properties']['preview']['maxLength'] == 240

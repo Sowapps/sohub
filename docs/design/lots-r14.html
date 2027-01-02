@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- @author Florent HAZARD <f.hazard@sowapps.com> -->
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi de plusieurs lots · SoHub</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf5f8;color:#122f40;max-width:440px;margin:auto;font:1rem/1.45 system-ui}
+header{background:white;border-top:4px solid #075e93;padding:16px}
+h1{font-size:1.0625rem;margin:0}
+main{padding:10px}
+h2{font-size:.875rem;margin:16px 0 6px}
+article{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;
+  margin:7px 0;padding:7px 10px;border-radius:14px;color:#075e93;background:color-mix(in srgb,currentColor 12%,white);
+  font:600 .8125rem/1.125rem system-ui}
+article {height:3.25rem}
+article span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+svg {width:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:no-preference){.run svg{animation:spin 1.4s linear infinite}}
+strong{display:block;font-size:.875rem}
+small{font-size:.75rem;text-align:right;flex:none}
+time{display:block;color:#4d6370;font-weight:400}
+.done{color:#066659}.done:before{content:'✓'}
+.past{color:#4d6370}.past:before{content:'–'}
+.wait{color:#934800}.wait:before{content:'Ⅱ'}
+.failed{color:#9e2f30}.failed:before,.cancelled:before{content:'×'}
+.cancelled{color:#4d6370}
+</style>
+<header><h1>ADP SoHub Codex</h1>Plan · Reprise des conversations</header>
+<main id="lots">
+<h2>Plan en cours</h2>
+<article class="done"><span><strong>1/4 · Réception</strong>Terminé · Recette</span><small><time>16:08</time>Total 25 %</small></article>
+<article class="run"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-10 10"/></svg><span><strong>2/4 · Documents</strong>En parallèle · Développement</span><small><time>16:10</time>Total 25 %</small></article>
+<article class="wait"><span><strong>3/4 · Appareils</strong>En attente · Blocage</span><small><time>16:12</time>Total 25 %</small></article>
+<article class="run"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-10 10"/></svg><span><strong>4/4 · Dialogue</strong>En cours · Recette</span><small><time>16:13</time>Total 25 %</small></article>
+<h2>Plan précédent</h2>
+<article class="past"><span><strong>2/3 · Export</strong>Fin du lot non signalée</span><small><time>14:22</time>Total 33 %</small></article>
+<article class="past"><span><strong>Archivage</strong>Dernier état · En cours</span><small><time>14:24</time></small></article>
+<h2 id="short">Opération hors plan</h2>
+<article class="done"><span><strong>Contrôle du document</strong>Terminé · Lecture vérifiée</span><small><time>14:35</time></small></article>
+<h2 id="states">Autres états possibles</h2>
+<article class="wait"><span><strong>Contrôle du document</strong>Bloqué · Accès manquant</span><small><time>14:35</time></small></article>
+<article class="failed"><span><strong>Contrôle du document</strong>Échec · Document illisible</span><small><time>14:35</time></small></article>
+<article class="cancelled"><span><strong>Contrôle du document</strong>Annulé · Arrêt confirmé</span><small><time>14:35</time></small></article>
+</main></html>
