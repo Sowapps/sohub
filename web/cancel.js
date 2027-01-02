@@ -38,9 +38,12 @@ async function terminalExchange(control,path,body) {
     let observation, sequence=0, expiry;
     function drawContext() {
         clearTimeout(expiry);
+        // Ending access replaces the entire shell. Late visibility events
+        // and in-flight reads must never render into the signed-out page.
+        if (blocked || !sheet.isConnected) return false;
         const point=active?.point;
         const supported=point?.activity?.client?.toLowerCase()==='codex' && !point.archived_at
-            && !blocked && !workstationChannel(point) && point.capabilities?.includes('terminal.cancel.v1');
+            && !workstationChannel(point) && point.capabilities?.includes('terminal.cancel.v1');
         const sample=supported && observation?.visit===active.visit && observation;
         const fresh=sample && sample.until>Date.now() && !document.hidden && navigator.onLine && freshActivity(point);
         $('#sessionContext').hidden=!supported;
@@ -76,12 +79,17 @@ async function terminalExchange(control,path,body) {
         drawContext();
     }
     document.addEventListener('sohub-contact',()=>{ observation=null; void readContext(); });
-    document.addEventListener('sohub-ended',()=>{ ++sequence; observation=null; drawContext(); });
+    const polling = setInterval(readContext,readTimeout);
+    document.addEventListener('sohub-ended',()=>{
+        ++sequence;
+        observation=null;
+        clearInterval(polling);
+        clearTimeout(expiry);
+    }, {once:true});
     document.addEventListener('visibilitychange',readContext);
     window.addEventListener('offline',()=>{ if (observation) observation.until=0; drawContext(); });
     window.addEventListener('online',readContext);
     sheet.addEventListener('toggle',()=>{ if (sheet.open) drawContext(); });
-    setInterval(readContext,readTimeout);
     function preferences(data) {
         resume.dataset.linked=data.resume_supported===true ? active.point.id : '';
         reflectResume();

@@ -9,7 +9,9 @@ module.exports = async function messageRecovery(original,base,newContext) {
         const context = language==='fr' ? original : await newContext('en-US');
         const report = require('./browser-health.cjs')(context);
         const page = await context.newPage();
-        page.setDefaultTimeout(timeoutMs+4000);
+        // The API read budget starts after the shell is available. Retain the
+        // browser's navigation deadline for the initial document.
+        await page.clock.install();
         const errors = [], writes = [], shots = process.env.SOHUB_TEST_SHOTS;
         const photo = name=>shots && page.screenshot({path:shots+'/message-'+language+'-'+name+'.png'});
         page.on('pageerror',error=>errors.push(error.message));
@@ -49,6 +51,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
             await page.goto(base+'/app/');
             await page.evaluate(()=>document.documentElement.style.fontSize='125%');
             await page.locator('#rows .row').first().tap();
+            page.setDefaultTimeout(timeoutMs+4000);
             const history = page.locator('#history');
             const status = label=>history.getByText(label,{exact:true});
             const retry = history.getByRole('button',{name:copy.messageReadRetry,exact:true});
@@ -56,6 +59,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
             await status(copy.messageReadExpired).waitFor();
             await status(copy.messageReadUnavailable).waitFor();
             await page.evaluate(()=>renderChat());
+            await page.clock.fastForward(timeoutMs);
             await status(copy.messageReadFailed).waitFor({timeout:timeoutMs+1500});
             assert.equal(await retry.count(),1);
             await retry.focus();
@@ -77,6 +81,7 @@ module.exports = async function messageRecovery(original,base,newContext) {
                 delete pending.content;
                 pending.deliveries[0].state = 'expired';
                 await page.evaluate(()=>syncHistory());
+                await page.clock.fastForward(timeoutMs);
                 await retry.waitFor();
                 if (refusal==='hidden') {
                     withheld = true;
