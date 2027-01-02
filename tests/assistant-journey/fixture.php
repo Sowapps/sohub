@@ -81,6 +81,18 @@ while (($line = fgets(STDIN)) !== false) {
         case 'phone-inbox':
             fixtureReply($call(Operation::Inbox, ['contact_point_id'=>$target])['items']);
             break;
+        case 'phone-history':
+            fixtureReply($call(Operation::History, [
+                'contact_point_id'=>$target, 'sessions'=>'continuous', 'message_id'=>$command['message_id'],
+            ])['items']);
+            break;
+        case 'phone-receive':
+            // Presentation belongs to the web client. The assistant never
+            // supplies it, and an inbox lookup cannot substitute for it.
+            fixtureReply($call(Operation::Receive, [
+                'delivery_id'=>$command['delivery_id'], 'presentation'=>$command['presentation'],
+            ], $command['expected_status'], revision:$command['revision']));
+            break;
         default:
             throw new RuntimeException('Unexpected fixture command');
     }

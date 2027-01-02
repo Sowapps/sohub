@@ -200,15 +200,48 @@ class AssistantJourney(unittest.TestCase):
         self.assertEqual(replay['id'], saved['id'])
         answer['input']['content']['text'] = 'Changed answer'
         self.call(rotated, 'Send', answer, error='request_conflict')
-        received, = self.exchange(dict(action='phone-inbox'))
-        self.assertEqual(received['message_id'], saved['id'])
-        self.assertEqual(received['text'], 'Sample answer')
+        self.check_phone_receipt(saved['id'], parent)
         first = self.call(rotated, 'History', dict(limit=1))
         second = self.call(rotated, 'History', dict(limit=1, cursor=first['next_cursor']))
         self.assertEqual([item['id'] for item in first['items']], [saved['id']])
         self.assertEqual([item['id'] for item in second['items']], [parent])
         self.assertNotIn('next_cursor', second)
         return rotated
+
+    def check_phone_receipt(self, message_id, parent):
+        def history():
+            entry, = self.exchange(dict(action='phone-history', message_id=message_id))
+            self.assertEqual(entry['id'], message_id)
+            self.assertEqual(entry['in_reply_to'], parent)
+            return entry
+
+        pending, = self.exchange(dict(action='phone-inbox'))
+        self.assertEqual(pending['message_id'], message_id)
+        self.assertEqual(pending['text'], 'Sample answer')
+        # A lookup is neither a receipt nor evidence of display.
+        self.assertEqual(history()['deliveries'][0]['state'], 'recorded')
+        revision = pending['revision']
+
+        def confirm(presentation, expected_revision, status=200):
+            result = self.exchange(dict(action='phone-receive', delivery_id=pending['id'],
+                                        presentation=presentation, revision=expected_revision, expected_status=status))
+            if status == 200:
+                self.assertEqual(result['id'], pending['id'])
+
+        confirm('opened', revision, 404)
+        confirm('deferred', revision)
+        self.assertEqual(self.exchange(dict(action='phone-inbox')), [])
+        deferred = history()
+        self.assertEqual(deferred['deliveries'][0]['state'], 'received')
+        self.assertEqual(deferred['content']['text'], pending['text'])
+        self.assertTrue(deferred['unopened'])
+        current = deferred['deliveries'][0]['revision']
+        self.assertGreater(current, revision)
+        confirm('opened', revision, 404)
+        self.assertTrue(history()['unopened'])
+        confirm('opened', current)
+        self.assertFalse(history().get('unopened', False))
+        confirm('opened', current, 404)
 
     def peer_dialogue(self, tokens):
         self.catalogue(tokens, True)
