@@ -225,10 +225,11 @@ def allocate(directory, plan, timeline, totals, issues):
         log = private(directory / (plan+'.events.jsonl'))
         for line in log.read_text().splitlines():
             item = json.loads(line)
-            if item['status'] in ('start', 'finish', 'reopen'):
+            if item['status'] in ('start', 'finish', 'reopen', 'delivery'):
                 boundaries.append((float(item['at']), item['status'], int(item['lot'])))
     except (OSError, KeyError, ValueError, TypeError):
         boundaries.clear()
+    if not boundaries:
         issues.add('missing lot boundaries')
     active = set()
     pending = iter(sorted(boundaries, key=lambda row: row[0]))

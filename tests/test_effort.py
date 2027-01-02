@@ -105,6 +105,19 @@ class Accounting(unittest.TestCase):
         self.assertIn('missing Codex counter',self.report()['gaps'])
         self.assertEqual(self.report()['total']['calls'],0)
 
+    def test_delivery_is_a_start_and_empty_log_is_visible(self):
+        log = self.scope/'M.events.jsonl'
+        log.touch()
+        self.append(self.reply)
+        def collect():
+            return tool['collect'](self.root,self.meta,start,start+20,home=self.root,lots=True)
+        self.assertIn('missing lot boundaries',collect()['gaps'])
+        log.write_text(json.dumps(dict(status='delivery',lot=3,at=start))+'\n'
+                       +json.dumps(dict(status='finish',lot=3,at=start+10))+'\n')
+        report = collect()
+        self.assertEqual(report['gaps'],[])
+        self.assertEqual(report['lots']['3']['calls'],1)
+
     def test_partial_and_legacy(self):
         self.append(record('event_msg',type='token_count',info=dict(
             total_token_usage={'total_tokens':45},last_token_usage=metric))*2 + self.reply[:-2])
