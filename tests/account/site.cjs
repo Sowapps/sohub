@@ -1,4 +1,6 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
+const openScreen = require('../access/browser-open.cjs');
+const {navigationMs} = require('../access/browser-policy.json');
 const {chromium} = require(process.env.PW);
 const assert = require('node:assert/strict');
 const base = process.argv[2];
@@ -35,6 +37,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             // Chromium follows a native redirect outside the route handler. Keep
             // every hop inside the test process and reject unexpected destinations.
             if (response.status === 302 || response.status === 303) {
+                await response.body?.cancel();
                 const dest = new URL(fields.location, url);
                 assert([hub, account].includes(dest.origin));
                 return route.fulfill({status:200, headers:{'content-type':'text/html',
@@ -44,9 +47,8 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
             await route.fulfill({status:response.status, headers:fields, body:Buffer.from(await response.arrayBuffer())});
         });
         await ctx.addCookies([{name:'__Host-sohub-device', value:process.env.TEST_DEVICE, url:hub, secure:true}]);
-        await page.goto(hub + '/app/');
         const login = page.locator('button[value=login]');
-        await login.waitFor();
+        await openScreen(page,hub + '/app/',login);
         assert(await page.locator('.brand').isVisible());
         assert((await page.locator('[name=email]').boundingBox()).y < 330);
         assert((await login.boundingBox()).y < 550);
@@ -66,15 +68,14 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert.equal(await page.locator('[name=organization]').inputValue(), '');
         await page.locator('[name=organization]').selectOption({label:'Studio'});
         await page.getByText('Open', {exact:true}).click();
-        await page.waitForURL(hub + '/app/');
+        await page.waitForURL(hub + '/app/',{waitUntil:'domcontentloaded',timeout:navigationMs});
         await page.locator('#directory').waitFor();
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('sohub.renewed.v1'))?.[0] === document.body.dataset.scope);
         assert.equal((await ctx.cookies(account)).filter(cookie => cookie.name === '__Host-account').length,1);
         await page.evaluate(() => localStorage.setItem('sohub.list.v1','private fixture'));
-        await page.goto(account + '/home');
-        await page.getByText('Your apps').waitFor();
+        await openScreen(page,account + '/home',page.getByText('Your apps'));
         assert.equal(await page.locator('a[href="/people"] svg').count(),1);
-        await page.goto(account + '/people');
+        await openScreen(page,account + '/people',page.getByText('Add a person'));
         await page.getByText('Add a person').click();
         await page.locator('[name=organization]').selectOption({label:'Studio'});
         await page.locator('[name=name]').fill('Lee');
@@ -82,7 +83,7 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         await page.getByText('Create link').click();
         assert.match(await page.locator('input[readonly]').inputValue(), /^https:\/\/account\.example\.org\/invite#[a-f0-9]{64}$/);
         // Sign out the current session on the account origin. Only the application can remove its own list.
-        await page.goto(account + '/home');
+        await openScreen(page,account + '/home',page.getByText('Your apps'));
         await page.locator('form:has(input[name=session]) button[value=logout]').first().click();
         await page.waitForURL(account + '/home');
         await page.waitForFunction(() => document.querySelector('button[value=login]'));
@@ -90,11 +91,10 @@ assert.match(base, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
         assert(!site?.localStorage.some(item => item.name === 'sohub.list.v1'));
         await ctx.addCookies([{name:'__Host-sohub', value:process.env.TEST_PHONE, url:hub, secure:true, httpOnly:true}]);
         const contact = process.env.TEST_CONTACT;
-        await page.goto(hub + '/app/#view=wrong&contact=' + contact);
-        await page.locator('#rows button').first().waitFor();
+        await openScreen(page,hub + '/app/#view=wrong&contact=' + contact,page.locator('#rows button').first());
         assert.equal(await page.locator('#conversation').isVisible(), false);
-        await page.goto(hub + '/app/?open=1#view=' + process.env.TEST_VIEW + '&contact=' + contact);
-        await page.locator('#conversation').waitFor();
+        await openScreen(page,hub + '/app/?open=1#view=' + process.env.TEST_VIEW + '&contact=' + contact,
+            page.locator('#conversation'));
         await page.locator('#history article').filter({hasText:'Correlated test reply'}).waitFor({timeout:15000});
         // The latest reply is available before its older context. Wait for
         // both real bubbles, never a transient preview or just the quotation.

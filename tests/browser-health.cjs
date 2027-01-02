@@ -29,3 +29,24 @@ try {
 } finally {
     console.error = saved;
 }
+
+async function opening() {
+    const open = require('./access/browser-open.cjs');
+    const {navigationMs} = require('./access/browser-policy.json');
+    let ready = 0;
+    const target = {waitFor:async options=>{
+        assert.equal(options.state,'visible');
+        assert(options.timeout>0 && options.timeout<=navigationMs);
+        ready++;
+    }};
+    const fixture = code=>({goto:async (_,options)=>{
+        assert.equal(options.timeout,navigationMs);
+        assert.equal(options.waitUntil,'domcontentloaded');
+        return {status:()=>code};
+    }});
+    await open(fixture(200),'/',target);
+    await assert.rejects(open(fixture(502),'/',target),/502/);
+    await assert.rejects(open(fixture(200),'/',{waitFor(){throw Error('No control');}}),/No control/);
+    assert.equal(ready,1);
+}
+opening().catch(error=>{console.error(error);process.exitCode=1;});

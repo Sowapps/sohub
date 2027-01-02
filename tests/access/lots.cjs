@@ -1,5 +1,6 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
+const openScreen = require('./browser-open.cjs');
 const assert = require('node:assert/strict');
 const t = require('../../web/locales/fr.json');
 
@@ -55,8 +56,9 @@ module.exports = async function lots(context,base) {
     };
     const close=async panel=>panel.evaluate(node=>node.close());
     const enter=async()=>{
-        await page.goto(base+'/app/',{timeout:15000});
-        if (await page.locator('#directory').isVisible()) await page.locator('#rows .row').first().tap();
+        const row = page.locator('#rows .row:visible').first();
+        await openScreen(page,base+'/app/',row.or(steps.first()).first());
+        if (await row.isVisible()) await row.tap();
         await steps.first().waitFor();
         await page.waitForFunction(()=>active.initialized && !active.syncing);
     };
@@ -230,9 +232,18 @@ module.exports = async function lots(context,base) {
             return item;
         };
         const left=measured(1), right=measured(2);
-        items.splice(0,items.length,right,left);
+        const separator=message('Entre les lots');
+        items.splice(0,items.length,right,separator,left);
+        const verifyPositions=async()=>{
+            const order=await page.locator('#history article').evaluateAll(rows=>rows.map(row=>{
+                const name=row.querySelector('.lotStep strong');
+                return name?.textContent.split(' ')[0] || (row.textContent.includes('Entre les lots')?'between':null);
+            }).filter(Boolean));
+            assert.deepEqual(order,['1/3','between','2/3']);
+        };
         ongoing=snapshot(right);
         await sync();
+        await verifyPositions();
         assert.match(await steps.first().innerText(),/En parallèle/);
         const spinning=page.locator('#history .lotLive');
         assert.equal(await spinning.count(),2);
@@ -246,6 +257,7 @@ module.exports = async function lots(context,base) {
         await sync();
         assert.equal(await spinning.count(),1);
         assert.match(await steps.last().innerText(),/Bloqué/);
+        await verifyPositions();
         const next=measured(2);
         next.content.operation.lot.completed_lot_id=first.id;
         next.content.operation.percent=33;
@@ -256,10 +268,14 @@ module.exports = async function lots(context,base) {
         assert.equal(await spinning.count(),1);
         assert.equal(await page.locator('#history [data-work-state=completed].lotLive').count(),0);
         assert.match(await steps.first().innerText(),/33 %/);
+        await verifyPositions();
         ongoing=null;
         items.unshift(report(undefined,'Arrêt','cancelled'));
         await sync();
         assert.match(await steps.last().innerText(),/Fin du lot non signalée/);
+        assert.match(await steps.first().innerText(),/Terminé/);
+        assert.equal(await spinning.count(),0);
+        await verifyPositions();
         const quick = (short,state)=>{
             const item = report(undefined,'Contrôle',state);
             item.content.operation = {short,state,title:'Contrôle'};

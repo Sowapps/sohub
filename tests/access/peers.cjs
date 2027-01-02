@@ -1,5 +1,6 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
+const openScreen = require('./browser-open.cjs');
 const assert = require('node:assert/strict');
 const copy = require('../../web/locales/fr.json');
 
@@ -83,7 +84,7 @@ module.exports = async function peers(context,base) {
         window.dispatchEvent(new Event(value ? 'online' : 'offline'));
     },value);
     try {
-        await page.goto(base+'/app/');
+        await openScreen(page,base+'/app/',page.locator('#rows button').filter({hasText:atlas.name}).first());
         await open(atlas);
         await choice.waitFor();
         // Only other valid sessions, named as text, and nothing is chosen for the person.

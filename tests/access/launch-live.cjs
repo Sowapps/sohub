@@ -1,5 +1,6 @@
 // @author Florent HAZARD <f.hazard@sowapps.com>
 'use strict';
+const openScreen = require('./browser-open.cjs');
 const assert = require('node:assert/strict');
 const t = require('../../web/locales/fr.json');
 
@@ -11,7 +12,7 @@ module.exports = async function launchLive(context,base) {
         if (request.url().endsWith('/launches.request.v1')) starts.push(request.postDataJSON());
     });
     try {
-        await page.goto(base+'/app/');
+        await openScreen(page,base+'/app/',page.locator('#placeFilter summary'));
         await page.locator('#placeFilter summary').click();
         const view=page.locator('.folderRuns');
         const start=view.getByRole('button',{name:t.runStart});

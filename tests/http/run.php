@@ -21,13 +21,20 @@ if ($accountBrowser ?? false) {
 $errors = tmpfile();
 // This single server only serves one immutable fixture. Compile application
 // classes once while retaining the real router and authentication for every asset.
+$policy = json_decode(file_get_contents(__DIR__.'/../access/browser-policy.json'), true, flags: JSON_THROW_ON_ERROR);
+$serverStarted = hrtime(true);
+$serverDeadline = $serverStarted + $policy['serverStartMs'] * 1_000_000;
 $server = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-d', 'opcache.enable_cli=1',
     '-d', 'opcache.file_update_protection=0', '-d', 'opcache.validate_timestamps=0',
     '-S', $address, __DIR__.'/router.php'],
     [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => $errors],
     $pipes, __DIR__, $env);
 try {
-    for ($i = 0; $i < 100; ++$i) {
+    // Loading extensions on a cold host can outlast a fixed number of
+    // connection attempts. Count setup separately from page navigation.
+    $probe = false;
+    $pause = 20000;
+    while (hrtime(true) < $serverDeadline) {
         if (!proc_get_status($server)['running']) {
             throw new RuntimeException('Fixture HTTP server could not start.');
         }
@@ -36,8 +43,10 @@ try {
             fclose($probe);
             break;
         }
-        usleep(20000);
+        usleep(min($pause, max(0, intdiv($serverDeadline - hrtime(true), 1000))));
+        $pause = min(200000, 2 * $pause);
     }
+    printf("Fixture server start: %.3f s\n", (hrtime(true) - $serverStarted) / 1e9);
     if (!$probe) {
         throw new RuntimeException('Fixture HTTP listener never became ready.');
     }
